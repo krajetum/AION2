@@ -34,7 +34,7 @@ export function buildUpgrades(eq: Equipment | null, details: Record<number, Item
     const ideal = ranks
       ? worthLines(ranks.worth, skills, statNames, rankSkills(t.ranks, passives))
       : worthLines(t.carry[className]?.[slot], linesOf(slot), statNames, passives);
-    const ranked = ranks && skillRank ? { ...ranks.ranked, ...Object.fromEntries(skills.map((s) => [s.stat, { rank: skillRank }])) } : ranks?.ranked ?? null;
+    const ranked = ranks && skillRank ? { ...ranks.ranked, ...Object.fromEntries(skills.map((s) => [s.stat, { rank: skillRank, note: `an active skill still under ${SKILL_TARGET}` }])) } : ranks?.ranked ?? null;
     const canAdd = ![...d.sub, ...d.skills].some((x) => x.added);
     const lines = [...d.sub.map((x) => x.name), ...d.skills.map((x) => x.name)];
     const plan = planPiece(slot, lines, ideal, 4000, canAdd);

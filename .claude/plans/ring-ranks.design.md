@@ -58,7 +58,7 @@ export const rankSkills: (file: RankFile, lines: { stat: string; pct?: number }[
 
 **Tasks**
 - [x] **T3.1** the Randronirk order test — files: `src/domain/upgrades.test.ts` — proves: itself
-- [ ] **T3.2** texts: `UpgradeInfo.svelte` line 27, `UpgradeCards.svelte` `label` / `why` (a skill's rank from `ranked`, else B) and hint (rings with the static's ranks, skills on rings A), CLAUDE.md `reroll.ts` entry — proves: svelte-check + a look in the browser pane
+- [x] **T3.2** texts: `UpgradeInfo.svelte` line 27, `UpgradeCards.svelte` `label` / `why` (a skill's rank from `ranked`, else B) and hint (rings with the static's ranks, skills on rings A), CLAUDE.md `reroll.ts` entry — proves: svelte-check + a look in the browser pane
 
 ## Risks
 - Rings with Precision B now count it as a hit: more hits than "Might S + skills" alone → as the player ranked it.
