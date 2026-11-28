@@ -72,9 +72,9 @@
 
   <div class="blk">
     <h4>Sources & rules</h4>
-    {#if ranks}<p>Lines ranked by {ranks.source}'s tables ({ranks.captured}). Rings, which the tables leave out: the share of top {className}s in Korea carrying a line{players ? ` (${players} players)` : ""}, from <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}). A try lands when it gives a line of rank B or better the piece lacks; the Philosopher's Stone line too.</p>
-    {:else}<p>A line is worth the share of top {className}s in Korea carrying it on that slot{players ? ` (${players} players)` : ""}, from <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}). A try lands when it gives any line of {KEEP}% or more the piece lacks; the Philosopher's Stone line too.</p>{/if}
-    <p>One try = a Sync Stone or a gold piece of gear. Chances from the game's reroll window (read {REROLL_CHECKED}); where a value fell in its range isn't counted. Bracelets: the Soul Binding lines (level 70 and up).</p>
+    <p>{ranks ? `Rank tables: ${ranks.source} (${ranks.captured}). Ring shares` : "Shares"}: top {className}s in Korea{players ? ` (${players} players)` : ""}, from <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}).
+      A try lands when it gives {ranks ? "a line of rank B or better" : `any line of ${KEEP}% or more`} the piece lacks; the Philosopher's Stone line too.</p>
+    <p>Chances from the game's reroll window (read {REROLL_CHECKED}); where a value fell in its range isn't counted. Bracelets: the Soul Binding lines (level 70 and up).</p>
   </div>
 </div>
 

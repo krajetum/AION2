@@ -1,6 +1,6 @@
 # Upgrades tab redesign
 
-Status: designed · Type: change · Planned: 2026-11-28 · Design: upgrades-tab-redesign.design.md
+Status: built · Type: change · Planned: 2026-11-28 · Design: upgrades-tab-redesign.design.md
 
 ## Problem
 The Players page's Upgrades tab (built in the players redesign, F7) is hard to read: cards are tall, an opened piece is a stack of

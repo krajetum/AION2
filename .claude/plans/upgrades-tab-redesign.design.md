@@ -1,6 +1,6 @@
 # Upgrades tab redesign: design
 
-Status: building · Plan: upgrades-tab-redesign.plan.md · Designed: 2026-11-28
+Status: built · Plan: upgrades-tab-redesign.plan.md · Designed: 2026-11-28
 
 ## Overview
 A markup and style rework of `src/ui/parts/UpgradeCards.svelte`, plus moving its long text into `src/ui/parts/UpgradeInfo.svelte`, on branch `feat/players-redesign`
@@ -132,3 +132,6 @@ None.
 Subagent review 2026-11-28, 12 findings, all applied: T4 merged into one task (props and caller together); generic `steps` / `chip` snippets dropped for one `card(…, body)` snippet + shared CSS;
 arcana keep their own chips; T5.1 rewrites CLAUDE.md:67; the height test names its viewport; kept data listed (pool size, "+1", bar title, "/ 100", header, wasted and farm sentences);
 arcana `.n` stays the picked count; the impossible "no step, no stone" case dropped; footer text merged without duplicates; link test added; demo fixtures (T0.1) for the stone-only and farm branches.
+
+## Build review
+Subagent code review 2026-11-28: no bugs. Fixed: "Sources & rules" repeated two sentences the panel already had; a wasted-only arcana card had lost its pool size and next action (now "Feed it into another <kind>", pool shown for crafted); footer branches merged; CLAUDE.md wording. Not changed: the S / A / B legend can disagree with a chip's colour when more than 10 lines of one rank sit above it (worth drops 1 per line); unlikely with the real tables.

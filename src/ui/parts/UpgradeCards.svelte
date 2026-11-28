@@ -135,7 +135,7 @@
         <span class="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span>{kind}</span>
           <span class="dot"><b class="text-foreground">{plan.have.length}</b> / {plan.have.length + plan.missing.length} wanted skills</span>
-          {#if plan.missing.length}<span class="dot text-foreground">{#if plan.craft && o0}Transmute {o0.fixed.join(" + ")} · {pct1(o0.better)} better <span class="text-muted-foreground">(from {plan.pool})</span>{:else if plan.craft}Transmute <span class="text-muted-foreground">(from {plan.pool})</span>{:else}Farm it{/if}</span>{/if}
+          <span class="dot text-foreground">{#if !plan.missing.length}{`Feed it into another ${kind}`}{:else if plan.craft && o0}Transmute {o0.fixed.join(" + ")} · {pct1(o0.better)} better{:else if plan.craft}Transmute{:else}Farm it{/if}{#if plan.craft}<span class="text-muted-foreground">{` (from ${plan.pool})`}</span>{/if}</span>
         </span>
       {/snippet}
       <li class="up grade-edge-{x.p.grade} rounded-lg border bg-card">
@@ -166,7 +166,7 @@
   </div>
   {#if skillsDone.length}<p class="m-0 text-xs text-muted-foreground">Skills at {SKILL_TARGET} with gear and arcana (more on them does nothing): {skillsDone.map((s) => `${s.name} Lv ${s.level}`).join(", ")}.</p>{/if}{/if}
 
-  <p class="m-0 text-xs text-muted-foreground">{#if ranks}Lines ranked by {ranks.source} ({ranks.captured}) · rings: <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}){:else}Lines worth top {className}s' shares: <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}){/if}</p>
+  <p class="m-0 text-xs text-muted-foreground">{ranks ? `Lines ranked by ${ranks.source} (${ranks.captured}) · rings: ` : `Lines worth top ${className}s' shares: `}<a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured})</p>
 </div>
 
 <style>
