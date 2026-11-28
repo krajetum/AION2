@@ -98,8 +98,9 @@
         <span class="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span>{slot ? slotLabel(slot) : x.p.slotName}</span>
           <span class="bar" style="--now:{plan.score}%; --after:{plan.after}%" title="Now {Math.round(plan.score)}, ≈{Math.round(plan.after)} after the rerolls"><span class="now"></span><span class="gain"></span></span>
-          <span class="tabular-nums"><b class="text-foreground">{Math.round(plan.score)}</b> → <b class="text-[var(--star)]">≈{Math.round(plan.after)}</b> / 100{#if plan.steps.length} · ≈{Math.ceil(plan.tries)} tries{/if}{#if nx} ·{/if}</span>
-          {#if nx}<span class="text-foreground">{nx.text} · <span class="tabular-nums">{pct(nx.chance)}</span></span>{/if}
+          <span class="tabular-nums"><b class="text-foreground">{Math.round(plan.score)}</b> → <b class="text-[var(--star)]">≈{Math.round(plan.after)}</b> / 100</span>
+          {#if plan.steps.length}<span class="dot tabular-nums">≈{Math.ceil(plan.tries)} tries</span>{/if}
+          {#if nx}<span class="dot text-foreground">{nx.text} · <span class="tabular-nums">{pct(nx.chance)}</span></span>{/if}
         </span>
       {/snippet}
       <li class="up grade-edge-{x.p.grade} rounded-lg border bg-card" class:next={i === 0}>
@@ -168,6 +169,7 @@
 <style>
   .up { border-color: color-mix(in srgb, var(--edge, var(--border)) 40%, transparent); }
   .up.next { border-color: var(--star); }
+  .dot::before { content: "·"; margin-right: 0.5rem; color: var(--muted-foreground); }
   .next-badge { flex: none; padding: 0 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; color: var(--background); background: var(--foreground); }
   .bar { position: relative; flex: none; width: 64px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--foreground) 8%, transparent); overflow: hidden; }
   .bar .now { position: absolute; inset: 0 auto 0 0; width: var(--now); background: var(--gold); }

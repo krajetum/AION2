@@ -65,7 +65,7 @@ Header line above the queue unchanged: "Reading the pieces… n / N", "N of M wo
 
 **Tasks**
 - [x] **T1.1** `card` snippet, `nextText`, smaller icon, flat `.bar`, trimmed `.up` / `.next`; gear rows on `card` — files: `src/ui/parts/UpgradeCards.svelte` — proves: browser pane checks above, `npm run check`
-- [ ] **T1.2** narrow widths: at a 1100 px viewport (content ≈ 590) line 2 wraps with the next part on a third line; full-size screenshots at 1440 and 1100 — files: same — proves: browser pane screenshots
+- [x] **T1.2** narrow widths: at a 1100 px viewport (content ≈ 590) line 2 wraps with the next part on a third line; full-size screenshots at 1440 and 1100 — files: same — proves: browser pane screenshots
 
 ### F2. Opened gear piece as numbered steps
 **Body:** `{#each plan.steps}` → `.step`: `.n` k+1, `Reroll <b>{s.line}</b>`, `{pct(s.chance)} a try`. Then `Lands any of:` + the `want` chips in one flex row, Best → Good → Fine
@@ -123,6 +123,9 @@ let { example, ranked, ranks, source, className, players }: {
 
 ## Open questions
 None.
+
+## Build changes
+- 2026-11-28, T1.2: at a 1100 px viewport the inspector hides and the content stays ≈ 803 px (cards still two lines), so the wrap was checked at 600 px (content 514: two lines) and 375 px (content 289: line 2 wraps, no horizontal scroll). Line 2's separators are a `.dot::before` (Svelte trimmed the space before `·` inside `{#if}`).
 
 ## Review
 Subagent review 2026-11-28, 12 findings, all applied: T4 merged into one task (props and caller together); generic `steps` / `chip` snippets dropped for one `card(…, body)` snippet + shared CSS;
