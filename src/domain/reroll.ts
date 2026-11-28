@@ -71,7 +71,8 @@ export function worthLines(carry: Record<string, number> | undefined, bis: { sta
   return out;
 }
 /** The static's rank tables (`src/assets/ranks.json`): per slot, lines with a rank S / A / B / C and a note. */
-export interface RankFile { tiers: Record<string, number>; slots: Record<string, [string, string, string?][]> }
+export interface RankFile { tiers: Record<string, number>; slots: Record<string, [string, string, string?][]>;
+  skillRank?: Record<string, string> } // a slot whose skill lines are every active of the class at that rank (rings: A)
 export interface RankedLine { rank: string; note?: string }
 /** A slot's ranks as worth (a carry table's shape): the tier's value, a little less for each line ranked before it
  *  in the same tier (their order); null for a slot the tables leave out (rings: skills only). */
@@ -87,8 +88,8 @@ export function rankTable(file: RankFile, slot: string): { worth: Record<string,
   return { worth, ranked };
 }
 /** Skill lines under the rank tables: which ones stay the best-in-slot's, each worth B ("Main Passive" in the tables). */
-export const rankSkills = (file: RankFile, lines: { stat: string; pct?: number }[]) =>
-  lines.map((l) => ({ stat: l.stat, pct: (l.pct ?? 100) >= KEEP ? file.tiers.B : l.pct ?? 0 }));
+export const rankSkills = (file: RankFile, lines: { stat: string; pct?: number }[], rank?: string) =>
+  lines.map((l) => ({ stat: l.stat, pct: rank ? file.tiers[rank] ?? 0 : (l.pct ?? 100) >= KEEP ? file.tiers.B : l.pct ?? 0 }));
 /** Armour, necklaces and earrings draw the same passive skills: each is worth its most carried share over the class's
  *  best-in-slot armour lists (a list holds only its three most carried; kisk.app aims at all of them on every piece). */
 export const ARMOUR_SLOTS = ["Torso", "Pants", "Helmet", "Shoulders", "Gloves", "Boots", "Cape"];
@@ -157,13 +158,14 @@ export interface PiecePlan {
  * The plan for one piece: `lines` = its bonus lines and skills by name, `ideal` = the class's lines for the slot with
  * their best-in-slot %. Null when the slot has no known draw or no ideal lines.
  */
-export function planPiece(slot: string, lines: string[], allIdeal: Worth[], resetDraws = 4000, canAdd = false): PiecePlan | null {
+export function planPiece(slot: string, lines: string[], allIdeal: Worth[], resetDraws = 4000, canAdd = false, keepOwnSkills = true): PiecePlan | null {
   const pool = REROLL_POOLS[slot];
   if (!pool || !allIdeal.length || !lines.length) return null;
   const inDraw = (l: Worth) => Object.keys(pool.stats).some((k) => norm(k) === norm(l.stat)) || (!!l.skill && pool.skills.count > 0);
   const worth = new Map(allIdeal.map((l) => [norm(l.stat), l.pct ?? 100]));
   // A ring's skill lines are the player's own pick (the arcana's skills, the luck of the rolls): kept, worth KEEP.
-  const ownSkill = (l: string) => slot === "Ring" && !Object.keys(pool.stats).some((k) => norm(k) === norm(l));
+  // keepOwnSkills false (the static's ranks name the ring skills wanted): a skill not among them is rerolled like any line.
+  const ownSkill = (l: string) => keepOwnSkills && slot === "Ring" && !Object.keys(pool.stats).some((k) => norm(k) === norm(l));
   const valueOf = (l: string) => Math.max(worth.get(norm(l)) ?? 0, ownSkill(l) ? KEEP : 0);
   const best = [...worth.values()].sort((a, b) => b - a).slice(0, lines.length).reduce((a, b) => a + b, 0);
   const have = lines.map(norm);
