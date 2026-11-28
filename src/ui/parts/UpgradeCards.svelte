@@ -15,8 +15,8 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import type { Snippet } from "svelte";
   import type { Piece } from "../../domain/armory.ts";
-  import { ADD_LINE, KEEP, REROLL_CHECKED, type PiecePlan, type RankedLine, type Worth } from "../../domain/reroll.ts";
-  import { SKILL_TARGET, TRANSMUTE_CHECKED } from "../../domain/arcana.ts";
+  import { ADD_LINE, KEEP, type PiecePlan, type RankedLine, type Worth } from "../../domain/reroll.ts";
+  import { SKILL_TARGET } from "../../domain/arcana.ts";
   import { ARCANA_KINDS, bisSlot, slotLabel } from "../../domain/bis.ts";
   import type { ArcanaItem, GearPlan, Upgrades } from "../../domain/upgrades.ts";
   import { slotIcon } from "../icons.ts";
@@ -88,7 +88,7 @@
     {#if tries}<span class="inline-flex items-center gap-1 text-muted-foreground"><Dices class="size-4" />≈{tries} tries for all</span>{/if}
     <Button size="sm" variant="ghost" class="ml-auto" aria-pressed={info} onclick={() => { info = !info; }}><Info />How it's scored</Button>
   </div>
-  {#if info}<UpgradeInfo example={up.plans.find((x) => x.plan.steps.length) ?? null} ranked={up.plans.some((x) => x.ranked)} />{/if}
+  {#if info}<UpgradeInfo example={up.plans.find((x) => x.plan.steps.length) ?? null} ranked={up.plans.some((x) => x.ranked)} {ranks} {source} {className} {players} />{/if}
 
   {#if !up.todo.length && !reading}<p class="hint m-0">Nothing to reroll: every piece has its ideal lines.</p>{/if}
   {#if up.todo.length}<ol class="m-0 flex list-none flex-col gap-2 p-0">
@@ -157,7 +157,7 @@
       </li>{/each}
   </ol>{/if}
   {#if up.notUnique.length}<p class="hint m-0">Only a Unique arcana can be transmuted: {up.notUnique.join(", ")}.</p>{/if}
-  <p class="hint m-0">The main active skills go to level {SKILL_TARGET}, the main passives as high as they go (levels with every bonus, from the profile): a skill already at {SKILL_TARGET} from gear and the other arcana isn't needed on this one, so what to look for depends on what you have; the cards' skills are one example build. How players do it: the Chalice is crafted (Transmute) with its 2 main skills picked, since one dropping with the right ones out of every skill of the class takes great luck; the others are farmed. A transmute draws the 4 skills again, the picked ones for sure, the others equally likely from the arcana's pool, never twice the same; it starts again at +0. "Better" = more best-in-slot skills than now. From the game's Arcana window ({TRANSMUTE_CHECKED}).</p>{/if}
+  {/if}
 
   {#if up.done.length || arcanaDone.length || skillsDone.length}<h3 class="mt-2 mb-0 flex items-center gap-1.5 text-sm font-semibold"><CircleCheck class="size-4 text-[var(--ok-ink)]" />Already ideal</h3>
   <div class="flex flex-wrap gap-2">
@@ -166,7 +166,7 @@
   </div>
   {#if skillsDone.length}<p class="m-0 text-xs text-muted-foreground">Skills at {SKILL_TARGET} with gear and arcana (more on them does nothing): {skillsDone.map((s) => `${s.name} Lv ${s.level}`).join(", ")}.</p>{/if}{/if}
 
-  <p class="hint m-0">{#if ranks}Lines ranked by {ranks.source}'s tables ({ranks.captured}): S best, A good, B fine, the rest rerolled; skill lines, your own best-in-slot choice, rank B. Rings, which the tables leave out: the share of top {className}s in Korea carrying a line{players ? ` (${players} players)` : ""}, from <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}). A try lands when it gives a line of rank B or better the piece lacks; the Philosopher's Stone line too.{:else}A line is worth the share of top {className}s in Korea carrying it on that slot{players ? ` (${players} players)` : ""}, from <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}); skill lines, your own choice, their % in your best-in-slot list. A line under {KEEP}% is rerolled; a try lands when it gives any line of {KEEP}% or more the piece lacks.{/if} One try = a Sync Stone or a gold piece of gear, on one line: it never lands a line the piece already has. Chances from the game's reroll window (read {REROLL_CHECKED}); where a value fell in its range isn't counted. Pieces first by what their next try is worth (its chance × the worth it adds); within one, the least likely line first. Bracelets: the Soul Binding lines (level 70 and up). Arcana can't be rerolled.</p>
+  <p class="m-0 text-xs text-muted-foreground">{#if ranks}Lines ranked by {ranks.source} ({ranks.captured}) · rings: <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}){:else}Lines worth top {className}s' shares: <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}){/if}</p>
 </div>
 
 <style>

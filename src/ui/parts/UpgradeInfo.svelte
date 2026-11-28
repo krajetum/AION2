@@ -2,10 +2,13 @@
   // Players › Best upgrades › Info: how the page works, with the formulas and the first card's own numbers worked out.
   import type { Piece } from "../../domain/armory.ts";
   import { bisSlot } from "../../domain/bis.ts";
-  import { ADD_LINE, KEEP, REROLL_POOLS, chanceOf, type PiecePlan } from "../../domain/reroll.ts";
-  import { ARCANA_LEVELS, ARCANA_POOL, SKILL_TARGET, TRANSMUTE } from "../../domain/arcana.ts";
+  import { ADD_LINE, KEEP, REROLL_CHECKED, REROLL_POOLS, chanceOf, type PiecePlan } from "../../domain/reroll.ts";
+  import { ARCANA_LEVELS, ARCANA_POOL, SKILL_TARGET, TRANSMUTE, TRANSMUTE_CHECKED } from "../../domain/arcana.ts";
 
-  let { example, ranked }: { example: { p: Piece; plan: PiecePlan } | null; ranked: boolean } = $props();
+  let { example, ranked, ranks, source, className, players }: {
+    example: { p: Piece; plan: PiecePlan } | null; ranked: boolean;
+    ranks?: { tiers: Record<string, number>; source: string; captured: string };
+    source: { source: string; sourceUrl: string; captured: string }; className: string; players: number } = $props();
   const r1 = (v: number) => (Math.round(v * 10) / 10).toString();
   // The example: the first card's lines, its score and its first reroll's odds, the numbers as the plan used them.
   const ex = $derived.by(() => {
@@ -59,12 +62,19 @@
 
   <div class="blk">
     <h4>Arcana</h4>
-    <p>The main active skills go to level <b>{SKILL_TARGET}</b> (the profile's levels already hold every bonus), the main passives as high as they go. A skill already at {SKILL_TARGET} without this arcana (gear lines, the other arcana) isn't needed on it; levels past {SKILL_TARGET}, or extra levels on a skill not wanted, do nothing.</p>
-    <p>The Chalice is crafted with Transmute, its 2 main skills picked ({chalice.crystals} crystals + {chalice.kina.toLocaleString()} Kina): the other 2 come from the {ARCANA_POOL.Arcana1 - 2} skills left, all equally likely, no repeats. The chance that k of the g wanted ones come out among d drawn from n:</p>
+    <p>The main active skills go to level <b>{SKILL_TARGET}</b> (the profile's levels already hold every bonus), the main passives as high as they go. A skill already at {SKILL_TARGET} without this arcana (gear lines, the other arcana) isn't needed on it, so what to look for depends on what you have; the cards' skills are one example build. Levels past {SKILL_TARGET}, or extra levels on a skill not wanted, do nothing. Arcana can't be rerolled.</p>
+    <p>The Chalice is crafted with Transmute, its 2 main skills picked ({chalice.crystals} crystals + {chalice.kina.toLocaleString()} Kina), since one dropping with the right ones out of every skill of the class takes great luck; the others are farmed. A transmute draws the 4 skills again: the picked ones for sure, the other 2 from the {ARCANA_POOL.Arcana1 - 2} skills left, all equally likely, no repeats; it starts again at +0. From the game's Arcana window ({TRANSMUTE_CHECKED}). The chance that k of the g wanted ones come out among d drawn from n:</p>
     <p class="f">P(k) = C(g, k) × C(n − g, d − k) ÷ C(n, d)  (C = combinations)</p>
     <p>For the Templar's Chalice (n = 20, d = 2, g = 2): all 4 = 1 ÷ C(20, 2) = 1 ÷ 190 ≈ 0.5%; at least one more = 1 − C(18, 2) ÷ 190 ≈ 19%. "Better" = more wanted skills than the arcana has now. The golden ones (4 of 5-6 skills) are farmed. Each of the {ARCANA_LEVELS} enhance levels adds +1 to one of the 4 skills at random:</p>
     <p class="f">chance of the levels e₁ … e₄ (above +1) = 5! ÷ (e₁! e₂! e₃! e₄!) ÷ 4⁵   (+4/+3/+1/+1: 10 ÷ 1,024 ≈ 1%)</p>
     <p>Order: the Chalice first, then the arcana missing the most skills. "Already good" at the end: pieces with nothing to reroll, arcana with every skill wanted and no level wasted, skills at {SKILL_TARGET}.</p>
+  </div>
+
+  <div class="blk">
+    <h4>Sources & rules</h4>
+    {#if ranks}<p>Lines ranked by {ranks.source}'s tables ({ranks.captured}). Rings, which the tables leave out: the share of top {className}s in Korea carrying a line{players ? ` (${players} players)` : ""}, from <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}). A try lands when it gives a line of rank B or better the piece lacks; the Philosopher's Stone line too.</p>
+    {:else}<p>A line is worth the share of top {className}s in Korea carrying it on that slot{players ? ` (${players} players)` : ""}, from <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}). A try lands when it gives any line of {KEEP}% or more the piece lacks; the Philosopher's Stone line too.</p>{/if}
+    <p>One try = a Sync Stone or a gold piece of gear. Chances from the game's reroll window (read {REROLL_CHECKED}); where a value fell in its range isn't counted. Bracelets: the Soul Binding lines (level 70 and up).</p>
   </div>
 </div>
 

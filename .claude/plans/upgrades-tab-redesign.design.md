@@ -107,7 +107,7 @@ let { example, ranked, ranks, source, className, players }: {
 **Tests:** browser pane: one line under the queue; the info panel contains "Sync Stone", "Soul Binding", "can't be rerolled", "Chalice is crafted", "Korea"; the footer link has `target="_blank"`; `npm run check`; `npm test` green.
 
 **Tasks**
-- [ ] **T4.1** `UpgradeInfo` props + "Sources & rules" + Arcana hint merged, and `UpgradeCards` passes the new props, footer to one line, Arcana paragraph removed (one commit: the props and their caller together) — files: `src/ui/parts/UpgradeInfo.svelte`, `src/ui/parts/UpgradeCards.svelte` — proves: checks above
+- [x] **T4.1** `UpgradeInfo` props + "Sources & rules" + Arcana hint merged, and `UpgradeCards` passes the new props, footer to one line, Arcana paragraph removed (one commit: the props and their caller together) — files: `src/ui/parts/UpgradeInfo.svelte`, `src/ui/parts/UpgradeCards.svelte` — proves: checks above
 
 ### F5. Docs
 - [ ] **T5.1** rewrite CLAUDE.md's Upgrades description (`:67`, "now → after bar … a reset as two cards"): two-line cards with the next try, flat bar, numbered steps, chips once with a legend, one-line notes, one-line footer, the rules in "How it's scored"; mention the demo fixtures if CLAUDE.md lists the demo's pieces — files: `CLAUDE.md` — proves: review
