@@ -158,13 +158,14 @@ export interface PiecePlan {
  * The plan for one piece: `lines` = its bonus lines and skills by name, `ideal` = the class's lines for the slot with
  * their best-in-slot %. Null when the slot has no known draw or no ideal lines.
  */
-export function planPiece(slot: string, lines: string[], allIdeal: Worth[], resetDraws = 4000, canAdd = false): PiecePlan | null {
+export function planPiece(slot: string, lines: string[], allIdeal: Worth[], resetDraws = 4000, canAdd = false, keepOwnSkills = true): PiecePlan | null {
   const pool = REROLL_POOLS[slot];
   if (!pool || !allIdeal.length || !lines.length) return null;
   const inDraw = (l: Worth) => Object.keys(pool.stats).some((k) => norm(k) === norm(l.stat)) || (!!l.skill && pool.skills.count > 0);
   const worth = new Map(allIdeal.map((l) => [norm(l.stat), l.pct ?? 100]));
   // A ring's skill lines are the player's own pick (the arcana's skills, the luck of the rolls): kept, worth KEEP.
-  const ownSkill = (l: string) => slot === "Ring" && !Object.keys(pool.stats).some((k) => norm(k) === norm(l));
+  // keepOwnSkills false (the static's ranks name the ring skills wanted): a skill not among them is rerolled like any line.
+  const ownSkill = (l: string) => keepOwnSkills && slot === "Ring" && !Object.keys(pool.stats).some((k) => norm(k) === norm(l));
   const valueOf = (l: string) => Math.max(worth.get(norm(l)) ?? 0, ownSkill(l) ? KEEP : 0);
   const best = [...worth.values()].sort((a, b) => b - a).slice(0, lines.length).reduce((a, b) => a + b, 0);
   const have = lines.map(norm);

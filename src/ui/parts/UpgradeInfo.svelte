@@ -24,7 +24,7 @@
 <div class="info">
   <div class="blk">
     <h4>What a line is worth</h4>
-    {#if ranked}<p>Your static's rank tables: <b>S = 100</b>, <b>A = 80</b>, <b>B = 60</b>, <b>C = 20</b>, a line the table doesn't list = 0. Inside one rank, 1 less for each line ranked above it (their order). Skill lines keep your best-in-slot choice and are worth B (the tables' "Main Passive"); a skill not in it = 0. Rings: Might S, Precision B, Attack B, and every active skill still under 20 (without the ring's own +1) A: a +1 on a skill already at 20 does nothing.</p>
+    {#if ranked}<p>Your static's rank tables: <b>S = 100</b>, <b>A = 80</b>, <b>B = 60</b>, <b>C = 20</b>, a line the table doesn't list = 0. Inside one rank, 1 less for each line ranked above it (their order). Skill lines keep your best-in-slot choice and are worth B (the tables' "Main Passive"); a skill not in it = 0. Rings: Might S, Precision B, Attack B, and every active skill still under {SKILL_TARGET} (without the ring's own +1) A: a +1 on a skill already at {SKILL_TARGET} does nothing.</p>
     {:else}<p>The share of top players of your class carrying the line on that slot (kisk.app); skill lines, their % in your best-in-slot list.</p>{/if}
     <p>A line worth less than <b>{KEEP}</b> is rerolled. What a reroll can land, in tiers: <b>Best</b> ≥ 90, <b>Good</b> ≥ 70, <b>Fine</b> ≥ {KEEP}.</p>
   </div>

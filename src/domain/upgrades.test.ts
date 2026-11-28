@@ -73,10 +73,12 @@ const TR: Tables = { ...T, ranks: { ...T.ranks, slots: { ...T.ranks.slots, Ring:
 
 test("rings: the static's ranks, Block and Critical Hit rerolled, actives under 20 worth A", () => {
   const ring = piece(14, "Ring1");
-  const up = buildUpgrades(eqOf([], [ring], []), { 14: detail(["Natural MP Regen", "Attack", "Block"], [["Overhead Slam", 1]]) }, "Gladiator", TR);
+  const up = buildUpgrades(eqOf([], [ring], []), { 14: detail(["Natural MP Regen", "Attack", "Block"], [["Overhead Slam", 1], ["Attack Preparation", 1]]) }, "Gladiator", TR);
   const r = up.plans[0];
   assert.deepEqual(r.plan.missing.sort(), ["Might", "Precision"]); // no Block / Critical Hit; Attack Preparation is 21 already
-  assert.deepEqual(r.plan.steps.map((s) => s.line).sort(), ["Block", "Natural MP Regen"]);
+  // Attack Preparation is 21 with this ring's +1, 20 without: its +1 does nothing, so it is rerolled too.
+  assert.equal(r.plan.lines.find((l) => l.line === "Attack Preparation")!.worth, 0);
+  assert.equal(r.plan.steps.length, 2); // two wanted lines (Might, Precision) for three junk ones
   assert.equal(r.plan.lines.find((l) => l.line === "Overhead Slam")!.worth, 80);
   assert.equal(r.ranked!["Overhead Slam"].rank, "A");
   assert.equal(r.ranked!.Might.rank, "S");
