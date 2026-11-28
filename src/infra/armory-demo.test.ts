@@ -39,6 +39,7 @@ test("Demo Alt's upgrades cover every card the Upgrades tab draws", () => {
   const details = Object.fromEntries([...eq.gear, ...eq.accessories, ...eq.arcana].map((p) => [p.slot, parseItem(demoJson(itemUrl(p, c.characterId, c.serverId)))]));
   const up = buildUpgrades(eq, details, "Gladiator", { bis: read("bis.json").classes, mine: {}, carry: read("carry.json").classes, ranks: read("ranks.json") });
   assert.ok(up.todo.some((x) => !x.plan.steps.length && x.plan.add), "a piece with only a stone line");
-  assert.ok(up.todo.some((x) => !x.ranked && x.plan.steps.length), "an unranked piece to reroll");
+  // Rings are ranked too since 2026-11-28 (ring-ranks): the demo's ring to reroll, its skills at the ring's rank.
+  assert.ok(up.todo.some((x) => x.p.slotName.startsWith("Ring") && x.plan.steps.length && x.ranked), "a ring to reroll");
   assert.ok(up.arcana.some((a) => !a.plan.craft && a.plan.missing.length), "an arcana to farm");
 });

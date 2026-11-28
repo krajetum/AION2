@@ -25,7 +25,7 @@
   let { up, reading, className, players, source, ranks }: { up: Upgrades; reading: { read: number; total: number } | null; className: string; players: number;
     source: { source: string; sourceUrl: string; captured: string }; ranks?: { tiers: Record<string, number>; source: string; captured: string } } = $props();
 
-  // The lines it can land, in tiers: the static's S / A / B (worth 100 / 80 / 60, a skill line B), or kisk's carry shares.
+  // The lines it can land, in tiers: the static's S / A / B (worth 100 / 80 / 60, a skill line B, A on rings), or kisk's carry shares.
   const TIERS = [{ name: "Best", min: 90 }, { name: "Good", min: 70 }, { name: "Fine", min: KEEP }];
   // What a chip says: the line's rank (and its note), else its carry share.
   const label = (l: Worth, ranked?: Record<string, RankedLine> | null) =>
@@ -166,7 +166,7 @@
   </div>
   {#if skillsDone.length}<p class="m-0 text-xs text-muted-foreground">Skills at {SKILL_TARGET} with gear and arcana (more on them does nothing): {skillsDone.map((s) => `${s.name} Lv ${s.level}`).join(", ")}.</p>{/if}{/if}
 
-  <p class="m-0 text-xs text-muted-foreground">{ranks ? `Lines ranked by ${ranks.source} (${ranks.captured}) · rings: ` : `Lines worth top ${className}s' shares: `}<a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured})</p>
+  <p class="m-0 text-xs text-muted-foreground">{#if ranks}Lines ranked by {ranks.source} ({ranks.captured}); rings: Might S, Precision B, Attack B, active skills under {SKILL_TARGET} A{:else}Lines worth top {className}s' shares: <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}){/if}</p>
 </div>
 
 <style>
