@@ -1,6 +1,6 @@
 # Ring ranks for Best upgrades: design
 
-Status: building · Plan: ring-ranks.plan.md · Designed: 2026-11-27
+Status: built · Plan: ring-ranks.plan.md · Designed: 2026-11-27
 
 ## Overview
 Rings join the static's rank tables: a `Ring` entry in `src/assets/ranks.json` (Might S, Precision B, Attack B) and a per-slot skill rank (`skillRank`, Ring: A). `buildUpgrades` gives a slot with a `skillRank` every active skill from the profile (`Equipment.active`) at that rank, falling back to the best-in-slot list when the profile has none. Nothing changes in `planPiece` / `rankPlans`: the new worths flow through as for every other slot. Two layers only (assets → domain → UI text), no diagram.
@@ -64,12 +64,14 @@ export const rankSkills: (file: RankFile, lines: { stat: string; pct?: number }[
 - Rings with Precision B now count it as a hit: more hits than "Might S + skills" alone → as the player ranked it.
 - `carry.json` no longer used by any reroll slot → kept (still named in the hint for classes with no tables? none) — left in place, no deletion without asking.
 
-- Unlearned actives (level 0) are included: the draw can still roll them. A class with more than 12 actives would push the skills' share past the draw's 20% → none seen (Templar 12); noted, not capped.
+- Unlearned actives (level 0 or none) are left out (build change: only actives a +1 helps). A class with more than 12 actives would push the skills' share past the draw's 20% → none seen (Templar 12); noted, not capped.
 - An active named like a stat would be dropped by `worthLines`' stat filter → none known; noted.
 - `missing` grows to ~15 lines: the bit-mask DP stays small (≤ 4 steps).
 
 ## Build changes
 - 2026-11-28, T3.1: with every active at A, Randronirk's Ring2 (23.5% a try, next 18.8) stays ahead of the necklace (12.2), so F3's "necklace before Ring2" contradicted the player's rule. Asked; the player chose "actives under 20 = A": only learned actives a +1 still helps (level under `SKILL_TARGET` without this piece's own +1) count. Ring2 still first (7 actives under 20), now asserted as such; the F3 criterion changed in the plan.
+
+- 2026-11-28, review: `planPiece` gets `keepOwnSkills` (false when the ring's wanted skills come from the profile): a skill on a ring that isn't wanted (already at 20 without the ring, or not learned) is worth 0 and rerolled; the ring's own level of a skill is subtracted, not +1; the skill note only on the profile's actives; the stat ranks win a name collision; the texts read `SKILL_TARGET`.
 
 ## Plan changes
 - F2 "Where": `reroll.ts` `ownSkill` unchanged (actives worth 80 already beat its 50); only `rankSkills` changes there. Review finding, no behaviour change.

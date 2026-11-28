@@ -1,6 +1,6 @@
 # Ring ranks for Best upgrades
 
-Status: designed · Design: ring-ranks.design.md · Type: change · Planned: 2026-11-27
+Status: built · Design: ring-ranks.design.md · Type: change · Planned: 2026-11-27
 
 ## Problem
 Rings are the only reroll slot the static's rank tables leave out, so they still use kisk's carry shares. There Block (53%) and Critical Hit (51%) pass the keep line (50), and as the commonest lines in a ring's draw they make a ring look easy (Randronirk's Ring2: 24.5% a try) and put it "Up next" ahead of a necklace that the static's own ranks would pick. The player's ring table: Might S, Precision B, Attack B, every active skill A.
@@ -27,8 +27,8 @@ Ordered: implement top to bottom.
 
 - [ ] **F2. Ring skills worth A** (S) — on rings, every active skill of the class (from the profile's `active` list) is a wanted line worth A (80), kept when on the ring and aimed at by rerolls.
   - Acceptance (EARS):
-    - WHEN a ring holds any active skill THE plan SHALL keep it, worth A.
-    - WHEN a ring line is rerolled THE plan SHALL count landing any active skill the ring lacks as a hit, worth A.
+    - WHEN a ring holds an active skill still under 20 without the ring's own levels THE plan SHALL keep it, worth A; IF it is already at 20 or not learned THEN THE plan SHALL reroll it.
+    - WHEN a ring line is rerolled THE plan SHALL count landing any learned active under 20 the ring lacks as a hit, worth A.
     - IF the profile lists no active skills THEN THE plan SHALL fall back to the best-in-slot ring skills.
   - Where: `src/domain/upgrades.ts` (pass the actives for rings), `src/domain/reroll.ts` (`rankSkills` takes a rank; `ownSkill` unchanged)
   - Tests: a ring plan with actives passed in: skill lines worth 80, a step's chance includes the actives' share of the draw.
