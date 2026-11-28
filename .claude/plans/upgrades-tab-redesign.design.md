@@ -79,7 +79,7 @@ reset (when `plan.reset && plan.steps.length`: 300 Kina + 3 Soul Codex, ≈ideal
 - `npm run check`
 
 **Tasks**
-- [ ] **T2.1** opened gear block rewritten (steps, chips once with legend, `.note` lines), `.opt` removed — files: `UpgradeCards.svelte` — proves: checks above
+- [x] **T2.1** opened gear block rewritten (steps, chips once with legend, `.note` lines), `.opt` removed — files: `UpgradeCards.svelte` — proves: checks above
 - [ ] **T2.2** full-size screenshot of an opened piece, spacing fixed — files: same — proves: screenshot
 
 ### F3. Arcana in the same style

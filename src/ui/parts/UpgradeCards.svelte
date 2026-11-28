@@ -106,21 +106,21 @@
       <li class="up grade-edge-{x.p.grade} rounded-lg border bg-card" class:next={i === 0}>
         {@render card(key, i + 1, x.p, body)}
         {#if on}<div class="flex flex-col gap-2.5 border-t px-3 py-3">
-          {#if plan.steps.length}<ol class="m-0 flex list-none flex-col gap-1.5 p-0">
+          {#if plan.steps.length}<ol class="m-0 flex list-none flex-col gap-1 p-0">
             {#each plan.steps as s, k (k)}<li class="step" class:first={k === 0}>
               <span class="n">{k + 1}</span>
-              <span class="min-w-0">Reroll <b>{s.line}</b> <span class="text-muted-foreground">→ ideally {or(want.map((l) => l.stat))}</span></span>
+              <span class="min-w-0">Reroll <b>{s.line}</b></span>
               <span class="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{pct(s.chance)} a try</span>
             </li>{/each}
-          </ol>
-          <p class="m-0 text-muted-foreground">Reroll each until it lands one of these it doesn't have yet:</p>{/if}
-          <div class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5">{#each TIERS as t (t.name)}{@const these = want.filter((l) => tierOf(l.pct ?? 100) === t.name)}{#if these.length}
-            <span class="text-xs font-bold text-muted-foreground">{t.name}</span><div class="flex flex-wrap gap-1.5">{#each these as l (l.stat)}<span class="chip {t.name.toLowerCase()}" title={why(l, x.ranked)}>{l.stat}{#if l.skill} +1{/if}<small>{label(l, x.ranked)}</small></span>{/each}</div>{/if}{/each}</div>
-          {#if plan.add || (plan.reset && plan.steps.length)}<div class="grid gap-2 sm:grid-cols-2">
-            {#if plan.add}<div class="opt"><Gem class="size-4 shrink-0" /><span>Room for a Philosopher's Stone line ({ADD_LINE.stones} stones + {ADD_LINE.kina.toLocaleString()} Kina): <b>{pct(plan.add.chance)}</b> it lands one of these. Lost when the piece is transferred to a new one.</span></div>{/if}
-            {#if plan.reset && plan.steps.length}<div class="opt"><RotateCcw class="size-4 shrink-0" /><span>A reset (300 Kina + 3 Soul Codex: Reset) gives ≈{plan.reset.ideal.toFixed(1)} ideal lines, ≈{Math.round(plan.reset.score)} / 100 on average.</span></div>{/if}
+          </ol>{/if}
+          {#if want.length}<div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs text-muted-foreground">Lands any of:</span>
+            {#each want as l (l.stat)}<span class="chip {tierOf(l.pct ?? 100).toLowerCase()}" title={why(l, x.ranked)}>{l.stat}{l.skill ? " +1" : ""}<small>{label(l, x.ranked)}</small></span>{/each}
+            <span class="legend ml-auto">{#each TIERS as t, j (t.name)}<span><i class={t.name.toLowerCase()}></i>{t.name}{x.ranked ? ` ${"SAB"[j]}` : ""}</span>{/each}</span>
           </div>{/if}
-          {#if plan.unobtainable.length}<p class="m-0 flex items-center gap-1.5 text-xs text-muted-foreground"><Ban class="size-3.5 shrink-0" />Not from rerolls ({plan.unobtainable.join(", ")}): top players carry it here, but this slot's draw doesn't give it.</p>{/if}
+          {#if plan.add}<p class="note"><Gem class="size-3.5 shrink-0" /><span>Philosopher's Stone line ({ADD_LINE.stones} stones + {ADD_LINE.kina.toLocaleString()} Kina): <b class="text-foreground">{pct(plan.add.chance)}</b> it lands one of these; lost when the piece is transferred.</span></p>{/if}
+          {#if plan.reset && plan.steps.length}<p class="note"><RotateCcw class="size-3.5 shrink-0" /><span>A reset (300 Kina + 3 Soul Codex: Reset): ≈{plan.reset.ideal.toFixed(1)} ideal lines, ≈{Math.round(plan.reset.score)} / 100 on average.</span></p>{/if}
+          {#if plan.unobtainable.length}<p class="note"><Ban class="size-3.5 shrink-0" /><span>Not from rerolls ({plan.unobtainable.join(", ")}): top players carry it here, but this slot's draw doesn't give it.</span></p>{/if}
         </div>{/if}
       </li>{/each}
   </ol>{/if}
@@ -149,7 +149,7 @@
           </div>{/each}
           {#if !plan.missing.length}<p class="m-0 text-muted-foreground">Every best-in-slot skill.</p>
           {:else if !plan.craft}<p class="m-0 text-muted-foreground">Farm a {kind} with {or(plan.missing)}: with 4 skills out of {plan.pool}, one drops with the right ones often enough, a transmute costs too much for its odds.</p>{/if}
-          {#if plan.wasted.length}<div class="opt"><RotateCcw class="size-4 shrink-0" /><span>Levels doing nothing: {plan.wasted.map((w) => w.why === "over" ? `${w.name} ${w.levels} past ${SKILL_TARGET}` : `${w.name} +${w.levels} (not wanted here)`).join(", ")}.{#if !plan.missing.length} Find another {kind} with the same skills and feed this one into it: it takes all the XP and draws the levels again.{/if}</span></div>{/if}
+          {#if plan.wasted.length}<p class="note"><RotateCcw class="size-3.5 shrink-0" /><span>Levels doing nothing: {plan.wasted.map((w) => w.why === "over" ? `${w.name} ${w.levels} past ${SKILL_TARGET}` : `${w.name} +${w.levels} (not wanted here)`).join(", ")}.{#if !plan.missing.length} Find another {kind} with the same skills and feed this one into it: it takes all the XP and draws the levels again.{/if}</span></p>{/if}
         </div>{/if}
       </li>{/each}
   </ol>{/if}
@@ -174,17 +174,19 @@
   .bar { position: relative; flex: none; width: 64px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--foreground) 8%, transparent); overflow: hidden; }
   .bar .now { position: absolute; inset: 0 auto 0 0; width: var(--now); background: var(--gold); }
   .bar .gain { position: absolute; top: 0; bottom: 0; left: var(--now); width: calc(var(--after) - var(--now)); background: var(--star); }
-  .step { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 999px;
-    background: color-mix(in srgb, var(--foreground) 4%, transparent); border: 1px solid transparent; }
-  .step.first { border-color: color-mix(in srgb, var(--star) 55%, transparent); }
-  .n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: var(--fs-xs); font-weight: 700; color: var(--background);
-    background: linear-gradient(135deg, var(--chart-5), var(--star), var(--chart-2)); }
-  .chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 2px 10px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600;
+  .step { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; }
+  .n { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: var(--fs-xs); font-weight: 700; color: var(--foreground); background: var(--muted); }
+  .step.first .n { color: var(--background); background: var(--star); }
+  .chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600;
     color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent); }
   .chip.good { color: var(--chart-4); background: color-mix(in srgb, var(--chart-4) 14%, transparent); border-color: color-mix(in srgb, var(--chart-4) 30%, transparent); }
   .chip.fine { color: var(--muted-foreground); background: color-mix(in srgb, var(--foreground) 6%, transparent); border-color: color-mix(in srgb, var(--foreground) 12%, transparent); }
   .chip small { color: var(--muted-foreground); font-weight: 400; }
   .chip.cov { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted-foreground) 60%, transparent); }
-  .opt { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: var(--r-md); font-size: var(--fs-xs); color: var(--chart-4);
-    background: color-mix(in srgb, var(--chart-4) 8%, transparent); border: 1px solid color-mix(in srgb, var(--chart-4) 25%, transparent); }
+  .note { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--fs-xs); color: var(--muted-foreground); }
+  .note :global(svg) { margin-top: 1px; }
+  .legend { display: inline-flex; gap: 10px; font-size: var(--fs-xs); color: var(--muted-foreground); }
+  .legend i { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: var(--gold); }
+  .legend i.good { background: var(--chart-4); }
+  .legend i.fine { background: var(--muted-foreground); }
 </style>
