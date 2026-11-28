@@ -11,7 +11,7 @@ Rings are the only reroll slot the static's rank tables leave out, so they still
 - **Constraints:** domain stays pure (`domain` ← `app` ← `ui`); no new dependency; the Info panel and CLAUDE.md describe what a line is worth, both must stay true.
 - **Decisions:**
   - Ring ranks: Might S, Precision B, Attack B; anything else rerolled (Block, Critical Hit, …).
-  - Skill lines on a ring: any of the class's active skills is worth A (the player's own pick), not only the best-in-slot ones; the class's actives come from the profile (`Equipment.active`), never guessed.
+  - Skill lines on a ring: any of the class's learned active skills still under 20 (without this ring's +1) is worth A (changed 2026-11-28 from "any active") (the player's own pick), not only the best-in-slot ones; the class's actives come from the profile (`Equipment.active`), never guessed.
   - Rings stop using kisk's carry shares; `carry.json` stays for classes/slots the tables don't cover (none left among reroll slots).
 
 ## Features to implement
@@ -36,7 +36,7 @@ Ordered: implement top to bottom.
 
 - [ ] **F3. Order and texts** (S) — the queue uses the new values (no code change to `rankPlans`); the Info panel's "what a line is worth" and the cards' hint stop saying rings use kisk; CLAUDE.md updated.
   - Acceptance (EARS):
-    - WHEN Randronirk's gear is planned THE queue SHALL put the necklace before Ring2.
+    - WHEN a ring is planned THE plan SHALL want only learned actives under 20 without the ring's own +1 (Randronirk 2026-11-27: Judgment 21 and Pummel 20 not wanted; Ring2 stays ahead of the necklace, the player's rule).
     - THE Info panel and hint SHALL describe rings with the static's ranks.
   - Where: `src/ui/parts/UpgradeInfo.svelte`, `src/ui/parts/UpgradeCards.svelte`, `CLAUDE.md`
   - Tests: a test with Randronirk's Ring2 and Necklace lines (2026-11-27): the necklace first; UI text checked in the browser pane (`web-ui`, demo profile).

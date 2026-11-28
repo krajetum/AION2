@@ -71,11 +71,11 @@ test("ranks.json: rings ranked Might S, Precision B, Attack B, every active skil
 
 const TR: Tables = { ...T, ranks: { ...T.ranks, slots: { ...T.ranks.slots, Ring: [["Might", "S"], ["Precision", "B"], ["Attack", "B"]] }, skillRank: { Ring: "A" } } };
 
-test("rings: the static's ranks, Block and Critical Hit rerolled, every active worth A", () => {
+test("rings: the static's ranks, Block and Critical Hit rerolled, actives under 20 worth A", () => {
   const ring = piece(14, "Ring1");
   const up = buildUpgrades(eqOf([], [ring], []), { 14: detail(["Natural MP Regen", "Attack", "Block"], [["Overhead Slam", 1]]) }, "Gladiator", TR);
   const r = up.plans[0];
-  assert.deepEqual(r.plan.missing.sort(), ["Attack Preparation", "Might", "Precision"]); // no Block / Critical Hit among the hits
+  assert.deepEqual(r.plan.missing.sort(), ["Might", "Precision"]); // no Block / Critical Hit; Attack Preparation is 21 already
   assert.deepEqual(r.plan.steps.map((s) => s.line).sort(), ["Block", "Natural MP Regen"]);
   assert.equal(r.plan.lines.find((l) => l.line === "Overhead Slam")!.worth, 80);
   assert.equal(r.ranked!["Overhead Slam"].rank, "A");
@@ -86,4 +86,24 @@ test("rings: no actives in the profile, the best-in-slot ring skills at A", () =
   const ring = piece(14, "Ring1"), eq = { ...eqOf([], [ring], []), active: [] };
   const r = buildUpgrades(eq, { 14: detail(["Natural MP Regen", "Attack", "Might"]) }, "Gladiator", TR).plans[0];
   assert.ok(r.ideal.some((l) => l.stat === "Overhead Slam" && l.pct === 80));
+});
+
+test("Randronirk 2026-11-27: ring actives already at 20 aren't wanted; Block / Critical Hit never a hit", () => {
+  const json = (f: string) => JSON.parse(readFileSync(new URL(`../assets/${f}`, import.meta.url), "utf8"));
+  const tables: Tables = { bis: json("bis.json").classes, mine: {}, carry: json("carry.json").classes, ranks: json("ranks.json") };
+  // The profile's active levels that day (every bonus included).
+  const levels: [string, number][] = [["Vicious Strike", 15], ["Pummel", 20], ["Poach", 12], ["Shield Smite", 16], ["Judgment", 21], ["Flash Rampage", 4],
+    ["Debilitating Smash", 11], ["Warding Strike", 14], ["Shield Rush", 18], ["Annihilate", 14], ["Punishment", 20], ["Defiance", 1]];
+  const ring = piece(15, "Ring2"), neck = piece(12, "Necklace");
+  const eq = { ...eqOf([], [ring, neck], []), active: levels.map(([name, level], i) => ({ id: i, name, icon: "", level, equipped: false })) };
+  const up = buildUpgrades(eq, {
+    15: detail(["Natural MP Regen", "Attack", "Accuracy"], [["Shield Rush", 1], ["Punishment", 1], ["Vicious Strike", 1]]),
+    12: detail(["HP", "Accuracy", "Combat Speed"], [["Punishing Benediction", 1]]),
+  }, "Templar", tables);
+  const r = up.plans.find((x) => x.p.slotName === "Ring2")!;
+  assert.ok(!r.plan.missing.includes("Judgment") && !r.plan.missing.includes("Pummel")); // already 20+
+  assert.ok(!r.plan.missing.includes("Block") && !r.plan.missing.includes("Critical Hit"));
+  assert.equal(r.plan.lines.find((l) => l.line === "Punishment")!.worth, 80); // 20 with this ring's +1: still needed
+  // Rerolls into 7 learned actives under 20 still pay most: the ring stays ahead of the necklace (the player's rule).
+  assert.deepEqual(up.todo.map((x) => x.p.slotName), ["Ring2", "Necklace"]);
 });

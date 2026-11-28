@@ -3,7 +3,7 @@
 import type { Equipment, ItemDetail, Piece } from "./armory.ts";
 import { bisLines, bisSlot, type BisLine, type BisTable } from "./bis.ts";
 import { ARMOUR_SLOTS, armourPassives, planPiece, rankPlans, rankSkills, rankTable, statNamesOf, worthLines, type PiecePlan, type RankFile, type RankedLine, type Worth } from "./reroll.ts";
-import { arcanaPlan, type ArcanaPlan, type SkillTotals } from "./arcana.ts";
+import { arcanaPlan, SKILL_TARGET, type ArcanaPlan, type SkillTotals } from "./arcana.ts";
 
 /** bis = the bundled best-in-slot lists, mine = the player's (AppData.bis), carry = kisk's carry shares, ranks = the static's tables. */
 export interface Tables { bis: BisTable; mine: BisTable; carry: Record<string, Record<string, Record<string, number>>>; ranks: RankFile }
@@ -25,7 +25,12 @@ export function buildUpgrades(eq: Equipment | null, details: Record<number, Item
     const ranks = rankTable(t.ranks, slot), passives = jewel ? armourPassives(ARMOUR_SLOTS.map((s) => linesOf(s)), statNames) : [];
     // A slot with a skill rank (rings): every active of the class at that rank (the player's own pick), else the best-in-slot's.
     const skillRank = t.ranks.skillRank?.[slot];
-    const skills = ranks ? rankSkills(t.ranks, skillRank && eq.active.length ? eq.active.map((s) => ({ stat: s.name })) : linesOf(slot) ?? [], skillRank) : [];
+    // Only actives a +1 still helps: learned, and under SKILL_TARGET without this piece's own +1 (Judgment 21 needs no more).
+    const helps = (a: { name: string; level: number | null }) => {
+      const lv = a.level ?? 0;
+      return lv > 0 && (d.skills.some((x) => x.name === a.name) ? lv - 1 : lv) < SKILL_TARGET;
+    };
+    const skills = ranks ? rankSkills(t.ranks, skillRank && eq.active.length ? eq.active.filter(helps).map((s) => ({ stat: s.name })) : linesOf(slot) ?? [], skillRank) : [];
     const ideal = ranks
       ? worthLines(ranks.worth, skills, statNames, rankSkills(t.ranks, passives))
       : worthLines(t.carry[className]?.[slot], linesOf(slot), statNames, passives);

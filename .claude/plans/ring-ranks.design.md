@@ -57,7 +57,7 @@ export const rankSkills: (file: RankFile, lines: { stat: string; pct?: number }[
 - THE Info panel and hint SHALL describe rings with the ranks → browser pane (`web-ui`, demo profile), svelte-check
 
 **Tasks**
-- [ ] **T3.1** the Randronirk order test — files: `src/domain/upgrades.test.ts` — proves: itself
+- [x] **T3.1** the Randronirk order test — files: `src/domain/upgrades.test.ts` — proves: itself
 - [ ] **T3.2** texts: `UpgradeInfo.svelte` line 27, `UpgradeCards.svelte` `label` / `why` (a skill's rank from `ranked`, else B) and hint (rings with the static's ranks, skills on rings A), CLAUDE.md `reroll.ts` entry — proves: svelte-check + a look in the browser pane
 
 ## Risks
@@ -67,6 +67,9 @@ export const rankSkills: (file: RankFile, lines: { stat: string; pct?: number }[
 - Unlearned actives (level 0) are included: the draw can still roll them. A class with more than 12 actives would push the skills' share past the draw's 20% → none seen (Templar 12); noted, not capped.
 - An active named like a stat would be dropped by `worthLines`' stat filter → none known; noted.
 - `missing` grows to ~15 lines: the bit-mask DP stays small (≤ 4 steps).
+
+## Build changes
+- 2026-11-28, T3.1: with every active at A, Randronirk's Ring2 (23.5% a try, next 18.8) stays ahead of the necklace (12.2), so F3's "necklace before Ring2" contradicted the player's rule. Asked; the player chose "actives under 20 = A": only learned actives a +1 still helps (level under `SKILL_TARGET` without this piece's own +1) count. Ring2 still first (7 actives under 20), now asserted as such; the F3 criterion changed in the plan.
 
 ## Plan changes
 - F2 "Where": `reroll.ts` `ownSkill` unchanged (actives worth 80 already beat its 50); only `rankSkills` changes there. Review finding, no behaviour change.
