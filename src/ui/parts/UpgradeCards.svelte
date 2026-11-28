@@ -12,6 +12,7 @@
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Dices from "@lucide/svelte/icons/dices";
   import { Button } from "$lib/components/ui/button/index.js";
+  import type { Snippet } from "svelte";
   import type { Piece } from "../../domain/armory.ts";
   import { ADD_LINE, KEEP, REROLL_CHECKED, type PiecePlan, type RankedLine, type Worth } from "../../domain/reroll.ts";
   import { SKILL_TARGET, TRANSMUTE_CHECKED } from "../../domain/arcana.ts";
@@ -40,6 +41,10 @@
   const lacking = (x: { plan: PiecePlan; ideal: Worth[] }) =>
     x.ideal.filter((l) => x.plan.missing.includes(l.stat)).sort((a, b) => (b.pct ?? 100) - (a.pct ?? 100));
   const pct1 = (v: number) => (v >= 0.995 ? "100%" : v >= 0.1 ? `${Math.round(v * 100)}%` : `${(v * 100).toFixed(1)}%`);
+  // The collapsed card's next try: the first reroll, else the Philosopher's Stone line (todo = steps or add, upgrades.ts).
+  const nextText = (plan: PiecePlan): { text: string; chance: number } | null =>
+    plan.steps[0] ? { text: `Reroll ${plan.steps[0].line}`, chance: plan.steps[0].chance }
+    : plan.add ? { text: "Stone line", chance: plan.add.chance } : null;
   const goodLines = (x: GearPlan) => x.ideal.filter((l) => (l.pct ?? 100) >= KEEP && x.lines.includes(l.stat));
 
   const arcanaTodo = $derived(up.arcana.filter((x) => x.plan.missing.length || x.plan.wasted.length));
@@ -60,11 +65,20 @@
   const arcanaDoneTitle = (a: ArcanaItem) => `${a.p.name} · ${ARCANA_KINDS[a.slot] ?? "Arcana"} · every skill wanted, no level wasted: ${a.held.map((h) => `${h.name} +${h.level ?? "?"}`).join(", ")}`;
 </script>
 
-{#snippet icon(p: Piece)}{@const I = slotIcon(bisSlot(p.slotName))}<span class="relative grid size-10 shrink-0 place-items-center rounded-md bg-muted">
-  {#if p.icon}<img src={p.icon} alt="" class="size-10 rounded-md" loading="lazy">{:else}<I class="size-5 text-muted-foreground" />{/if}
+{#snippet icon(p: Piece)}{@const I = slotIcon(bisSlot(p.slotName))}<span class="relative grid size-8 shrink-0 place-items-center rounded-md bg-muted">
+  {#if p.icon}<img src={p.icon} alt="" class="size-8 rounded-md" loading="lazy">{:else}<I class="size-5 text-muted-foreground" />{/if}
   {#if p.enchant}<span class="absolute -right-1.5 -bottom-1.5 rounded bg-[var(--gold)] px-1 text-[10px] leading-tight font-bold text-background">+{p.enchant}</span>{/if}</span>{/snippet}
 
 {#snippet chev(on: boolean)}<ChevronRight class="size-4 shrink-0 text-muted-foreground transition-transform {on ? 'rotate-90' : ''}" />{/snippet}
+
+<!-- The collapsed card: rank (or an empty column), icon, the caller's two lines, chevron; the opened block follows it in the caller's li. -->
+{#snippet card(key: string, rank: number | null, p: Piece, body: Snippet)}{@const on = opened === key}
+  <button type="button" data-slot="row" class="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-accent/40" aria-expanded={on} onclick={() => toggle(key)}>
+    <span class="w-5 shrink-0 text-center text-xs font-bold tabular-nums {rank === 1 ? 'text-[var(--star)]' : 'text-muted-foreground'}">{rank ?? ""}</span>
+    {@render icon(p)}
+    <span class="flex min-w-0 flex-1 flex-col gap-0.5">{@render body()}</span>
+    {@render chev(on)}
+  </button>{/snippet}
 
 <div class="flex flex-col gap-3 text-sm">
   <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -77,19 +91,19 @@
 
   {#if !up.todo.length && !reading}<p class="hint m-0">Nothing to reroll: every piece has its ideal lines.</p>{/if}
   {#if up.todo.length}<ol class="m-0 flex list-none flex-col gap-2 p-0">
-    {#each up.todo as x, i (x.p.slot)}{@const plan = x.plan}{@const want = lacking(x)}{@const key = `g:${x.p.slot}`}{@const on = opened === key}{@const slot = bisSlot(x.p.slotName)}
+    {#each up.todo as x, i (x.p.slot)}{@const plan = x.plan}{@const want = lacking(x)}{@const key = `g:${x.p.slot}`}{@const on = opened === key}{@const slot = bisSlot(x.p.slotName)}{@const nx = nextText(plan)}
+      {#snippet body()}
+        <span class="flex min-w-0 items-center gap-2">{#if i === 0}<span class="next-badge">Up next</span>{/if}<b class="truncate grade-{x.p.grade}">{x.p.name}</b>
+          <span class="ml-auto shrink-0 text-xs font-semibold text-[var(--ok-ink)] tabular-nums">+{Math.round(plan.after - plan.score)}</span></span>
+        <span class="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <span>{slot ? slotLabel(slot) : x.p.slotName}</span>
+          <span class="bar" style="--now:{plan.score}%; --after:{plan.after}%" title="Now {Math.round(plan.score)}, ≈{Math.round(plan.after)} after the rerolls"><span class="now"></span><span class="gain"></span></span>
+          <span class="tabular-nums"><b class="text-foreground">{Math.round(plan.score)}</b> → <b class="text-[var(--star)]">≈{Math.round(plan.after)}</b> / 100{#if plan.steps.length} · ≈{Math.ceil(plan.tries)} tries{/if}{#if nx} ·{/if}</span>
+          {#if nx}<span class="text-foreground">{nx.text} · <span class="tabular-nums">{pct(nx.chance)}</span></span>{/if}
+        </span>
+      {/snippet}
       <li class="up grade-edge-{x.p.grade} rounded-lg border bg-card" class:next={i === 0}>
-        <button type="button" data-slot="row" class="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-accent/40" aria-expanded={on} onclick={() => toggle(key)}>
-          <span class="w-5 shrink-0 text-center text-xs font-bold tabular-nums {i === 0 ? 'text-[var(--star)]' : 'text-muted-foreground'}">{i + 1}</span>
-          {@render icon(x.p)}
-          <span class="flex min-w-0 flex-1 flex-col gap-1">
-            <span class="flex min-w-0 items-center gap-2">{#if i === 0}<span class="next-badge">Up next</span>{/if}<b class="truncate grade-{x.p.grade}">{x.p.name}</b></span>
-            <span class="bar" style="--now:{plan.score}%; --after:{plan.after}%" title="Now {Math.round(plan.score)}, ≈{Math.round(plan.after)} after the rerolls"><span class="now"></span><span class="gain"></span></span>
-            <span class="text-xs text-muted-foreground">{slot ? slotLabel(slot) : x.p.slotName} · <b class="text-foreground">{Math.round(plan.score)}</b> → <b class="text-[var(--star)]">≈{Math.round(plan.after)}</b> / 100{#if plan.steps.length} · ≈{Math.ceil(plan.tries)} tries{/if}</span>
-          </span>
-          <span class="shrink-0 text-xs font-semibold text-[var(--ok-ink)] tabular-nums">+{Math.round(plan.after - plan.score)}</span>
-          {@render chev(on)}
-        </button>
+        {@render card(key, i + 1, x.p, body)}
         {#if on}<div class="flex flex-col gap-2.5 border-t px-3 py-3">
           {#if plan.steps.length}<ol class="m-0 flex list-none flex-col gap-1.5 p-0">
             {#each plan.steps as s, k (k)}<li class="step" class:first={k === 0}>
@@ -153,13 +167,11 @@
 
 <style>
   .up { border-color: color-mix(in srgb, var(--edge, var(--border)) 40%, transparent); }
-  .up.next { border-color: color-mix(in srgb, var(--star) 60%, transparent);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--star) 25%, transparent), 0 8px 24px -12px color-mix(in srgb, var(--chart-4) 60%, transparent); }
+  .up.next { border-color: var(--star); }
   .next-badge { flex: none; padding: 0 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; color: var(--background); background: var(--foreground); }
-  .bar { position: relative; display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 8%, transparent); overflow: hidden; }
-  .bar .now { position: absolute; inset: 0 auto 0 0; width: var(--now); background: var(--gold); border-radius: 3px; }
-  .bar .gain { position: absolute; top: 0; bottom: 0; left: var(--now); width: calc(var(--after) - var(--now)); border-radius: 0 3px 3px 0;
-    background: linear-gradient(90deg, var(--chart-5), var(--star), var(--chart-2), var(--chart-4)); opacity: .85; }
+  .bar { position: relative; flex: none; width: 64px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--foreground) 8%, transparent); overflow: hidden; }
+  .bar .now { position: absolute; inset: 0 auto 0 0; width: var(--now); background: var(--gold); }
+  .bar .gain { position: absolute; top: 0; bottom: 0; left: var(--now); width: calc(var(--after) - var(--now)); background: var(--star); }
   .step { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 999px;
     background: color-mix(in srgb, var(--foreground) 4%, transparent); border: 1px solid transparent; }
   .step.first { border-color: color-mix(in srgb, var(--star) 55%, transparent); }

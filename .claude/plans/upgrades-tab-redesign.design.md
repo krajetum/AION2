@@ -64,7 +64,7 @@ Header line above the queue unchanged: "Reading the pieces… n / N", "N of M wo
 - `npm run check`, `npm test` green
 
 **Tasks**
-- [ ] **T1.1** `card` snippet, `nextText`, smaller icon, flat `.bar`, trimmed `.up` / `.next`; gear rows on `card` — files: `src/ui/parts/UpgradeCards.svelte` — proves: browser pane checks above, `npm run check`
+- [x] **T1.1** `card` snippet, `nextText`, smaller icon, flat `.bar`, trimmed `.up` / `.next`; gear rows on `card` — files: `src/ui/parts/UpgradeCards.svelte` — proves: browser pane checks above, `npm run check`
 - [ ] **T1.2** narrow widths: at a 1100 px viewport (content ≈ 590) line 2 wraps with the next part on a third line; full-size screenshots at 1440 and 1100 — files: same — proves: browser pane screenshots
 
 ### F2. Opened gear piece as numbered steps
