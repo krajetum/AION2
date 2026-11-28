@@ -80,7 +80,7 @@ reset (when `plan.reset && plan.steps.length`: 300 Kina + 3 Soul Codex, ≈ideal
 
 **Tasks**
 - [x] **T2.1** opened gear block rewritten (steps, chips once with legend, `.note` lines), `.opt` removed — files: `UpgradeCards.svelte` — proves: checks above
-- [ ] **T2.2** full-size screenshot of an opened piece, spacing fixed — files: same — proves: screenshot
+- [x] **T2.2** full-size screenshot of an opened piece, spacing fixed — files: same — proves: screenshot
 
 ### F3. Arcana in the same style
 **Body** (`card(key, null, …)`): line 1 name; right `<n> missing`. Line 2: `kind · <b>have</b> / wanted skills ·` then crafted: `Transmute A + B · <pct1(better)> better (from {pool})`, else `Farm it`.
@@ -126,6 +126,7 @@ None.
 
 ## Build changes
 - 2026-11-28, T1.2: at a 1100 px viewport the inspector hides and the content stays ≈ 803 px (cards still two lines), so the wrap was checked at 600 px (content 514: two lines) and 375 px (content 289: line 2 wraps, no horizontal scroll). Line 2's separators are a `.dot::before` (Svelte trimmed the space before `·` inside `{#if}`).
+- 2026-11-28, T2.2: the inspector's global `.chip` (app.css, "Playing X") gave these chips a `10px 8px 0` margin since F7: the component's `.chip` now sets `margin: 0`. Step numbers use `--foreground` at 14% (`--muted` was invisible on `--card`).
 
 ## Review
 Subagent review 2026-11-28, 12 findings, all applied: T4 merged into one task (props and caller together); generic `steps` / `chip` snippets dropped for one `card(…, body)` snippet + shared CSS;

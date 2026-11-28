@@ -113,7 +113,7 @@
               <span class="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{pct(s.chance)} a try</span>
             </li>{/each}
           </ol>{/if}
-          {#if want.length}<div class="flex flex-wrap items-center gap-1.5">
+          {#if want.length}<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             <span class="text-xs text-muted-foreground">Lands any of:</span>
             {#each want as l (l.stat)}<span class="chip {tierOf(l.pct ?? 100).toLowerCase()}" title={why(l, x.ranked)}>{l.stat}{l.skill ? " +1" : ""}<small>{label(l, x.ranked)}</small></span>{/each}
             <span class="legend ml-auto">{#each TIERS as t, j (t.name)}<span><i class={t.name.toLowerCase()}></i>{t.name}{x.ranked ? ` ${"SAB"[j]}` : ""}</span>{/each}</span>
@@ -175,9 +175,9 @@
   .bar .now { position: absolute; inset: 0 auto 0 0; width: var(--now); background: var(--gold); }
   .bar .gain { position: absolute; top: 0; bottom: 0; left: var(--now); width: calc(var(--after) - var(--now)); background: var(--star); }
   .step { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; }
-  .n { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: var(--fs-xs); font-weight: 700; color: var(--foreground); background: var(--muted); }
+  .n { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: var(--fs-xs); font-weight: 700; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 14%, transparent); }
   .step.first .n { color: var(--background); background: var(--star); }
-  .chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600;
+  .chip { display: inline-flex; margin: 0; gap: 6px; align-items: baseline; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600;
     color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent); }
   .chip.good { color: var(--chart-4); background: color-mix(in srgb, var(--chart-4) 14%, transparent); border-color: color-mix(in srgb, var(--chart-4) 30%, transparent); }
   .chip.fine { color: var(--muted-foreground); background: color-mix(in srgb, var(--foreground) 6%, transparent); border-color: color-mix(in srgb, var(--foreground) 12%, transparent); }
