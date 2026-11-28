@@ -91,7 +91,7 @@ options as `.step` with `.n` = `o.fixed.length` (skills picked, as today), `Tran
 **Tests:** browser pane on Demo Chalice (crafted, option, both wasted kinds), the T0.1 Unique Arcana3 (farm advice), Demo Parchment (notUnique line); `npm run check`.
 
 **Tasks**
-- [ ] **T3.1** arcana rows on `card` with their own chips and option steps; notes as `.note` — files: `UpgradeCards.svelte` — proves: checks above
+- [x] **T3.1** arcana rows on `card` with their own chips and option steps; notes as `.note` — files: `UpgradeCards.svelte` — proves: checks above
 
 ### F4. Text out of the way
 **Interfaces**

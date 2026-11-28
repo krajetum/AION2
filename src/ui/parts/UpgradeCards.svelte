@@ -11,6 +11,7 @@
   import Ban from "@lucide/svelte/icons/ban";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Dices from "@lucide/svelte/icons/dices";
+  import Sprout from "@lucide/svelte/icons/sprout";
   import { Button } from "$lib/components/ui/button/index.js";
   import type { Snippet } from "svelte";
   import type { Piece } from "../../domain/armory.ts";
@@ -127,29 +128,31 @@
 
   {#if arcanaTodo.length || up.notUnique.length}<h3 class="mt-2 mb-0 flex items-center gap-1.5 text-sm font-semibold"><Sparkles class="size-4 text-muted-foreground" />Arcana</h3>
   {#if arcanaTodo.length}<ol class="m-0 flex list-none flex-col gap-2 p-0">
-    {#each arcanaTodo as x (x.p.slot)}{@const plan = x.plan}{@const kind = ARCANA_KINDS[x.slot] ?? "arcana"}{@const key = `a:${x.p.slot}`}{@const on = opened === key}
+    {#each arcanaTodo as x (x.p.slot)}{@const plan = x.plan}{@const kind = ARCANA_KINDS[x.slot] ?? "arcana"}{@const key = `a:${x.p.slot}`}{@const on = opened === key}{@const o0 = plan.options[0]}
+      {#snippet body()}
+        <span class="flex min-w-0 items-center gap-2"><b class="truncate grade-{x.p.grade}">{x.p.name}</b>
+          {#if plan.missing.length}<span class="ml-auto shrink-0 text-xs text-muted-foreground">{plan.missing.length} missing</span>{/if}</span>
+        <span class="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <span>{kind}</span>
+          <span class="dot"><b class="text-foreground">{plan.have.length}</b> / {plan.have.length + plan.missing.length} wanted skills</span>
+          {#if plan.missing.length}<span class="dot text-foreground">{#if plan.craft && o0}Transmute {o0.fixed.join(" + ")} · {pct1(o0.better)} better <span class="text-muted-foreground">(from {plan.pool})</span>{:else if plan.craft}Transmute <span class="text-muted-foreground">(from {plan.pool})</span>{:else}Farm it{/if}</span>{/if}
+        </span>
+      {/snippet}
       <li class="up grade-edge-{x.p.grade} rounded-lg border bg-card">
-        <button type="button" data-slot="row" class="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-accent/40" aria-expanded={on} onclick={() => toggle(key)}>
-          <span class="w-5 shrink-0"></span>
-          {@render icon(x.p)}
-          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <b class="truncate grade-{x.p.grade}">{x.p.name}</b>
-            <span class="text-xs text-muted-foreground">{kind} · <b class="text-foreground">{plan.have.length}</b> / {plan.have.length + plan.missing.length} best-in-slot skills · {plan.craft ? `craft it: draws from ${plan.pool}` : "farm it"}</span>
-          </span>
-          {#if plan.missing.length}<span class="shrink-0 text-xs text-muted-foreground">{plan.missing.length} missing</span>{/if}
-          {@render chev(on)}
-        </button>
+        {@render card(key, null, x.p, body)}
         {#if on}<div class="flex flex-col gap-2.5 border-t px-3 py-3">
-          <div class="flex flex-wrap gap-1.5">{#each x.ideal.slice(0, 4) as l (l.stat)}{@const held = x.held.find((h) => h.name === l.stat)}{@const t = up.totals[l.stat]}{@const cov = plan.covered.includes(l.stat)}
+          <div class="flex flex-wrap gap-x-1.5 gap-y-1">{#each x.ideal.slice(0, 4) as l (l.stat)}{@const held = x.held.find((h) => h.name === l.stat)}{@const t = up.totals[l.stat]}{@const cov = plan.covered.includes(l.stat)}
             <span class="chip {cov ? 'fine' : held ? '' : 'fine'}" class:cov title={cov ? `At ${SKILL_TARGET} without this arcana (gear lines and the other arcana): not needed here` : held ? `On this arcana at +${held.level ?? "?"}` : "Missing"}>{held && !cov ? "✓ " : ""}{l.stat}{#if held?.level != null}<small>+{held.level}</small>{/if}{#if t}<small>Lv {t.level}{t.passive ? "" : ` / ${SKILL_TARGET}`}</small>{/if}{#if cov}<small>not needed</small>{/if}</span>{/each}</div>
-          {#each plan.options as o (o.fixed.length)}<div class="step first">
-            <span class="n">{o.fixed.length}</span>
-            <span class="min-w-0">Transmute picking <b>{o.fixed.join(" + ")}</b> <span class="text-muted-foreground">· {o.crystals} crystals + {o.kina.toLocaleString()} Kina{#if o.fixed.every((f) => plan.have.includes(f))} · it has them already: a try only gambles the other {4 - o.fixed.length}{/if}</span></span>
-            <span class="text-xs whitespace-nowrap text-muted-foreground tabular-nums" title="A try beats this arcana's {plan.have.length + plan.missing.length} skills wanted / lands all of them">{pct1(o.better)} better · {pct1(o.perfect)} all</span>
-          </div>{/each}
-          {#if !plan.missing.length}<p class="m-0 text-muted-foreground">Every best-in-slot skill.</p>
-          {:else if !plan.craft}<p class="m-0 text-muted-foreground">Farm a {kind} with {or(plan.missing)}: with 4 skills out of {plan.pool}, one drops with the right ones often enough, a transmute costs too much for its odds.</p>{/if}
-          {#if plan.wasted.length}<p class="note"><RotateCcw class="size-3.5 shrink-0" /><span>Levels doing nothing: {plan.wasted.map((w) => w.why === "over" ? `${w.name} ${w.levels} past ${SKILL_TARGET}` : `${w.name} +${w.levels} (not wanted here)`).join(", ")}.{#if !plan.missing.length} Find another {kind} with the same skills and feed this one into it: it takes all the XP and draws the levels again.{/if}</span></p>{/if}
+          {#if plan.options.length}<ol class="m-0 flex list-none flex-col gap-1 p-0">
+            {#each plan.options as o, k (o.fixed.length)}<li class="step" class:first={k === 0}>
+              <span class="n">{o.fixed.length}</span>
+              <span class="min-w-0">Transmute picking <b>{o.fixed.join(" + ")}</b> <span class="text-muted-foreground">· {o.crystals} crystals + {o.kina.toLocaleString()} Kina{o.fixed.every((f) => plan.have.includes(f)) ? ` · it has them already: a try only gambles the other ${4 - o.fixed.length}` : ""}</span></span>
+              <span class="text-xs whitespace-nowrap text-muted-foreground tabular-nums" title="A try beats this arcana's {plan.have.length + plan.missing.length} skills wanted / lands all of them">{pct1(o.better)} better · {pct1(o.perfect)} all</span>
+            </li>{/each}
+          </ol>{/if}
+          {#if !plan.missing.length}<p class="note"><CircleCheck class="size-3.5 shrink-0" /><span>Every best-in-slot skill.</span></p>
+          {:else if !plan.craft}<p class="note"><Sprout class="size-3.5 shrink-0" /><span>Farm a {kind} with {or(plan.missing)}: with 4 skills out of {plan.pool}, one drops with the right ones often enough, a transmute costs too much for its odds.</span></p>{/if}
+          {#if plan.wasted.length}<p class="note"><RotateCcw class="size-3.5 shrink-0" /><span>Levels doing nothing: {plan.wasted.map((w) => w.why === "over" ? `${w.name} ${w.levels} past ${SKILL_TARGET}` : `${w.name} +${w.levels} (not wanted here)`).join(", ")}.{!plan.missing.length ? ` Find another ${kind} with the same skills and feed this one into it: it takes all the XP and draws the levels again.` : ""}</span></p>{/if}
         </div>{/if}
       </li>{/each}
   </ol>{/if}
