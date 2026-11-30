@@ -35,7 +35,7 @@ import { bossEvery, flushCubes, flushGathers, flushSouls, gameActive, shareFromM
 import { uploadFight } from "./app/guild.ts";
 import { crashReports } from "./infra/sentry.ts";
 import { soulsPopup } from "./infra/meter.ts";
-import { freshGains, popGains, progressText, soulPopupMs, type SoulPop } from "./domain/soul-pop.ts";
+import { freshGains, popGains, popRows, popShowMs, progressText, soulPopupMs, type SoulPop } from "./domain/soul-pop.ts";
 import { cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
 import { showStatus } from "./ui/overlays.ts";
 import { fightsSnapshot, live, ui } from "./ui/state.svelte.ts";
@@ -137,9 +137,12 @@ async function main() {
       if (takeMeterData(ui.data, latest) || shared) save();
       const got = Date.now(), next = fresh && popGains(soulPop, fresh, ui.data.map, got);
       if (next) {
-        const showMs = soulPopupMs(ui.data.settings.soulPopupSeconds);
-        soulPop = { ...next, progress: progressText(ui.data.pets[me], fresh!.points.at(-1)?.kind) ?? next.progress, showMs };
-        if (ui.data.settings.soulPopup) soulsPopup(true, soulPop, got + showMs).catch(() => {});
+        // Each listed pet's progress after its points (a chest gives several at once), and a longer popup for many.
+        const pets = next.pets?.map((l) => ({ ...l, progress: progressText(ui.data.pets[me], l.kind) ?? l.progress }));
+        const withPets = { ...next, pets, progress: progressText(ui.data.pets[me], fresh!.points.at(-1)?.kind) ?? next.progress };
+        const showMs = popShowMs(soulPopupMs(ui.data.settings.soulPopupSeconds), withPets);
+        soulPop = { ...withPets, showMs };
+        if (ui.data.settings.soulPopup) soulsPopup(true, soulPop, got + showMs, undefined, popRows(soulPop).length).catch(() => {});
       }
     });
   });
