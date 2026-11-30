@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addSoulPoints, cleanCollections, finishFromSilentKills, needed, petName, takeCollection, wanted, type PetCollection } from "./pets.ts";
+import { tally } from "./pets.ts";
 
 // From the collection read on 2026-10-26 12:05: Unstable Spider 1117 (2, 55/75), Armadon 1046 (2, 39/75), 1005 at level 3.
 const read = (): PetCollection => ({ atMs: 100, pets: [{ id: 1117, level: 2, points: 55 }, { id: 1046, level: 2, points: 39 }, { id: 1005, level: 3, points: 0 }] });
@@ -57,4 +58,11 @@ test("a pet a few points short whose mob's kills give no more points is done (Fo
   assert.equal(finishFromSilentKills(c, [loot(1, "Forest Guardian", 50), loot(2, "Forest Guardian", 60)], [], pet), false, "before the read");
   assert.equal(finishFromSilentKills(c, [loot(1, "Forest Guardian", 1_000), loot(1, "Forest Guardian", 1_001), loot(3, "Forest Guardian", 9_000)], [], pet), true);
   assert.deepEqual(c.pets[0], { id: 1101, level: 3, points: 0 });
+});
+
+test("tally counts pets at level 3 of a section", () => {
+  const pets = [{ id: 1, level: 3, points: 0 }, { id: 2, level: 2, points: 10 }, { id: 3, level: 0, points: 0 }, { id: 4, level: 3, points: 0 }];
+  assert.deepEqual(tally(pets, (p) => p.id !== 4), { done: 1, total: 3 });
+  assert.deepEqual(tally(pets, () => true), { done: 2, total: 4 });
+  assert.deepEqual(tally([], () => true), { done: 0, total: 0 });
 });
