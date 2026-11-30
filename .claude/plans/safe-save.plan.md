@@ -1,6 +1,6 @@
 # Safe saves: data.json never lost when the app is closed mid-save
 
-Status: ready for implementation · Type: bug · Planned: 2026-11-30
+Status: built · Type: bug · Planned: 2026-11-30
 
 ## Problem
 After switching between beta and stable (an update closes the app) the player found the app reset: settings gone, the
@@ -30,7 +30,7 @@ static gone on his side (still listed on the Worker as an offline member under h
     - THE commands SHALL refuse any other file name.
   - Where: `src-tauri/src/savefile.rs`, `lib.rs`. Tests: `cargo test -p aion2-companion` savefile tests.
   - Depends on: none
-- [ ] **F2. The app's save and DPS Log use it** (S) — `infra/storage.ts` and `infra/fights.ts` read and write through the
+- [x] **F2. The app's save and DPS Log use it** (S) — `infra/storage.ts` and `infra/fights.ts` read and write through the
   commands instead of plugin-store (same file shapes).
   - Acceptance (EARS):
     - WHEN the app starts with a save written by plugin-store THE app SHALL load it unchanged.

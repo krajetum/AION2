@@ -7,6 +7,7 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager};
 
@@ -23,9 +24,13 @@ fn with_ext(path: &Path, ext: &str) -> PathBuf {
     PathBuf::from(s)
 }
 
+/// One save at a time: two at once would share the `.tmp` file and could rename the other's half-written one into place.
+static SAVING: Mutex<()> = Mutex::new(());
+
 /// Writes `text` to `path` so that a cut at any point leaves a readable file: the new text goes to `path.tmp` (synced to
 /// disk), the current file becomes `path.bak` (the last good one), then the temp file is renamed into place.
 pub fn save(path: &Path, text: &str) -> std::io::Result<()> {
+    let _one = SAVING.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
