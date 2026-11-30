@@ -23,6 +23,12 @@ export const NEXT: Record<number, number> = { 1: 25, 2: 75 };
 /** The points a pet needs for its next level (to unlock it, when not owned), 0 at the last level. */
 export const needed = (p: Pet | undefined) => (!p || p.level < 1 ? UNLOCK : NEXT[p.level] ?? 0);
 export const maxed = (p: Pet | undefined) => !!p && p.level >= MAX_LEVEL;
+/** Pets of a section at level 3 of all its pets: the Pets page's "done/total" under each map and type filter. */
+export function tally(pets: readonly Pet[], inSection: (p: Pet) => boolean): { done: number; total: number } {
+  let done = 0, total = 0;
+  for (const p of pets) if (inSection(p)) { total++; if (maxed(p)) done++; }
+  return { done, total };
+}
 
 export function cleanCollection(raw: any): PetCollection | null {
   const ok = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
