@@ -12,7 +12,7 @@
   import { setPetName } from "../../app/map.ts";
   import { allDrops, dropMap, MAPS, petOf, soulOf, worldMap, type MapKey } from "../../domain/map.ts";
   import { KNOWN_PET_NAMES, PET_TYPE, PET_TYPES, type PetType } from "../../domain/pet-names.ts";
-  import { MAX_LEVEL, maxed, needed, petName, type Pet } from "../../domain/pets.ts";
+  import { MAX_LEVEL, maxed, needed, petName, tally, type Pet } from "../../domain/pets.ts";
   import { commit, refreshSouls } from "../actions.ts";
   import { hm, num } from "../format.ts";
   import { ICON } from "../icons.ts";
@@ -50,12 +50,20 @@
     return by;
   });
   // Owned pets, and the ones not owned: every pet of the database (pet-names.ts) and any other with spots.
-  const rows = $derived.by(() => {
+  const all = $derived.by(() => {
     const out: Pet[] = [...(collection?.pets ?? [])];
     const ids = new Set([...spots.keys(), ...Object.keys(KNOWN_PET_NAMES).map(Number)]);
     for (const id of ids) if (!out.some((p) => p.id === id)) out.push({ id, level: 0, points: 0 });
+    return out;
+  });
+  // Under each map and type chip: its pets at level 3 of all of them, whatever the other filters (the player's wish, 2026-11-30).
+  const counts = $derived(Object.fromEntries([
+    ...WHERE.map(([w]) => [`w:${w}`, tally(all, (p) => placed(w, p.id))]),
+    ...KINDS.map(([k]) => [`k:${k}`, tally(all, (p) => k === "any" || PET_TYPE[p.id] === k)]),
+  ]) as Record<string, { done: number; total: number }>);
+  const rows = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    return out
+    return all
       .filter((p) => shows(filter, p) && placed(where, p.id) && (kind === "any" || PET_TYPE[p.id] === kind))
       .filter((p) => !q || name(p.id).toLowerCase().includes(q) || String(p.id).includes(q)
         || (spots.get(p.id) ?? []).some((d) => d.mob?.toLowerCase().includes(q)))
@@ -86,9 +94,12 @@
   running, plus the soul points your kills gave since. Changing character in game reads the whole collection again. The game sends numbers, not names:
   names come from the gamers4.life database, else from the mob its soul points came from, and you can rename any. Level {MAX_LEVEL} is the last.</p></Intro>
 
-{#snippet seg(label: string, items: readonly (readonly [string, string])[], value: string, set: (v: string) => void, title = "")}
+{#snippet seg(label: string, items: readonly (readonly [string, string])[], value: string, set: (v: string) => void, title = "", tag = "")}
   <ToggleGroup.Root type="single" variant="outline" size="sm" aria-label={label} {title} {value} onValueChange={(v) => v && set(v)}>
-    {#each items as [id, text]}<ToggleGroup.Item value={id}>{text}</ToggleGroup.Item>{/each}</ToggleGroup.Root>{/snippet}
+    {#each items as [id, text]}{@const c = tag ? counts[`${tag}:${id}`] : null}
+      {#if c}<ToggleGroup.Item value={id} class="h-auto flex-col gap-0 py-1 leading-tight" title="{c.done} of {c.total} at level {MAX_LEVEL}">{text}
+        <span class="text-[10px] tabular-nums text-muted-foreground {c.total && c.done === c.total ? 'text-hps' : ''}">{c.done}/{c.total}</span></ToggleGroup.Item>
+      {:else}<ToggleGroup.Item value={id}>{text}</ToggleGroup.Item>{/if}{/each}</ToggleGroup.Root>{/snippet}
 
 {#if !collection}<Empty>No collection read yet{me ? ` for ${me}` : ""}. Log in or change character in game with the companion running (desktop app).</Empty>
 {:else}
@@ -98,8 +109,8 @@
 <Panel title={me} count="{num(owned)} owned · {num(full)} at level {MAX_LEVEL} · read {hm(collection.atMs)}">
   <div class="mb-3 flex flex-wrap items-center gap-2">
     {@render seg("Show", FILTERS, filter, (v) => { filter = v as typeof filter; })}
-    {@render seg("Where it drops", WHERE, where, (v) => { where = v as typeof where; }, "Chests / Merchant: no spot on any map yet: soul points from chests or bought from a merchant (or a mob not found yet)")}
-    {@render seg("Type", KINDS, kind, (v) => { kind = v as typeof kind; })}
+    {@render seg("Where it drops", WHERE, where, (v) => { where = v as typeof where; }, "Chests / Merchant: no spot on any map yet: soul points from chests or bought from a merchant (or a mob not found yet). Under each: pets at level 3 / all its pets", "w")}
+    {@render seg("Type", KINDS, kind, (v) => { kind = v as typeof kind; }, "Under each: pets at level 3 / all its pets", "k")}
     <Input class="h-8 w-56" type="search" placeholder="Search a pet or a number" aria-label="Search a pet" autocomplete="off" bind:value={query} />
   </div>
   <Table.Root>
