@@ -45,12 +45,21 @@ const ALT: DemoChar = {
       sub: [["Combat Speed", "4.1%"], ["Might", "19"], ["Block", "90"], ["Natural MP Regen", "30"]], random: true },
     { slot: 14, slotName: "Ring1", name: "Demo Ring", grade: "Unique", enchant: 10, main: [["Attack", "60"]],
       sub: [["Might", "14"], ["Attack", "29"], ["Precision", "13"]], skills: [["Overhead Slam", 1]], random: true, added: "Precision" },
+    // A ring on kisk's carry shares with a weak line (an unranked piece to reroll).
+    { slot: 15, slotName: "Ring2", name: "Demo Band", grade: "Unique", enchant: 7, main: [["Attack", "55"]],
+      sub: [["Might", "13"], ["Attack", "27"], ["Block", "80"]], random: true },
+    // Every line worth keeping and room for a Philosopher's Stone line: a piece with no reroll step.
+    { slot: 12, slotName: "Earring1", name: "Demo Earring", grade: "Unique", enchant: 9, main: [["Magic Defense", "90"]],
+      sub: [["Move Speed", "6.1%"], ["Might", "15"], ["Attack", "31"]], random: true },
     { slot: 16, slotName: "Bracelet1", name: "Demo Bracelet", grade: "Unique", enchant: 8, main: [["Attack", "40"]],
       sub: [["Destruction [Zikel]", "16"], ["Wisdom [Lumiel]", "15"], ["Freedom [Vaizel]", "12"], ["Death [Triniel]", "11"]], random: true },
     { slot: 41, slotName: "Arcana1", name: "Demo Chalice", grade: "Unique", enchant: 5, main: [["Attack", "50"]], sub: [],
       skills: [["Overhead Slam", 4], ["Attack Preparation", 2], ["Keen Strike", 2], ["Leaping Slam", 1]] },
     { slot: 42, slotName: "Arcana2", name: "Demo Parchment", grade: "Legend", enchant: 3, main: [["Attack", "30"]], sub: [],
       skills: [["Overhead Slam", 2], ["Ruinous Blow", 1]] },
+    // A Unique arcana missing skills that isn't crafted: the farm advice.
+    { slot: 43, slotName: "Arcana3", name: "Demo Compass", grade: "Unique", enchant: 2, main: [["Attack", "40"]], sub: [],
+      skills: [["Rending Blow", 2], ["Ruinous Blow", 1], ["Keen Strike", 1], ["Leaping Slam", 1]] },
   ],
   active: [["Overhead Slam", 18], ["Ruinous Blow", 15], ["Attack Preparation", 21], ["Rending Blow", 12], ["Keen Strike", 9], ["Leaping Slam", 7]],
   passive: [["Experienced Counterstrike", 8], ["Impact Hit", 6], ["Murderous Burst", 5]],

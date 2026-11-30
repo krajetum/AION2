@@ -3,7 +3,7 @@
 import type { Equipment, ItemDetail, Piece } from "./armory.ts";
 import { bisLines, bisSlot, type BisLine, type BisTable } from "./bis.ts";
 import { ARMOUR_SLOTS, armourPassives, planPiece, rankPlans, rankSkills, rankTable, statNamesOf, worthLines, type PiecePlan, type RankFile, type RankedLine, type Worth } from "./reroll.ts";
-import { arcanaPlan, type ArcanaPlan, type SkillTotals } from "./arcana.ts";
+import { arcanaPlan, SKILL_TARGET, type ArcanaPlan, type SkillTotals } from "./arcana.ts";
 
 /** bis = the bundled best-in-slot lists, mine = the player's (AppData.bis), carry = kisk's carry shares, ranks = the static's tables. */
 export interface Tables { bis: BisTable; mine: BisTable; carry: Record<string, Record<string, Record<string, number>>>; ranks: RankFile }
@@ -23,13 +23,21 @@ export function buildUpgrades(eq: Equipment | null, details: Record<number, Item
     const jewel = slot === "Necklace" || slot === "Earring" || ARMOUR_SLOTS.includes(slot);
     // The static's ranks where they have the slot (skill lines: the best-in-slot's, worth B), else kisk's carry shares.
     const ranks = rankTable(t.ranks, slot), passives = jewel ? armourPassives(ARMOUR_SLOTS.map((s) => linesOf(s)), statNames) : [];
+    // A slot with a skill rank (rings): every active of the class at that rank (the player's own pick), else the best-in-slot's.
+    const skillRank = t.ranks.skillRank?.[slot];
+    // Only actives a +1 still helps: learned, and under SKILL_TARGET without this piece's own +1 (Judgment 21 needs no more).
+    const own = (name: string) => d.skills.find((x) => x.name.toLowerCase() === name.toLowerCase())?.level ?? 0;
+    const helps = (a: { name: string; level: number | null }) => (a.level ?? 0) > 0 && (a.level ?? 0) - own(a.name) < SKILL_TARGET;
+    const actives = skillRank && eq.active.length ? eq.active.filter(helps).map((s) => ({ stat: s.name })) : null;
+    const skills = ranks ? rankSkills(t.ranks, actives ?? linesOf(slot) ?? [], skillRank) : [];
     const ideal = ranks
-      ? worthLines(ranks.worth, rankSkills(t.ranks, linesOf(slot) ?? []), statNames, rankSkills(t.ranks, passives))
+      ? worthLines(ranks.worth, skills, statNames, rankSkills(t.ranks, passives))
       : worthLines(t.carry[className]?.[slot], linesOf(slot), statNames, passives);
+    const ranked = ranks && skillRank ? { ...Object.fromEntries(skills.map((s) => [s.stat, actives ? { rank: skillRank, note: `an active skill still under ${SKILL_TARGET}` } : { rank: skillRank }])), ...ranks.ranked } : ranks?.ranked ?? null;
     const canAdd = ![...d.sub, ...d.skills].some((x) => x.added);
     const lines = [...d.sub.map((x) => x.name), ...d.skills.map((x) => x.name)];
-    const plan = planPiece(slot, lines, ideal, 4000, canAdd);
-    return plan ? [{ p, plan, ideal, lines, ranked: ranks?.ranked ?? null }] : [];
+    const plan = planPiece(slot, lines, ideal, 4000, canAdd, !actives);
+    return plan ? [{ p, plan, ideal, lines, ranked }] : [];
   }));
   // Every skill's level with its bonuses (the profile's), for what the arcana still need.
   const totals: SkillTotals = Object.fromEntries([...eq.active.map((s) => [s.name, { level: s.level ?? 0, passive: false }]),
