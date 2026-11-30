@@ -1,6 +1,6 @@
 # Soul points popup: every pet of a chest / multi-pet combo
 
-Status: ready for implementation · Type: feature · Planned: 2026-11-30
+Status: built · Type: feature · Planned: 2026-11-30
 
 ## Problem
 Opening a chest of soul points (or killing mobs of several pets in one combo) shows only the last pet in the popup
@@ -25,7 +25,7 @@ to stay a few seconds longer when there are many (2026-11-30, screenshots of a c
     - THE popup SHALL stay the setting's seconds + 1 s per pet beyond the first, at most + 10 s.
   - Where: `src/domain/soul-pop.ts`, `src/main.ts`. Tests: `src/domain/soul-pop.test.ts`.
   - Depends on: none
-- [ ] **F2. The list in the popup window** (M) — from 2 pets the popup lists them (name, +points, progress) under the total;
+- [x] **F2. The list in the popup window** (M) — from 2 pets the popup lists them (name, +points, progress) under the total;
   the window grows to fit the rows (`souls_popup` `rows`), width and zoom by the size setting; one pet: unchanged.
   - Acceptance (EARS):
     - WHEN the combo has 2 or more pets THE popup SHALL show one row per pet and a window tall enough for all of them.

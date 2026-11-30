@@ -153,6 +153,17 @@ const OPENED_SHOWN_MS: i64 = 5_000;
 const CUBE_SIZE: (f64, f64) = (260.0, 96.0);
 /// The soul points popup at size M (Settings).
 const SOULS_SIZE: (f64, f64) = (220.0, 84.0);
+/// The soul popup listing several pets (a chest): wider, and one row per pet more (`SoulsOverlay.svelte` `.rows`).
+const SOULS_LIST_W: f64 = 280.0;
+const SOULS_ROW_H: f64 = 17.0;
+/// The popup's window size at scale `k` with `rows` pets listed (0 = one pet: the usual size).
+fn souls_size(k: f64, rows: u32) -> (f64, f64) {
+    if rows < 2 {
+        (SOULS_SIZE.0 * k, SOULS_SIZE.1 * k)
+    } else {
+        (SOULS_LIST_W * k, (SOULS_SIZE.1 + SOULS_ROW_H * f64::from(rows.min(40))) * k)
+    }
+}
 
 /// The cube popup has something to say: a cube in view, or one opened in the last few seconds.
 fn cube_news(c: &aion2_meter::cubes::Cubes, now_ms: i64) -> bool {
@@ -488,8 +499,9 @@ pub async fn net_overlay(app: AppHandle, show: bool) -> Result<(), String> {
 /// switch is on, so it is loaded when the first gain comes (made then, it showed for a moment only); a window made
 /// later asks for the last pop with `souls_popup_state`, the others come as `souls-pop` events.
 #[tauri::command]
-pub async fn souls_popup(app: AppHandle, on: bool, pop: Option<serde_json::Value>, until_ms: Option<i64>, scale: Option<f64>) -> Result<(), String> {
+pub async fn souls_popup(app: AppHandle, on: bool, pop: Option<serde_json::Value>, until_ms: Option<i64>, scale: Option<f64>, rows: Option<u32>) -> Result<(), String> {
     let scale = scale.map(|k| k.clamp(0.5, 2.0));
+    let mut k_now = 1.0;
     if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
         a.souls = on;
         if let Some(k) = scale {
@@ -499,6 +511,7 @@ pub async fn souls_popup(app: AppHandle, on: bool, pop: Option<serde_json::Value
             a.souls_pop = Some(p.clone());
             a.souls_until = t;
         }
+        k_now = a.souls_scale;
     }
     if let Some(p) = pop {
         let _ = app.emit("souls-pop", p);
@@ -506,8 +519,10 @@ pub async fn souls_popup(app: AppHandle, on: bool, pop: Option<serde_json::Value
     match app.get_webview_window(SOULS) {
         _ if !on => close(&app, SOULS),
         Some(w) => {
-            if let Some(k) = scale {
-                let _ = w.set_size(tauri::LogicalSize::new(SOULS_SIZE.0 * k, SOULS_SIZE.1 * k));
+            // A new size (Settings) or a pop: the window fits the pets it lists (several at once from a chest).
+            if scale.is_some() || rows.is_some() {
+                let (sw, sh) = souls_size(k_now, rows.unwrap_or(0));
+                let _ = w.set_size(tauri::LogicalSize::new(sw, sh));
             }
         }
         None => {
