@@ -136,7 +136,6 @@
     remember(c);
     openSheet(c);
   }
-  if (asked) { ui.lookup = null; void search(); }
 
   // The character you play in game opens by itself when nothing else was asked: now, or once the meter says who you are.
   let touched = !!asked;
@@ -181,6 +180,9 @@
 
   // Your Genus Insight, read in game: only for your own characters (kept by name; the game sends no one else's).
   const genus = $derived(open && sheet?.profile ? ui.data.genus?.[open.name] ?? Object.entries(ui.data.genus ?? {}).find(([n]) => n.toLowerCase() === open!.name.toLowerCase())?.[1] ?? null : null);
+  // A card's "Gear and stats" (ui.lookup): searched once every declaration above exists. Started earlier, search() read
+  // `pickingCompare` before its `let` ran, threw, and left the page "Searching…" forever (2026-11-29).
+  if (asked) { ui.lookup = null; void search(); }
 </script>
 
 <form class="mb-2 flex flex-wrap items-center gap-2 text-sm" onsubmit={(e) => { e.preventDefault(); void search(); }}>
