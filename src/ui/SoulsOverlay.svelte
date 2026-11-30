@@ -4,7 +4,7 @@
   // the number pops on each gain, "COMBO ×N" from the second, "ON FIRE" from the tenth. Drag it anywhere.
   // Outside Tauri (npm run dev) a demo combo runs, to preview it.
   import { isTauri } from "@tauri-apps/api/core";
-  import { COMBO_MS, isCombo, onFire, ON_FIRE, popText, type SoulPop } from "../domain/soul-pop.ts";
+  import { COMBO_MS, isCombo, onFire, ON_FIRE, popRows, popText, type SoulPop } from "../domain/soul-pop.ts";
   import { onSoulsPop } from "../infra/meter.ts";
   import Flame from "@lucide/svelte/icons/flame";
 
@@ -12,9 +12,12 @@
   let now = $state(Date.now()), gotAt = $state(0);
   // Shown COMBO_MS from when this window got the gain (the window's clock, whatever the gain's own time).
   $effect(() => { onSoulsPop((p) => { pop = p; now = gotAt = Date.now(); }); });
-  // Everything scales with the window (Settings: XS … XL, or dragged by its edges): 84 px high = 1.
-  let k = $state(1);
-  $effect(() => { const fit = () => { k = Math.max(0.4, window.innerHeight / 84); }; fit(); window.addEventListener("resize", fit); return () => window.removeEventListener("resize", fit); });
+  // Everything scales with the window (Settings: XS … XL): its width over the M size's, 220 px, or 280 with a list of
+  // pets (src-tauri/src/meter.rs souls_size: the window grows a row per pet).
+  const rows = $derived(pop ? popRows(pop) : []);
+  let width = $state(window.innerWidth);
+  $effect(() => { const fit = () => { width = window.innerWidth; }; fit(); window.addEventListener("resize", fit); return () => window.removeEventListener("resize", fit); });
+  const k = $derived(Math.max(0.4, width / (rows.length ? 280 : 220)));
   $effect(() => { const t = setInterval(() => { now = Date.now(); }, 250); return () => clearInterval(t); });
   // The demo: a gain every 0.8 s, a pause after 12.
   $effect(() => {
@@ -24,8 +27,11 @@
       const at = Date.now();
       n = (n + 1) % 15;
       if (n > 12) return;
+      // Every fourth gain a chest of soul points for several pets at once, as the game gives them.
+      const chest = n % 4 === 0 ? ["Kernon", "Harcon", "Dionae", "Swamp Monster", "Elite Poisonous Spore Fungen"].map((label, i) => ({ kind: i, label, points: 5, progress: `${5 + i * 5}/25 to level 2` })) : null;
       p = !p || at - p.lastMs > COMBO_MS ? { points: 2, shards: 0, hits: 1, lastMs: at, label: "Demo pet", progress: "4/25 to level 2" }
         : { ...p, points: p.points + 2, shards: p.shards + (n % 5 === 0 ? 1 : 0), hits: p.hits + 1, lastMs: at, progress: `${(4 + p.points + 2) % 25}/25 to level 2` };
+      if (chest) p = { ...p, points: p.points + 25, pets: chest };
       pop = p;
       gotAt = at;
     }, 800);
@@ -40,7 +46,10 @@
   <div class="souls" class:fire={onFire(pop)} data-tauri-drag-region><div class="card" style:zoom={k} data-tauri-drag-region>
     {#key pop.hits}<div class="big" data-tauri-drag-region>{popText(pop).split(" · ")[0]}</div>{/key}
     {#if pop.points && pop.shards}<div class="sub" data-tauri-drag-region>+{pop.shards} shard{pop.shards === 1 ? "" : "s"}</div>{/if}
-    <div class="sub" data-tauri-drag-region>{pop.label}{#if pop.progress}{" · "}{#each progressParts(pop.progress) as [part, isNum], i (i)}{#if isNum}<b class="num">{part}</b>{:else}{part}{/if}{/each}{/if}</div>
+    {#if rows.length}<div class="rows" data-tauri-drag-region>{#each rows as l (l.kind)}<div class="row" data-tauri-drag-region>
+        <span class="name" data-tauri-drag-region>{l.label}</span><b class="plus" data-tauri-drag-region>+{l.points}</b>
+        <span class="prog" data-tauri-drag-region>{l.progress?.match(/\d+\/\d+/)?.[0] ?? ""}</span></div>{/each}</div>
+    {:else}<div class="sub" data-tauri-drag-region>{pop.label}{#if pop.progress}{" · "}{#each progressParts(pop.progress) as [part, isNum], i (i)}{#if isNum}<b class="num">{part}</b>{:else}{part}{/if}{/each}{/if}</div>{/if}
     {#if isCombo(pop)}{#key pop.hits}<div class="combo" data-tauri-drag-region>{#if onFire(pop)}<Flame class="flame" />ON FIRE! ×{pop.hits}<Flame class="flame" />{:else}COMBO ×{pop.hits}{/if}</div>{/key}{/if}
     </div>
     {#if onFire(pop)}<div class="embers" aria-hidden="true">{#each Array(10) as _, i}<i style:left="{8 + i * 9}%" style:animation-delay="{(i * 137) % 900}ms"></i>{/each}</div>{/if}
@@ -61,6 +70,12 @@
   .fire .combo { font-size: var(--fs-lg); color: var(--taken); animation: pop 0.3s ease-out, flicker 0.18s steps(2) infinite alternate; }
   .fire .big { color: var(--star); }
   .combo { display: flex; align-items: center; gap: 4px; }
+  /* several pets at once (a chest): one 17 px row each (meter.rs SOULS_ROW_H), name, +points, progress */
+  .rows { display: grid; width: 264px; margin: 2px 0; }
+  .row { display: grid; grid-template-columns: 1fr auto 44px; gap: 6px; align-items: baseline; height: 17px; font-size: var(--fs-xs); font-weight: 600; }
+  .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+  .row .plus { color: var(--gold); font-variant-numeric: tabular-nums; }
+  .row .prog { text-align: right; font-variant-numeric: tabular-nums; opacity: 0.85; }
   .combo :global(.flame) { width: 1em; height: 1em; color: var(--gold); fill: var(--taken); }
   .embers { position: absolute; inset: 0; pointer-events: none; }
   .embers i { position: absolute; bottom: -6px; width: 3px; height: 3px; border-radius: 50%; background: var(--gold);
