@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVENTS } from "../config.ts";
-import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, step, throwVelocity, type Body } from "./mascot.ts";
+import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, throwSnowball, SNOWBALL_MS, SNOWBALL_SPEED, incoming, outgoing, snowballAt, flightMs, arrived, WALK_SPEED, wakeCocoa, type Body } from "./mascot.ts";
 
 const T = 1_000_000;
 
@@ -115,4 +115,184 @@ test("events: the rift while it is open, the invasion's first 3 minutes, the fes
   const s0 = lastStart(shugo, at(15, 40), Z);
   assert.equal(eventsNow(s0 + 1000, Z).festival, true);
   assert.equal(eventsNow(s0 + 3 * 60_000, Z).festival, false);
+});
+
+// --- winter (the winter theme: 1 December - 6 January) ---------------------------------------------------------------
+
+test("winter rows come after the normal ones", () => {
+  assert.deepEqual(Object.entries(ANIMS).slice(0, 12).map(([, a]) => a.row), [...Array(12).keys()]);
+  assert.deepEqual(WINTER_ANIMS.map((a) => ANIMS[a].row), [12, 13, 14, 15, 16]);
+  assert.equal(SHEET_ROWS, 12);
+  assert.equal(sheetRows(false), 12);
+  assert.equal(sheetRows(true), 17);
+  assert.equal(EXTRAS.snowcover.frames, 7);
+});
+
+test("the winter sheet while the theme is on", () => {
+  assert.equal(winterSheet("gladiator-m-elyos", true), "gladiator-m-elyos-winter");
+  assert.equal(winterSheet("gladiator-m-elyos", false), "gladiator-m-elyos");
+});
+
+/** A fixed random: the values in order, counting the calls. */
+const seq = (...v: number[]) => { const f = () => { f.calls++; return v.shift() ?? 0.5; }; f.calls = 0; return f; };
+const idleDue = (): Body => ({ ...newBody(100, T), y: 0, state: "idle", until: T });
+
+test("cocoa: a pause in winter, now and then", () => {
+  // idle → another pause (≥ 0.65), its length, then the cocoa roll
+  const b = step(idleDue(), 0.016, T, W, H, SIZE, seq(0.9, 0.5, COCOA_CHANCE - 0.001), true);
+  assert.equal(b.act, "cocoa");
+  assert.equal(b.until, T + COCOA_MS);
+  assert.equal(animOf(b, null, true), "cocoa");
+  assert.equal(step(idleDue(), 0.016, T, W, H, SIZE, seq(0.9, 0.5, COCOA_CHANCE), true).act, undefined);
+  // it ends back to the usual idle/walk, without the mug
+  const after = step(b, 0.016, T + COCOA_MS, W, H, SIZE, seq(0.9, 0.5, 0.9), true);
+  assert.equal(after.act, undefined);
+  // a walk that reaches its target takes a pause, which can be a cocoa too
+  const walking: Body = { ...idleDue(), state: "walk", target: 100 };
+  assert.equal(step(walking, 0.016, T, W, H, SIZE, seq(0.5, 0.01), true).act, "cocoa");
+});
+
+test("skates: a walk in winter, faster", () => {
+  const b = step(idleDue(), 0.016, T, W, H, SIZE, seq(0.1, 0.9, SKATE_CHANCE - 0.001), true);
+  assert.equal(b.state, "walk");
+  assert.equal(b.act, "skate");
+  assert.equal(animOf(b, null, true), "skate");
+  const moved = step(b, 0.1, T + 100, W, H, SIZE, seq(), true);
+  assert.ok(Math.abs(moved.x - b.x - SKATE_SPEED * 0.1) < 1e-9);
+  assert.equal(step(idleDue(), 0.016, T, W, H, SIZE, seq(0.1, 0.9, SKATE_CHANCE), true).act, undefined);
+  // at the target: a pause, the skates off
+  const there = step({ ...b, target: b.x + 1 }, 0.1, T + 100, W, H, SIZE, seq(0.5, 0.9), true);
+  assert.equal(there.state, "idle");
+  assert.equal(there.act, undefined);
+});
+
+test("outside winter: no act and the same rand calls", () => {
+  const walk = seq(0.1, 0.9);
+  const a = step(idleDue(), 0.016, T, W, H, SIZE, walk);
+  assert.equal(walk.calls, 2);
+  assert.equal(a.act, undefined);
+  const pause = seq(0.9, 0.5);
+  const p = step(idleDue(), 0.016, T, W, H, SIZE, pause);
+  assert.equal(pause.calls, 2);
+  assert.equal(p.until, T + 4_000);
+  // a leftover act never shows outside winter
+  for (const act of ["cocoa", "skate", "snowball"] as const) {
+    assert.equal(animOf({ ...idleDue(), act }, null, false), "idle");
+    assert.equal(animOf({ ...idleDue(), state: "walk", act }, null, false), "walk");
+  }
+});
+
+test("a mood or a hand stops cocoa and skates", () => {
+  const cocoa: Body = { ...idleDue(), act: "cocoa", until: T + COCOA_MS };
+  assert.equal(animOf(cocoa, "shout", true), "shout");
+  assert.equal(grab(cocoa).act, undefined);
+  assert.equal(animOf({ ...cocoa, act: "snowball" }, null, true), "snowball");
+});
+
+test("a gift cue: unwraps for GIFT_MS in winter; sparkler on New Year, under the alerts", () => {
+  const base = { now: T, cues: [], cubeInView: false, lastOpened: null, winter: true };
+  const gift = [{ kind: "gift" as const, atMs: T - 1000 }];
+  assert.equal(mood({ ...base, cues: gift, events: { rift: true, fight: false } }), "gift");
+  assert.equal(mood({ ...base, cues: [{ kind: "gift", atMs: T - GIFT_MS }] }), null);
+  assert.equal(mood({ ...base, cues: [...gift, { kind: "shout", atMs: T }] }), "shout");
+  assert.equal(mood({ ...base, newYear: true, cubeInView: true }), "sparkler");
+  assert.equal(mood({ ...base, newYear: true, cues: gift }), "gift");
+  assert.equal(mood({ ...base, newYear: true, cues: [{ kind: "shout", atMs: T }] }), "shout");
+  // outside winter neither (the normal sheet has no such row)
+  assert.equal(mood({ ...base, winter: false, cues: gift }), null);
+  assert.equal(mood({ ...base, winter: false, newYear: true }), null);
+});
+
+// --- winter: snowballs thrown at it build a snowman -------------------------------------------------------------------
+
+const hits = (n: number, at = T) => { let s = noSnow(); for (let i = 0; i < n; i++) s = hitSnow(s, at); return s; };
+
+test("layers: one per 5 hits, at most 3", () => {
+  assert.deepEqual([0, 4, 5, 9, 10, 14, 15, 40].map((n) => layersOf(hits(n))), [0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.equal(hits(3, T + 7).lastHitMs, T + 7);
+});
+
+test("snowStuck while covered or shaking off", () => {
+  assert.equal(snowStuck(hits(4)), false);
+  assert.equal(snowStuck(hits(5)), true);
+  assert.equal(snowStuck(shakeOff(hits(5), T)), true);
+  assert.equal(snowStuck(noSnow()), false);
+});
+
+test("snowTick: shaken → shake-off, then none and a throw back", () => {
+  let r = snowTick(hits(12), T + 1000, true, false, true);
+  assert.equal(r.throwBack, false);
+  assert.equal(r.snow.shakeUntil, T + 1000 + SHAKE_OFF_MS);
+  assert.equal(layersOf(r.snow), 0);
+  assert.equal(hitSnow(r.snow, T + 1100).hits, 0); // hits while it shakes the snow off don't count
+  assert.equal(snowTick(r.snow, T + 1000 + SHAKE_OFF_MS - 1, false, false, true).throwBack, false);
+  r = snowTick(r.snow, T + 1000 + SHAKE_OFF_MS, false, false, true);
+  assert.equal(r.throwBack, true);
+  assert.deepEqual(r.snow, noSnow());
+});
+
+test("snowTick: melts 20 s after the last hit; under 5 hits just resets", () => {
+  assert.equal(snowTick(hits(15), T + SNOW_MELT_MS - 1, false, false, true).snow.shakeUntil, 0);
+  assert.equal(snowTick(hits(15), T + SNOW_MELT_MS, false, false, true).snow.shakeUntil, T + SNOW_MELT_MS + SHAKE_OFF_MS);
+  const few = snowTick(hits(3), T + SNOW_MELT_MS, false, false, true);
+  assert.deepEqual(few, { snow: noSnow(), throwBack: false });
+  assert.deepEqual(snowTick(hits(3), T, true, false, true), { snow: noSnow(), throwBack: false }); // shaken, nothing on
+});
+
+test("snowTick: a mood or the theme's end clears it, no throw back", () => {
+  assert.deepEqual(snowTick(hits(15), T, false, true, true), { snow: noSnow(), throwBack: false });
+  assert.deepEqual(snowTick(hits(15), T, false, false, false), { snow: noSnow(), throwBack: false });
+  assert.deepEqual(snowTick(shakeOff(hits(15), T), T + SHAKE_OFF_MS, false, true, true), { snow: noSnow(), throwBack: false });
+});
+
+test("throwSnowball only on the ground", () => {
+  const b = throwSnowball(idleDue(), T)!;
+  assert.equal(b.act, "snowball");
+  assert.equal(b.state, "idle");
+  assert.equal(b.until, T + SNOWBALL_MS);
+  assert.equal(animOf(b, null, true), "snowball");
+  assert.equal(throwSnowball({ ...idleDue(), state: "walk", act: "skate" }, T)!.act, "snowball");
+  assert.equal(throwSnowball({ ...idleDue(), state: "air" }, T), null);
+  assert.equal(throwSnowball({ ...idleDue(), state: "held" }, T), null);
+});
+
+test("incoming: from the nearer edge to it; outgoing: to the edge it faces", () => {
+  const left = incoming({ ...idleDue(), x: 100 }, SIZE, W, T), right = incoming({ ...idleDue(), x: 650 }, SIZE, W, T);
+  assert.ok(left.from.x < 0 && left.to.x > left.from.x);
+  assert.ok(right.from.x >= W - SIZE && right.to.x < right.from.x);
+  const out = outgoing({ ...idleDue(), x: 300, dir: 1 }, SIZE, W, T);
+  assert.equal(out.to.x, W - SIZE);
+  assert.equal(outgoing({ ...idleDue(), x: 300, dir: -1 }, SIZE, W, T).to.x, 0);
+});
+
+test("snowballAt: flies, arrives (done), splats, then null", () => {
+  const t = { atMs: T, from: { x: 0, y: 50 }, to: { x: SNOWBALL_SPEED, y: 50 } }; // one second of flight
+  assert.equal(snowballAt(t, T - 1), null);
+  const mid = snowballAt(t, T + 500)!;
+  assert.ok(Math.abs(mid.x - SNOWBALL_SPEED / 2) < 1e-6);
+  assert.ok(mid.y > 50); // a shallow arc
+  assert.ok(mid.frame <= 1 && !mid.done);
+  const hit = snowballAt(t, T + 1000)!;
+  assert.deepEqual([hit.x, hit.y, hit.frame, hit.done], [SNOWBALL_SPEED, 50, 2, true]);
+  assert.equal(snowballAt(t, T + 1000 + 300)!.frame, 5);
+  assert.equal(snowballAt(t, T + 1000 + 400), null);
+});
+
+test("review: arrival is known even after the splat; skates stop outside winter", () => {
+  const t = { atMs: T, from: { x: 0, y: 50 }, to: { x: SNOWBALL_SPEED, y: 50 } };
+  assert.equal(flightMs(t), 1000);
+  assert.equal(arrived(t, T + 999), false);
+  assert.equal(arrived(t, T + 5000), true); // the window was hidden: snowballAt is null, the hit still counts
+  const skating: Body = { ...idleDue(), state: "walk", act: "skate", target: 700 };
+  const moved = step(skating, 0.1, T + 100, W, H, SIZE, seq(), false);
+  assert.ok(Math.abs(moved.x - skating.x - WALK_SPEED * 0.1) < 1e-9);
+});
+
+test("cocoa on waking: on the ground only", () => {
+  assert.equal(COCOA_CHANCE, 0.15);
+  const b = wakeCocoa(idleDue(), T)!;
+  assert.deepEqual([b.state, b.act, b.until], ["idle", "cocoa", T + COCOA_MS]);
+  assert.equal(wakeCocoa({ ...idleDue(), state: "walk" }, T)!.act, "cocoa");
+  assert.equal(wakeCocoa({ ...idleDue(), state: "held" }, T), null);
+  assert.equal(wakeCocoa({ ...idleDue(), state: "air" }, T), null);
 });

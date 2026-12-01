@@ -6,7 +6,7 @@
   import { openAdventDoor } from "../../app/holiday.ts";
   import { JOKES } from "../../domain/advent.ts";
   import { ADVENT_DAYS, adventToday, canOpen, openedNow } from "../../domain/holiday.ts";
-  import { act } from "../actions.ts";
+  import { act, cue } from "../actions.ts";
   import { ui } from "../state.svelte.ts";
   import { winterNow } from "../winter.ts";
 
@@ -24,7 +24,8 @@
 
   function open(day: number) {
     if (!canOpen(day, now)) return;
-    if (!opened.has(day)) act(() => openAdventDoor(ui.data, day, now));
+    // Today's door, opened now: the mascot unwraps a present (domain/mascot.ts GIFT_MS).
+    if (!opened.has(day)) { act(() => openAdventDoor(ui.data, day, now)); if (day === today) cue("gift"); }
     if (picked !== day) pulled = false;
     picked = day;
   }

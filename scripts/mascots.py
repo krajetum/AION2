@@ -3,27 +3,32 @@ chibi pixel art made for this app (no game art). Each sheet: 48x48 frames, one r
 right; the mascot faces right (the app mirrors it). Elyos have white wings, Asmodians black ones (the game's server
 faction). Frame counts must match ANIMS in src/domain/mascot.ts.
 
-    python3 scripts/mascots.py                 # every class, gender and faction into public/mascots/
-    python3 scripts/mascots.py OUT CLASS m|f elyos|asmo [--preview]   # one sheet (+ a 4x preview PNG and a GIF)
+    python3 scripts/mascots.py [--winter]      # every class, gender and faction into public/mascots/
+    python3 scripts/mascots.py OUT CLASS m|f elyos|asmo [--winter] [--preview]   # one sheet (+ a 4x preview PNG and a GIF)
+
+--winter: the winter sheet <class>-<g>-<faction>-winter.png: the same rows in a Santa hat, a knitted scarf, a fur hem and
+mittens, then the winter rows (WINTER_ROWS: cocoa, skate, gift, sparkler, snowball), shown while the app's winter theme is on.
 
 Needs Pillow and numpy (a development tool: the app only ships the PNGs).
 """
 import math, sys, json, os, subprocess
 
-if len(sys.argv) == 1:
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+WINTER = "--winter" in sys.argv
+if not ARGS:
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "mascots")
     os.makedirs(out, exist_ok=True)
     for cls in ["assassin", "gladiator", "templar", "ranger", "sorcerer", "spiritmaster", "cleric", "chanter"]:
         for g in "mf":
             for f in ("elyos", "asmo"):
-                subprocess.run([sys.executable, "-I", os.path.abspath(__file__), out, cls, g, f], check=True)
+                subprocess.run([sys.executable, "-I", os.path.abspath(__file__), out, cls, g, f] + (["--winter"] if WINTER else []), check=True)
     sys.exit(0)
 
 import numpy as np
 from PIL import Image, ImageDraw
 
 S = 48
-OUT, CLS, GENDER, FACTION = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+OUT, CLS, GENDER, FACTION = ARGS[:4]
 FEMALE = GENDER == "f"
 
 def hexc(h): return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
@@ -33,6 +38,8 @@ PAL = {k: hexc(v) for k, v in {
     "a": "#7a4a2a", "A": "#55331c", "y": "#ffd84a", "Y": "#f0a020", "t": "#86ccff", "T": "#cfeaff",
     "m": "#e4e8ee", "M": "#8f99a6", "g": "#7d7a75", "G": "#55524d", "o": "#ff6b6b", "q": "#7ee081", "u": "#b38bff",
     "b": "#5a3d2b", "B": "#3c271b",
+    # winter: Santa hat / mittens (z/Z), fur and snow (f/F), the mug (l/L), cocoa (j)
+    "z": "#d23a3a", "Z": "#9e2424", "f": "#f4f6fb", "F": "#c3cede", "l": "#4f8fd8", "L": "#2f5f9e", "j": "#7a4424",
 }.items()}
 # h/H headgear, c/C body, r/R trim (scarf, plume, band), n/N cape, x/X off-hand or special
 CLASSES = {
@@ -100,12 +107,16 @@ XS = np.arange(S)[None, :]
 YS = np.arange(S)[:, None]
 
 def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0), by=0, gy=0, flap=0,
-          extras=(), lean=0, hair_wind=0, t=0):
+          extras=(), lean=0, hair_wind=0, t=0, bare=False, prop=None):
+    """bare: the hands hold nothing (no weapon, shield or bow: a winter row's mug, gift or snowball instead);
+    prop(c, Y, G): drawn last, over everything (the winter rows' mug, blades, gift, sparkler, ball)."""
     c = Canvas()
     Y = lambda v: v + by + gy  # upper body
     G = lambda v: v + gy        # legs
     hx0 = 24 + lean
     hooded = K["head"] in ("hood", "ninja", "robin")
+    # What trails (plume, hood point, knots, hat tips, the cape in the wind) goes behind it: on the left, as it faces right.
+    back = lambda pts: [(2 * hx0 - x, y) for x, y in pts]
 
     # wings (behind everything)
     for side in (0, 1):
@@ -122,10 +133,10 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
     # cape or scarf tail, behind
     if K["tail"] == "cape":
         w = hair_wind
-        cape = [(18, Y(25)), (30, Y(25)), (33 + w, Y(40)), (29 + w, Y(41)), (24 + w, Y(40)), (19 + w, Y(41)), (15 + w, Y(40))]
-        c.layer(lambda d: d.polygon(cape, fill=255), PAL["n"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= 28 + w), PAL["N"]))
+        cape = [(18, Y(25)), (30, Y(25)), (33 - w, Y(40)), (29 - w, Y(41)), (24 - w, Y(40)), (19 - w, Y(41)), (15 - w, Y(40))]
+        c.layer(lambda d: d.polygon(cape, fill=255), PAL["n"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= 28 - w), PAL["N"]))
     elif K["tail"] == "scarf":
-        tail = [(29, Y(27)), (35 + hair_wind, Y(28)), (39 + hair_wind, Y(31 - flap)), (36 + hair_wind, Y(31)), (33, Y(30)), (29, Y(30))]
+        tail = mirror([(29, Y(27)), (35 + hair_wind, Y(28)), (39 + hair_wind, Y(31 - flap)), (36 + hair_wind, Y(31)), (33, Y(30)), (29, Y(30))])
         c.layer(lambda d: d.polygon(tail, fill=255), PAL["R"])
     # long hair behind (female, heads that show hair)
     if FEMALE and not hooded:
@@ -154,6 +165,9 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
             cv.put([(x, y) for x in range(21, 28) for y in range(Y(26), Y(37))], PAL["r"]); cv.put([(27, y) for y in range(Y(26), Y(37))], PAL["R"])
             cv.put([(x, Y(33)) for x in range(17, 32)], PAL["b"]); cv.put([(23, Y(33)), (24, Y(33))], PAL["y"])
         if CLS == "cleric": cv.put([(24, Y(27)), (24, Y(28)), (24, Y(29)), (24, Y(30)), (23, Y(28)), (25, Y(28))], PAL["r"])
+        if WINTER:  # a fur hem
+            low = 40 if K["robe"] else 38 if FEMALE else 36
+            cv.px[m & (YS >= Y(low - 1))] = PAL["f"]; cv.px[m & (YS >= Y(low - 1)) & (XS >= 28)] = PAL["F"]
     c.layer(torso, PAL["c"], shade=torso_shade)
 
     # arms and what the hands hold; the off-hand's shield goes in front later
@@ -198,7 +212,8 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
     def arm(sx, sy, hx, hy, kind, side):
         hy2 = Y(hy)
         c.layer(lambda d: d.line([(sx, Y(sy)), (hx, hy2)], fill=255, width=3), PAL["c" if not K["plates"] else "C"])
-        hand = lambda: c.layer(lambda d: d.ellipse([hx - 1, hy2 - 1, hx + 1, hy2 + 1], fill=255), PAL["s"])
+        hand = lambda: c.layer(lambda d: d.ellipse([hx - 1, hy2 - 1, hx + 1, hy2 + 1], fill=255), PAL["z" if WINTER else "s"])
+        if bare: kind = None
         if kind == "greatsword":  # drawn last, in front of the head and shoulders
             later.append(lambda: (weapon(kind, hx, hy2, hx - sx, hy2 - Y(sy), side), hand())); return
         if kind and kind != "shield": weapon(kind, hx, hy2, hx - sx, hy2 - Y(sy), side)
@@ -248,15 +263,15 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
     if hooded:
         w = hair_wind
         if head == "robin":  # the hood's long point, hanging down the back
-            c.layer(lambda d: d.polygon([(hx0 + 2, Y(3)), (hx0 + 10, Y(4)), (hx0 + 17 + w, Y(10)), (hx0 + 20 + w, Y(20)), (hx0 + 17 + w, Y(17)), (hx0 + 12, Y(14))], fill=255), PAL["H"])
+            c.layer(lambda d: d.polygon(back([(hx0 + 2, Y(3)), (hx0 + 10, Y(4)), (hx0 + 17 + w, Y(10)), (hx0 + 20 + w, Y(20)), (hx0 + 17 + w, Y(17)), (hx0 + 12, Y(14))]), fill=255), PAL["H"])
         if head == "ninja":  # headband knot tails, behind
-            c.layer(lambda d: d.polygon([(hx0 + 9, Y(8)), (hx0 + 17 + w, Y(6 + flap)), (hx0 + 18 + w, Y(9 + flap)), (hx0 + 11, Y(11))], fill=255), PAL["R"])
-            c.layer(lambda d: d.polygon([(hx0 + 9, Y(10)), (hx0 + 16 + w, Y(13 + flap)), (hx0 + 15 + w, Y(15 + flap)), (hx0 + 9, Y(12))], fill=255), PAL["r"])
+            c.layer(lambda d: d.polygon(back([(hx0 + 9, Y(8)), (hx0 + 17 + w, Y(6 + flap)), (hx0 + 18 + w, Y(9 + flap)), (hx0 + 11, Y(11))]), fill=255), PAL["R"])
+            c.layer(lambda d: d.polygon(back([(hx0 + 9, Y(10)), (hx0 + 16 + w, Y(13 + flap)), (hx0 + 15 + w, Y(15 + flap)), (hx0 + 9, Y(12))]), fill=255), PAL["r"])
         c.layer(lambda d: d.ellipse([hx0 - 12, Y(3), hx0 + 12, Y(26)], fill=255), PAL["h"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 7), PAL["H"]))
         if head == "ninja":  # only the eyes show
             c.layer(lambda d: d.rounded_rectangle([hx0 - 8, Y(12), hx0 + 8, Y(20)], 2, fill=255), PAL["s"], outline=PAL["H"])
             c.layer(lambda d: d.rectangle([hx0 - 12, Y(8), hx0 + 12, Y(10)], fill=255), PAL["r"], outline=None)
-            c.put([(x, Y(10)) for x in range(hx0 - 11, hx0 + 12)], PAL["R"]); c.put([(hx0 + 9, Y(9)), (hx0 + 10, Y(9))], PAL["R"])
+            c.put([(x, Y(10)) for x in range(hx0 - 11, hx0 + 12)], PAL["R"]); c.put([(hx0 - 9, Y(9)), (hx0 - 10, Y(9))], PAL["R"])
             # a metal plate on the band
             c.put([(hx0 - 2 + k, Y(9)) for k in range(5)], PAL["m"])
         else:
@@ -274,8 +289,8 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
     else:
         # a round face with hair on top, then the headgear
         if head == "band" and FEMALE:  # top knot, behind the head
-            c.layer(lambda d: d.ellipse([hx0 + 3, Y(0), hx0 + 9, Y(6)], fill=255), PAL["a"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 7), PAL["A"]))
-            c.layer(lambda d: d.rectangle([hx0 + 4, Y(5), hx0 + 7, Y(6)], fill=255), PAL["r"], outline=None)
+            c.layer(lambda d: d.ellipse([hx0 - 9, Y(0), hx0 - 3, Y(6)], fill=255), PAL["a"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 - 5), PAL["A"]))
+            c.layer(lambda d: d.rectangle([hx0 - 7, Y(5), hx0 - 4, Y(6)], fill=255), PAL["r"], outline=None)
         c.layer(lambda d: d.ellipse([hx0 - 11, Y(4), hx0 + 11, Y(25)], fill=255), PAL["s"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 8), PAL["S"]))
         c.layer(lambda d: d.chord([hx0 - 11, Y(4), hx0 + 11, Y(16)], 180, 360, fill=255), PAL["a"], outline=None)
         fringe = [(hx0 - 11, Y(13)), (hx0 + 11, Y(13))] + [(hx0 + 11 - k * 2, Y(13) + (1 if k % 2 else 3)) for k in range(12)]
@@ -283,13 +298,18 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
                                      (hx0 + 1, Y(10)), (hx0 - 1, Y(12)), (hx0 - 4, Y(14)), (hx0 - 7, Y(13)), (hx0 - 9, Y(14)), (hx0 - 10, Y(19)), (hx0 - 11, Y(19))], fill=255), PAL["a"], outline=None,
                 shade=lambda cv, m: cv.put([(hx0 - 6 + k, Y(7) + (k // 4)) for k in range(9)], tuple(min(255, v + 40) for v in PAL["a"][:3]) + (255,)))
         face_features(c, 13)
-        if head == "plume":
+        if WINTER and head in ("plume", "helm"):  # the hat takes the helmet's dome: the cheek guards stay
+            for x0 in (hx0 - 12, hx0 + 9):
+                c.layer(lambda d: d.rectangle([x0, Y(11), x0 + 3, Y(21 if head == "plume" else 23)], fill=255), PAL["h"],
+                        shade=lambda cv, m: cv.px.__setitem__(m & (YS >= Y(19 if head == "plume" else 21)), PAL["H"]))
+        elif WINTER: pass  # witch hat, mitre, circlet, band: under the Santa hat
+        elif head == "plume":
             c.layer(lambda d: d.chord([hx0 - 12, Y(2), hx0 + 12, Y(24)], 180, 360, fill=255), PAL["h"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 7), PAL["H"]))
             for x0 in (hx0 - 12, hx0 + 9):
                 c.layer(lambda d: d.rectangle([x0, Y(12), x0 + 3, Y(21)], fill=255), PAL["h"], shade=lambda cv, m: cv.px.__setitem__(m & (YS >= Y(19)), PAL["H"]))
             c.put([(hx0, Y(4 + k)) for k in range(9)], PAL["H"])
-            c.layer(lambda d: d.polygon([(hx0 - 2, Y(3)), (hx0 + 2, Y(0)), (hx0 + 9 + hair_wind, Y(-1)), (hx0 + 14 + hair_wind, Y(4)), (hx0 + 10 + hair_wind, Y(3)), (hx0 + 2, Y(5))], fill=255), PAL["r"],
-                    shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 9), PAL["R"]))
+            c.layer(lambda d: d.polygon(back([(hx0 - 2, Y(3)), (hx0 + 2, Y(0)), (hx0 + 9 + hair_wind, Y(-1)), (hx0 + 14 + hair_wind, Y(4)), (hx0 + 10 + hair_wind, Y(3)), (hx0 + 2, Y(5))]), fill=255), PAL["r"],
+                    shade=lambda cv, m: cv.px.__setitem__(m & (XS <= hx0 - 9), PAL["R"]))
         elif head == "helm":
             c.layer(lambda d: d.chord([hx0 - 12, Y(2), hx0 + 12, Y(26)], 180, 360, fill=255), PAL["h"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 7), PAL["H"]))
             for x0 in (hx0 - 12, hx0 + 9):
@@ -297,7 +317,7 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
             c.put([(x, Y(13)) for x in range(hx0 - 9, hx0 + 10)], PAL["H"])
             c.layer(lambda d: d.rectangle([hx0 - 1, Y(1), hx0 + 1, Y(12)], fill=255), PAL["r"], outline=PAL["R"])
         elif head == "witch":
-            c.layer(lambda d: d.polygon([(hx0 - 9, Y(9)), (hx0 + 9, Y(9)), (hx0 + 5, Y(2)), (hx0 + 9 + hair_wind, Y(-2)), (hx0 + 3, Y(0)), (hx0 - 3, Y(3))], fill=255), PAL["h"],
+            c.layer(lambda d: d.polygon(back([(hx0 - 9, Y(9)), (hx0 + 9, Y(9)), (hx0 + 5, Y(2)), (hx0 + 9 + hair_wind, Y(-2)), (hx0 + 3, Y(0)), (hx0 - 3, Y(3))]), fill=255), PAL["h"],
                     shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 4), PAL["H"]))
             c.layer(lambda d: d.ellipse([hx0 - 15, Y(8), hx0 + 15, Y(12)], fill=255), PAL["h"], shade=lambda cv, m: cv.px.__setitem__(m & (YS >= Y(11)), PAL["H"]))
             c.put([(x, Y(8)) for x in range(hx0 - 8, hx0 + 9)] + [(x, Y(7)) for x in range(hx0 - 8, hx0 + 8)], PAL["r"])
@@ -314,11 +334,31 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
         elif head == "band":
             c.layer(lambda d: d.rectangle([hx0 - 11, Y(9), hx0 + 11, Y(11)], fill=255), PAL["r"], shade=lambda cv, m: cv.put([(x, Y(11)) for x in range(hx0 - 11, hx0 + 12)], PAL["R"]))
             c.put([(hx0, Y(10))], PAL["X"])
-            c.layer(lambda d: d.polygon([(hx0 + 11, Y(9)), (hx0 + 16 + hair_wind, Y(12)), (hx0 + 15 + hair_wind, Y(14)), (hx0 + 11, Y(11))], fill=255), PAL["R"])
+            c.layer(lambda d: d.polygon(back([(hx0 + 11, Y(9)), (hx0 + 16 + hair_wind, Y(12)), (hx0 + 15 + hair_wind, Y(14)), (hx0 + 11, Y(11))]), fill=255), PAL["R"])
 
 
-    # scarf around the neck (assassin, ranger) or a collar
-    if K["head"] == "robin":
+    if WINTER:  # the Santa hat: fur brim over the brow, the tip flopping back, a pompom
+        dy = -2 if hooded else 0
+        w = hair_wind + (1 if flap > 0.8 else 0)
+        cone = [(hx0 - 10, Y(8 + dy)), (hx0 - 7, Y(2 + dy)), (hx0, Y(0 + dy)), (hx0 + 6, Y(1 + dy)), (hx0 + 11 + w, Y(5 + dy)),
+                (hx0 + 14 + w, Y(10 + dy)), (hx0 + 11 + w, Y(9 + dy)), (hx0 + 8, Y(5 + dy)), (hx0 + 10, Y(8 + dy))]
+        c.layer(lambda d: d.polygon(back(cone), fill=255), PAL["z"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 4), PAL["Z"]))
+        c.layer(lambda d: d.ellipse([hx0 - 16 - w, Y(9 + dy), hx0 - 12 - w, Y(13 + dy)], fill=255), PAL["f"],
+                shade=lambda cv, m: cv.put([(hx0 - 13 - w, Y(12 + dy)), (hx0 - 14 - w, Y(12 + dy))], PAL["F"]))
+        c.layer(lambda d: d.rounded_rectangle([hx0 - 12, Y(7 + dy), hx0 + 12, Y(10 + dy)], 1, fill=255), PAL["f"],
+                shade=lambda cv, m: cv.put([(x, Y(10 + dy)) for x in range(hx0 - 11, hx0 + 12)], PAL["F"]))
+
+    # scarf around the neck (assassin, ranger) or a collar; in winter a knitted scarf, its end hanging in front
+    if WINTER:
+        if K["head"] == "robin":
+            cap = [(16, Y(23)), (32, Y(23)), (34, Y(29)), (31, Y(27)), (28, Y(30)), (25, Y(27)), (22, Y(30)), (19, Y(27)), (16, Y(30)), (14, Y(29))]
+            c.layer(lambda d: d.polygon(cap, fill=255), PAL["h"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= 29), PAL["H"]))
+        stripes = lambda cv, m: cv.px.__setitem__(m & ((XS % 4) == 1), PAL["f"])
+        c.layer(lambda d: d.rounded_rectangle([17, Y(23), 31, Y(27)], 2, fill=255), PAL["r"], shade=stripes)
+        c.layer(lambda d: d.rectangle([27, Y(26), 30, Y(33)], fill=255), PAL["r"],
+                shade=lambda cv, m: (cv.px.__setitem__(m & ((YS - Y(0)) % 3 == 1), PAL["f"]), cv.px.__setitem__(m & (XS == 30), PAL["R"])))
+        c.put([(27, Y(34)), (29, Y(34))], PAL["R"])
+    elif K["head"] == "robin":
         cap = [(16, Y(23)), (32, Y(23)), (34, Y(29)), (31, Y(27)), (28, Y(30)), (25, Y(27)), (22, Y(30)), (19, Y(27)), (16, Y(30)), (14, Y(29))]
         c.layer(lambda d: d.polygon(cap, fill=255), PAL["h"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= 29), PAL["H"]))
     else:
@@ -326,7 +366,7 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
                 shade=lambda cv, m: cv.put([(x, Y(27)) for x in range(19, 30)], PAL["R"]))
 
     # shield in front, on the off-hand
-    if K["off"] == "shield":
+    if K["off"] == "shield" and not bare:
         x, y = lx, Y(ly)
         c.layer(lambda d: d.polygon([(x - 5, y - 5), (x + 5, y - 5), (x + 5, y + 2), (x, y + 7), (x - 5, y + 2)], fill=255), PAL["x"],
                 shade=lambda cv, m: (cv.put([(x, y - 4 + k) for k in range(10)] + [(x - 4 + k, y - 1) for k in range(9)], PAL["X"])))
@@ -349,6 +389,7 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
                 shade=lambda cv, m: cv.put([(x - 2, y + 1), (x - 1, y + 2), (x, y + 2), (x + 1, y + 1), (x + 4, y - 2), (x + 4, y + 1)], hexc("#e9fffb"))); eyes2(x, y - 1)
 
     for f in later: f()
+    if prop: prop(c, Y, G)
     for kind, pts in extras:
         c.put(pts, PAL[kind])
     return c.image()
@@ -436,11 +477,106 @@ anims["fight"] = [
 ]
 
 ORDER = ["idle", "walk", "shout", "happy", "celebrate", "sad", "held", "thrown", "dizzy", "land", "rift", "fight"]
-cols = max(len(anims[n]) for n in ORDER)
-sheet = Image.new("RGBA", (cols * S, len(ORDER) * S))
-for r, n in enumerate(ORDER):
+
+# --- winter rows (--winter): after the normal ones, ANIMS rows 12-16 in src/domain/mascot.ts --------------------------
+WINTER_ROWS = ["cocoa", "skate", "gift", "sparkler", "snowball"]
+if WINTER:
+    def mug(hx, hy, t, sip=False):
+        """A steaming mug held by its handle at (hx, hy): cocoa on top, steam curling up (none while sipping)."""
+        def draw(c, Y, G):
+            y = Y(hy)
+            c.layer(lambda d: d.rectangle([hx - 5, y - 4, hx - 1, y + 1], fill=255), PAL["l"],
+                    shade=lambda cv, m: (cv.px.__setitem__(m & (XS >= hx - 2), PAL["L"]), cv.put([(hx - 4 + k, y - 4) for k in range(3)], PAL["j"])))
+            c.put([(hx, y - 3), (hx + 1, y - 2), (hx + 1, y - 1), (hx, y)], PAL["k"])
+            c.layer(lambda d: d.ellipse([hx - 1, y - 2, hx + 1, y], fill=255), PAL["z"])  # the mitten on the handle
+            if not sip:
+                for k, x0 in enumerate((hx - 4, hx - 2)):
+                    o = (t + k) % 3
+                    c.put([(x0 + (1 if (j + o) % 4 < 2 else 0), y - 6 - j) for j in range(4 - k)], PAL["w"] if k == 0 else PAL["T"])
+        return draw
+    # takes the mug out, two sips (eyes closed, a happy sigh), steam again
+    cup = lambda i, hand, **kw: frame(arms=((14, 35), hand), bare=True, prop=mug(hand[0], hand[1], i, sip=hand[1] < 26), **kw)
+    anims["cocoa"] = [cup(0, (31, 31)), cup(1, (31, 31), eyes="blink"), cup(2, (31, 22), eyes="blink", mouth="small"),
+                      cup(3, (31, 22), eyes="happy", mouth="small", by=1), cup(4, (31, 31), eyes="happy",
+                      extras=[("o", [(16, 20), (17, 20)])]), cup(5, (31, 31), flap=0.3)]
+
+    def blades(legs, trail):
+        """Skate blades under both boots, and the ice scratched behind."""
+        def draw(c, Y, G):
+            for x0, dx, dy in ((19, legs[0], legs[1]), (26, legs[2], legs[3])):
+                y = G(44 + dy)
+                c.put([(x0 - 1 + dx + k, y) for k in range(6)], PAL["M"]); c.put([(x0 + 5 + dx, y - 1)], PAL["M"])
+                c.put([(x0 + dx, y - 1), (x0 + 3 + dx, y - 1)], PAL["g"])
+            c.put([((trail + k * 5) % 16 + 1, 46) for k in range(3)] + [((trail + k * 5 + 2) % 16 + 1, 47) for k in range(3)], PAL["T"])
+        return draw
+    glide = [((-3, -1, 1, 0), (10, 31), (38, 29), 0), ((-3, -2, 1, 0), (11, 30), (38, 28), 1), ((-1, 0, 1, 0), (12, 31), (37, 30), 0),
+             ((-1, 0, 3, -1), (10, 29), (38, 31), 0), ((-1, 0, 3, -2), (10, 28), (39, 31), 1), ((-1, 0, 1, 0), (11, 30), (37, 30), 0)]
+    anims["skate"] = [frame(legs=l, arms=(a, b), by=y, lean=1, flap=0.5 + 0.3 * (i % 2), hair_wind=1, mouth="small" if i in (1, 4) else "mask",
+                            prop=blades(l, i * 2)) for i, (l, a, b, y) in enumerate(glide)]
+
+    def present(stage):
+        """A wrapped box in both hands: 0 closed, 1 the lid lifting, 2 the lid gone and a glow, 3+ the glow sparkling."""
+        def draw(c, Y, G):
+            x0, y0 = 18, Y(30)
+            c.layer(lambda d: d.rectangle([x0, y0, x0 + 12, y0 + 8], fill=255), PAL["q"],
+                    shade=lambda cv, m: (cv.px.__setitem__(m & (XS >= x0 + 10), hexc("#4fae55")), cv.put([(x0 + 6, y0 + k) for k in range(9)], PAL["z"])))
+            if stage == 0:
+                c.layer(lambda d: d.rectangle([x0 - 1, y0 - 3, x0 + 13, y0 - 1], fill=255), PAL["q"], shade=lambda cv, m: cv.put([(x0 + 6, y0 - 3 + k) for k in range(3)], PAL["z"]))
+                c.put([(x0 + 4, y0 - 4), (x0 + 5, y0 - 5), (x0 + 7, y0 - 5), (x0 + 8, y0 - 4), (x0 + 6, y0 - 4)], PAL["z"])
+            elif stage == 1:
+                c.layer(lambda d: d.rectangle([x0 + 1, y0 - 8, x0 + 15, y0 - 6], fill=255), PAL["q"], shade=lambda cv, m: cv.put([(x0 + 8, y0 - 8 + k) for k in range(3)], PAL["z"]))
+                c.put([(x0 + 3 + k * 2, y0 - 1) for k in range(5)], PAL["y"])
+            else:
+                c.put([(x0 + 2 + k, y0 - 1) for k in range(9)] + [(x0 + 4 + k, y0 - 2) for k in range(5)], PAL["y"])
+                c.put([(x0 + 6, y0 - 4 - (stage % 2)), (x0 + 5, y0 - 3 - (stage % 2)), (x0 + 7, y0 - 3 - (stage % 2))], PAL["Y"])
+            c.layer(lambda d: d.ellipse([x0 - 1, y0 + 2, x0 + 1, y0 + 4], fill=255), PAL["z"]); c.layer(lambda d: d.ellipse([x0 + 11, y0 + 2, x0 + 13, y0 + 4], fill=255), PAL["z"])
+        return draw
+    hands = ((18, 33), (30, 33))
+    anims["gift"] = [frame(arms=hands, bare=True, prop=present(0), eyes="open"), frame(arms=hands, bare=True, prop=present(0), eyes="blink", by=1),
+                     frame(arms=hands, bare=True, prop=present(1), eyes="wide", mouth="small", extras=[sparkle(14, 18)]),
+                     frame(arms=hands, bare=True, prop=present(2), eyes="happy", mouth="open", gy=-2, flap=1.0, extras=[sparkle(13, 16), sparkle(35, 19)]),
+                     frame(arms=hands, bare=True, prop=present(3), eyes="happy", mouth="open", flap=0.6, extras=[sparkle(12, 20, "w"), sparkle(36, 16)]),
+                     frame(arms=hands, bare=True, prop=present(4), eyes="happy", mouth="small", extras=confetti(9)[:6])]
+
+    def sparkler(t):
+        """A sparkler held up: the stick, a white-hot tip and sparks flying off it."""
+        def draw(c, Y, G):
+            hx, hy = 37, Y(12)
+            c.layer(lambda d: d.line([(hx, hy), (hx + 4, hy - 8)], fill=255), PAL["g"], outline=None)
+            tx, ty = hx + 4, hy - 8
+            import random
+            r = random.Random(100 + t)
+            pts = [(tx + round(math.cos(a) * d), ty + round(math.sin(a) * d)) for a, d in ((r.uniform(0, 6.3), r.choice((2, 3, 4, 5))) for _ in range(12))]
+            c.put(pts[:6], PAL["y"]); c.put(pts[6:], PAL["Y"]); c.put([(tx, ty), (tx + 1, ty), (tx, ty - 1)], PAL["w"])
+            c.layer(lambda d: d.ellipse([hx - 1, hy - 1, hx + 1, hy + 1], fill=255), PAL["z"])
+        return draw
+    anims["sparkler"] = [frame(arms=((14, 35), (37, 12)), bare=True, eyes="happy" if i % 2 else "open", mouth="small", flap=0.3 * (i % 2),
+                               by=(0, 0, 1, 1)[i], prop=sparkler(i)) for i in range(4)]
+
+    def snowball(x, y, pile=False):
+        """The ball in a mitten at (x, y) (None: thrown), and the snow scooped at the feet."""
+        def draw(c, Y, G):
+            if pile: c.layer(lambda d: d.chord([12, G(42), 36, G(50)], 180, 360, fill=255), PAL["f"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= 30), PAL["F"]))
+            if x is not None:
+                c.layer(lambda d: d.ellipse([x - 2, Y(y) - 2, x + 2, Y(y) + 2], fill=255), PAL["f"], shade=lambda cv, m: cv.put([(x + 1, Y(y) + 1), (x, Y(y) + 2)], PAL["F"]))
+        return draw
+    anims["snowball"] = [
+        frame(arms=((20, 40), (30, 40)), bare=True, by=2, eyes="blink", prop=snowball(None, 0, pile=True)),          # scoop
+        frame(arms=((23, 32), (29, 32)), bare=True, mouth="small", prop=snowball(26, 30)),                          # pack it
+        frame(arms=((14, 35), (24, 14)), bare=True, lean=-1, eyes="squeeze", prop=snowball(24, 11)),                # wind up
+        frame(arms=((14, 33), (38, 20)), bare=True, lean=1, legs=(-2, 0, 2, 0), eyes="squeeze", mouth="open", prop=snowball(40, 18)),
+        frame(arms=((15, 33), (42, 27)), bare=True, lean=2, legs=(-2, 0, 2, 0), mouth="open", flap=0.8),          # thrown: the app's
+        frame(arms=((14, 35), (36, 33)), bare=True, lean=1, eyes="happy", mouth="small"),
+    ]
+    assert len(anims["cocoa"]) == 6 and len(anims["skate"]) == 6 and len(anims["gift"]) == 6 and len(anims["sparkler"]) == 4 and len(anims["snowball"]) == 6
+ROWS = ORDER + WINTER_ROWS if WINTER else ORDER
+assert ROWS[:len(ORDER)] == ORDER  # the winter sheet keeps every normal row in its place
+
+cols = max(len(anims[n]) for n in ROWS)
+sheet = Image.new("RGBA", (cols * S, len(ROWS) * S))
+for r, n in enumerate(ROWS):
     for k, f in enumerate(anims[n]): sheet.paste(f, (k * S, r * S), f)
-name = f"{CLS}-{GENDER}-{FACTION}"
+name = f"{CLS}-{GENDER}-{FACTION}" + ("-winter" if WINTER else "")
 sheet.save(f"{OUT}/{name}.png")
 
 if "--preview" in sys.argv:
@@ -448,9 +584,10 @@ if "--preview" in sys.argv:
     Z = 4
     bg = Image.new("RGBA", sheet.size, (38, 42, 50, 255)); bg.alpha_composite(sheet)
     bg.resize((sheet.width * Z, sheet.height * Z), Image.NEAREST).save(f"{OUT}/{name}-sheet-4x.png")
-    DUR = {"idle": 260, "walk": 120, "shout": 110, "happy": 90, "celebrate": 130, "sad": 380, "held": 160, "thrown": 80, "dizzy": 160, "land": 120, "rift": 100, "fight": 110}
+    DUR = {"idle": 260, "walk": 120, "shout": 110, "happy": 90, "celebrate": 130, "sad": 380, "held": 160, "thrown": 80, "dizzy": 160, "land": 120, "rift": 100, "fight": 110,
+           "cocoa": 250, "skate": 125, "gift": 170, "sparkler": 100, "snowball": 100}
     frames, durs = [], []
-    for n in ORDER:
+    for n in ROWS:
         reps = 3 if len(anims[n]) <= 4 else 2
         for _ in range(reps):
             for f in anims[n]:

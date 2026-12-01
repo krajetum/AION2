@@ -17,6 +17,8 @@ export function winterYear(now: number): number | null {
   return null;
 }
 export const winterActive = (now: number): boolean => winterYear(now) !== null;
+/** The winter look (theme, mascots' clothes and moments): the switch `settings.winterTheme` and the season. */
+export const winterOn = (settingOn: boolean, now: number): boolean => settingOn && winterActive(now);
 
 /** The last door that may be opened now: today's in December up to the 24th, all of them after; 0 outside the season. */
 export function lastOpenable(now: number): number {
