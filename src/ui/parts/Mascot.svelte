@@ -6,7 +6,7 @@
   // Winter (holiday.ts winterOn): its winter sheet (hat, scarf, mittens), cocoa now and then, skates, a present on
   // today's Advent door, a sparkler at New Year, a snowman by it while it sleeps; a click throws a snowball at it and
   // every 5 hits cover it a bit more until it is a snowman, which it shakes off (or you do) and throws one back.
-  import { ANIMS, animOf, asleep, countShakes, eventsNow, EXTRAS, FRAME, frameAt, grab, hitSnow, incoming, layersOf, mood, newBody, noSnow,
+  import { ANIMS, animOf, asleep, arrived, countShakes, eventsNow, EXTRAS, flightMs, FRAME, frameAt, grab, hitSnow, incoming, layersOf, mood, newBody, noSnow,
     outgoing, release, SHAKE_OFF_MS, SHAKES_DIZZY, sheetFor, sheetRows, SHEET_COLS, snowballAt, SNOWBALL_RELEASE_MS, snowStuck, snowTick, step,
     throwSnowball, throwVelocity, winterSheet, type Anim, type Body, type Sample, type Throw } from "../../domain/mascot.ts";
   import { newYearShow, winterOn } from "../../domain/holiday.ts";
@@ -38,7 +38,7 @@
   const awake = () => { lastInput = Date.now(); };
 
   // Winter snowballs: the snow on it, the balls in flight (the player's at it, its own back) and how they are drawn.
-  let snow = $state(noSnow()), cover = $state(-1);
+  let snow = noSnow(), cover = $state(-1); // snow: read only in the tick
   let flights: { t: Throw; hit: boolean; atIt: boolean }[] = [];
   let balls = $state<{ x: number; y: number; frame: number; dir: number }[]>([]);
   let shaken = false, flinchUntil = 0, backWanted = 0, released = -1;
@@ -65,25 +65,31 @@
         winter: w, newYear: newYearShow(winterNow(now)) });
       let b = body!;
 
-      // Snowballs in flight: the player's count when they land on it.
-      balls = flights.flatMap((f) => {
+      // Snowballs in flight: the player's count when they land on it (even if a hidden window skipped the splat).
+      const drawn: typeof balls = [], next: typeof flights = [];
+      for (const f of flights) {
+        if (!f.hit && arrived(f.t, now)) { f.hit = true; if (f.atIt) { snow = hitSnow(snow, now); flinchUntil = now + 150; } }
         const p = snowballAt(f.t, now);
-        if (!p) return [];
-        if (p.done && !f.hit) { f.hit = true; if (f.atIt) { snow = hitSnow(snow, now); flinchUntil = now + 150; } }
-        return [{ x: p.x, y: p.y, frame: p.frame, dir: f.t.to.x >= f.t.from.x ? 1 : -1 }];
-      });
-      flights = flights.filter((f) => snowballAt(f.t, now));
+        if (!p) continue;
+        next.push(f);
+        drawn.push({ x: p.x, y: p.y, frame: p.frame, dir: f.t.to.x >= f.t.from.x ? 1 : -1 });
+      }
+      flights = next;
+      if (drawn.length || balls.length) balls = drawn;
       const s = snowTick(snow, now, shaken, !!m, w);
       shaken = false;
-      if (s.snow !== snow) snow = s.snow;
+      snow = s.snow;
+      // The throw back waits until it is on its feet again (shaken: it lands and is dizzy first); a mood or the
+      // winter's end cancels it.
       if (s.throwBack) backWanted = now;
-      if (backWanted && now - backWanted > 2_000) backWanted = 0; // still in the air or held: no throw back
-      if (backWanted && !m) { const thrown = throwSnowball(b, now); if (thrown) { b = thrown; backWanted = 0; } }
+      if (m || !w) backWanted = 0;
+      if (backWanted) { const thrown = throwSnowball(b, now); if (thrown) { b = thrown; backWanted = 0; } }
 
       // Nothing going on and the window untouched for a while: it dozes off where it stands.
       sleeping = asleep(b, m, now, lastInput);
       // Something is going on (or it sleeps, or it is covered in snow): it stops and stays put.
-      if ((m || sleeping || snowStuck(snow)) && (b.state === "walk" || b.state === "idle") && !(b.act === "snowball" && !m))
+      const throwing = b.act === "snowball" && !m; // its throw back goes on, asleep or not
+      if ((m || sleeping || snowStuck(snow)) && (b.state === "walk" || b.state === "idle") && !throwing)
         b = { ...b, state: "idle", until: now + 1_000, act: undefined };
       b = step(b, dt, now, width, height, SIZE, Math.random, w);
       body = b;
@@ -137,8 +143,10 @@
     const click = down && now - down.t < 300 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5;
     if (click && winter) {
       // A snowball at it from the nearer edge; it stays where it was (on the ground, or falls from where it was).
-      flights = [...flights, { t: incoming(body, SIZE, width, now), hit: false, atIt: true }];
-      body = downY <= 0 ? { ...body, y: 0, state: "idle", until: now + 1_000 } : release(body, 0, 0, 0, now);
+      // It waits for the ball where it stands (else a ball could land where it was).
+      const t = incoming(body, SIZE, width, now);
+      flights = [...flights, { t, hit: false, atIt: true }];
+      body = downY <= 0 ? { ...body, y: 0, state: "idle", until: now + flightMs(t) + 500 } : release(body, 0, 0, 0, now);
     } else if (click) body = release(body, 0, 420, 0, now);
     else {
       const v = throwVelocity(samples), shakes = countShakes(samples, now);

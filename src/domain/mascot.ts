@@ -192,7 +192,7 @@ export function step(b: Body, dt: number, now: number, width: number, height: nu
       if (winter && rand() < SKATE_CHANCE) n.act = "skate";
     } else { n.until = now + 2_000 + rand() * 4_000; cocoa(); }
   } else if (n.state === "walk") {
-    const d = n.target - n.x, move = (n.act === "skate" ? SKATE_SPEED : WALK_SPEED) * dt;
+    const d = n.target - n.x, move = (winter && n.act === "skate" ? SKATE_SPEED : WALK_SPEED) * dt;
     if (Math.abs(d) <= move) { n.x = n.target; n.state = "idle"; n.until = now + 2_000 + rand() * 5_000; n.act = undefined; cocoa(); }
     else { n.dir = d > 0 ? 1 : -1; n.x += n.dir * move; }
   }
@@ -284,9 +284,13 @@ export const throwSnowball = (b: Body, now: number): Body | null =>
  *  side: a ball flying left is mirrored. */
 export interface Throw { atMs: number; from: { x: number; y: number }; to: { x: number; y: number } }
 const SPLAT_MS = 4 / EXTRAS["snowball-fx"].fps * 1000;
+/** How long the ball flies before it lands. */
+export const flightMs = (t: Throw) => Math.hypot(t.to.x - t.from.x, t.to.y - t.from.y) / SNOWBALL_SPEED * 1000;
+/** It has landed (whether or not its splat is still drawn: a hidden window skips frames, the hit still counts). */
+export const arrived = (t: Throw, now: number) => now - t.atMs >= flightMs(t);
 /** Where the ball is: in flight on a shallow arc (frames 0-1), then its splat at `to` (frames 2-5, `done`), then null. */
 export function snowballAt(t: Throw, now: number): { x: number; y: number; frame: number; done: boolean } | null {
-  const ms = now - t.atMs, dist = Math.hypot(t.to.x - t.from.x, t.to.y - t.from.y), fly = dist / SNOWBALL_SPEED * 1000;
+  const ms = now - t.atMs, dist = Math.hypot(t.to.x - t.from.x, t.to.y - t.from.y), fly = flightMs(t);
   if (ms < 0) return null;
   const fps = EXTRAS["snowball-fx"].fps;
   if (ms < fly) {

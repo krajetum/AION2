@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVENTS } from "../config.ts";
-import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, throwSnowball, SNOWBALL_MS, SNOWBALL_SPEED, incoming, outgoing, snowballAt, type Body } from "./mascot.ts";
+import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, throwSnowball, SNOWBALL_MS, SNOWBALL_SPEED, incoming, outgoing, snowballAt, flightMs, arrived, WALK_SPEED, type Body } from "./mascot.ts";
 
 const T = 1_000_000;
 
@@ -276,4 +276,14 @@ test("snowballAt: flies, arrives (done), splats, then null", () => {
   assert.deepEqual([hit.x, hit.y, hit.frame, hit.done], [SNOWBALL_SPEED, 50, 2, true]);
   assert.equal(snowballAt(t, T + 1000 + 300)!.frame, 5);
   assert.equal(snowballAt(t, T + 1000 + 400), null);
+});
+
+test("review: arrival is known even after the splat; skates stop outside winter", () => {
+  const t = { atMs: T, from: { x: 0, y: 50 }, to: { x: SNOWBALL_SPEED, y: 50 } };
+  assert.equal(flightMs(t), 1000);
+  assert.equal(arrived(t, T + 999), false);
+  assert.equal(arrived(t, T + 5000), true); // the window was hidden: snowballAt is null, the hit still counts
+  const skating: Body = { ...idleDue(), state: "walk", act: "skate", target: 700 };
+  const moved = step(skating, 0.1, T + 100, W, H, SIZE, seq(), false);
+  assert.ok(Math.abs(moved.x - skating.x - WALK_SPEED * 0.1) < 1e-9);
 });
