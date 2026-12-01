@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVENTS } from "../config.ts";
-import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, type Body } from "./mascot.ts";
+import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, throwSnowball, SNOWBALL_MS, SNOWBALL_SPEED, incoming, outgoing, snowballAt, type Body } from "./mascot.ts";
 
 const T = 1_000_000;
 
@@ -243,4 +243,37 @@ test("snowTick: a mood or the theme's end clears it, no throw back", () => {
   assert.deepEqual(snowTick(hits(15), T, false, true, true), { snow: noSnow(), throwBack: false });
   assert.deepEqual(snowTick(hits(15), T, false, false, false), { snow: noSnow(), throwBack: false });
   assert.deepEqual(snowTick(shakeOff(hits(15), T), T + SHAKE_OFF_MS, false, true, true), { snow: noSnow(), throwBack: false });
+});
+
+test("throwSnowball only on the ground", () => {
+  const b = throwSnowball(idleDue(), T)!;
+  assert.equal(b.act, "snowball");
+  assert.equal(b.state, "idle");
+  assert.equal(b.until, T + SNOWBALL_MS);
+  assert.equal(animOf(b, null, true), "snowball");
+  assert.equal(throwSnowball({ ...idleDue(), state: "walk", act: "skate" }, T)!.act, "snowball");
+  assert.equal(throwSnowball({ ...idleDue(), state: "air" }, T), null);
+  assert.equal(throwSnowball({ ...idleDue(), state: "held" }, T), null);
+});
+
+test("incoming: from the nearer edge to it; outgoing: to the edge it faces", () => {
+  const left = incoming({ ...idleDue(), x: 100 }, SIZE, W, T), right = incoming({ ...idleDue(), x: 650 }, SIZE, W, T);
+  assert.ok(left.from.x < 0 && left.to.x > left.from.x);
+  assert.ok(right.from.x >= W - SIZE && right.to.x < right.from.x);
+  const out = outgoing({ ...idleDue(), x: 300, dir: 1 }, SIZE, W, T);
+  assert.equal(out.to.x, W - SIZE);
+  assert.equal(outgoing({ ...idleDue(), x: 300, dir: -1 }, SIZE, W, T).to.x, 0);
+});
+
+test("snowballAt: flies, arrives (done), splats, then null", () => {
+  const t = { atMs: T, from: { x: 0, y: 50 }, to: { x: SNOWBALL_SPEED, y: 50 } }; // one second of flight
+  assert.equal(snowballAt(t, T - 1), null);
+  const mid = snowballAt(t, T + 500)!;
+  assert.ok(Math.abs(mid.x - SNOWBALL_SPEED / 2) < 1e-6);
+  assert.ok(mid.y > 50); // a shallow arc
+  assert.ok(mid.frame <= 1 && !mid.done);
+  const hit = snowballAt(t, T + 1000)!;
+  assert.deepEqual([hit.x, hit.y, hit.frame, hit.done], [SNOWBALL_SPEED, 50, 2, true]);
+  assert.equal(snowballAt(t, T + 1000 + 300)!.frame, 5);
+  assert.equal(snowballAt(t, T + 1000 + 400), null);
 });

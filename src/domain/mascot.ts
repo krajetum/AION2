@@ -273,3 +273,37 @@ export function snowTick(s: Snow, now: number, shaken: boolean, mood: boolean, w
   if (s.hits && (shaken || now - s.lastHitMs >= SNOW_MELT_MS)) return { snow: shakeOff(s, now), throwBack: false };
   return { snow: s, throwBack: false };
 }
+
+/** Its own throw (the `snowball` row): the ball leaves its hand at SNOWBALL_RELEASE_MS (frame 4); flights at SNOWBALL_SPEED px/s. */
+export const SNOWBALL_MS = 600, SNOWBALL_RELEASE_MS = 400, SNOWBALL_SPEED = 520;
+/** It throws a snowball (standing still for the row), only from the ground. */
+export const throwSnowball = (b: Body, now: number): Body | null =>
+  (b.state === "idle" || b.state === "walk" ? { ...b, state: "idle", act: "snowball", until: now + SNOWBALL_MS } : null);
+
+/** A snowball's flight: `snowball-fx.png`'s frame box (left, bottom px) from → to. The splat is drawn on the frame's right
+ *  side: a ball flying left is mirrored. */
+export interface Throw { atMs: number; from: { x: number; y: number }; to: { x: number; y: number } }
+const SPLAT_MS = 4 / EXTRAS["snowball-fx"].fps * 1000;
+/** Where the ball is: in flight on a shallow arc (frames 0-1), then its splat at `to` (frames 2-5, `done`), then null. */
+export function snowballAt(t: Throw, now: number): { x: number; y: number; frame: number; done: boolean } | null {
+  const ms = now - t.atMs, dist = Math.hypot(t.to.x - t.from.x, t.to.y - t.from.y), fly = dist / SNOWBALL_SPEED * 1000;
+  if (ms < 0) return null;
+  const fps = EXTRAS["snowball-fx"].fps;
+  if (ms < fly) {
+    const p = ms / fly, arc = 4 * Math.min(30, dist * 0.1) * p * (1 - p);
+    return { x: t.from.x + (t.to.x - t.from.x) * p, y: t.from.y + (t.to.y - t.from.y) * p + arc, frame: Math.floor(ms / 1000 * fps) % 2, done: false };
+  }
+  if (ms - fly >= SPLAT_MS) return null;
+  return { x: t.to.x, y: t.to.y, frame: 2 + Math.min(3, Math.floor((ms - fly) / 1000 * fps)), done: true };
+}
+/** A snowball the player throws at it (a click in winter): from the nearer window edge to its chest. */
+export function incoming(b: Body, size: number, width: number, now: number): Throw {
+  const fromLeft = b.x + size / 2 < width / 2, y = b.y + size * 0.15;
+  return fromLeft ? { atMs: now, from: { x: -size, y: y + size * 0.4 }, to: { x: b.x - size * 0.45, y } }
+    : { atMs: now, from: { x: width, y: y + size * 0.4 }, to: { x: b.x + size * 0.45, y } };
+}
+/** Its throw back: from its hand to the window edge it faces. */
+export function outgoing(b: Body, size: number, width: number, now: number): Throw {
+  const y = b.y + size * 0.3;
+  return { atMs: now, from: { x: b.x + b.dir * size * 0.4, y }, to: { x: b.dir > 0 ? Math.max(0, width - size) : 0, y } };
+}

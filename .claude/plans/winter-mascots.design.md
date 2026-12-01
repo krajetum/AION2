@@ -200,7 +200,7 @@ export const incoming = (b: Body, size: number, width: number, now: number): Thr
 **Tasks**
 - [x] **T3.1** `mascot-extras.py`: `snowcover.png` (7 frames) — proves: its preview over a mascot frame
 - [x] **T3.2** `Snow`, `layersOf`, `hitSnow`, `shakeOff`, `snowTick`, `snowStuck` — files: `mascot.ts`, `mascot.test.ts`
-- [ ] **T3.3** `throwSnowball`, `Throw`, `snowballAt`, `incoming` — files: same
+- [x] **T3.3** `throwSnowball`, `Throw`, `snowballAt`, `incoming` — files: same
 - [ ] **T3.4** `Mascot.svelte`: clicks throw in winter, hits, overlay, stuck, shake-off, throw back — browser check `?season=winter`
 
 ## Risks
