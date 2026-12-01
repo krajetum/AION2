@@ -4,6 +4,7 @@ mod links;
 mod mcp;
 mod meter;
 mod places;
+mod savefile;
 mod telemetry;
 mod updates;
 
@@ -43,6 +44,8 @@ pub fn run() {
         ))
         .manage(meter::MeterState::default())
         .invoke_handler(tauri::generate_handler![
+            savefile::file_load,
+            savefile::file_save,
             meter::meter_start,
             meter::meter_reset,
             meter::meter_pause,
