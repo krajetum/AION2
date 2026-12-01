@@ -78,8 +78,8 @@ ball spinning, 2-5 the splat).
 - Other sheets only after the preview is approved → process: T1.3 stops for the player's yes.
 
 **Tasks**
-- [ ] **T1.1** `mascots.py`: flag parsing (batch with flags), `--winter` clothes in `frame()`, the 5 winter rows, `-winter.png`, preview over `ORDER_WINTER` — files: `scripts/mascots.py` — proves: the 4× sheet and GIF of one class; the normal sheets unchanged (byte-identical for one class)
-- [ ] **T1.2** `mascot-extras.py`: snowman, snowball-fx — files: `scripts/mascot-extras.py` — proves: their preview
+- [x] **T1.1** `mascots.py`: flag parsing (batch with flags), `--winter` clothes in `frame()`, the 5 winter rows, `-winter.png`, preview over `ORDER_WINTER` — files: `scripts/mascots.py` — proves: the 4× sheet and GIF of one class; the normal sheets unchanged (byte-identical for one class)
+- [x] **T1.2** `mascot-extras.py`: snowman, snowball-fx — files: `scripts/mascot-extras.py` — proves: their preview
 - [ ] **T1.3** Preview to the player: Gladiator m elyos (plume helm) + Sorcerer f asmo (witch hat) as GIFs + 4× sheets; stop for the yes
 - [ ] **T1.4** On the yes: `python3 scripts/mascots.py --winter` + the extras into `public/mascots/` — proves: 32 files at 288 × 816, the extras at 192 × 48 / 288 × 48
 
