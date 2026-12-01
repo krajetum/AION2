@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVENTS } from "../config.ts";
-import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, throwSnowball, SNOWBALL_MS, SNOWBALL_SPEED, incoming, outgoing, snowballAt, flightMs, arrived, WALK_SPEED, type Body } from "./mascot.ts";
+import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, throwSnowball, SNOWBALL_MS, SNOWBALL_SPEED, incoming, outgoing, snowballAt, flightMs, arrived, WALK_SPEED, wakeCocoa, type Body } from "./mascot.ts";
 
 const T = 1_000_000;
 
@@ -286,4 +286,13 @@ test("review: arrival is known even after the splat; skates stop outside winter"
   const skating: Body = { ...idleDue(), state: "walk", act: "skate", target: 700 };
   const moved = step(skating, 0.1, T + 100, W, H, SIZE, seq(), false);
   assert.ok(Math.abs(moved.x - skating.x - WALK_SPEED * 0.1) < 1e-9);
+});
+
+test("cocoa on waking: on the ground only", () => {
+  assert.equal(COCOA_CHANCE, 0.15);
+  const b = wakeCocoa(idleDue(), T)!;
+  assert.deepEqual([b.state, b.act, b.until], ["idle", "cocoa", T + COCOA_MS]);
+  assert.equal(wakeCocoa({ ...idleDue(), state: "walk" }, T)!.act, "cocoa");
+  assert.equal(wakeCocoa({ ...idleDue(), state: "held" }, T), null);
+  assert.equal(wakeCocoa({ ...idleDue(), state: "air" }, T), null);
 });

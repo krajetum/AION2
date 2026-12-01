@@ -8,7 +8,7 @@
   // every 5 hits cover it a bit more until it is a snowman, which it shakes off (or you do) and throws one back.
   import { ANIMS, animOf, asleep, arrived, countShakes, eventsNow, EXTRAS, flightMs, FRAME, frameAt, grab, hitSnow, incoming, layersOf, mood, newBody, noSnow,
     outgoing, release, SHAKE_OFF_MS, SHAKES_DIZZY, sheetFor, sheetRows, SHEET_COLS, snowballAt, SNOWBALL_RELEASE_MS, snowStuck, snowTick, step,
-    throwSnowball, throwVelocity, winterSheet, type Anim, type Body, type Sample, type Throw } from "../../domain/mascot.ts";
+    throwSnowball, throwVelocity, wakeCocoa, winterSheet, type Anim, type Body, type Sample, type Throw } from "../../domain/mascot.ts";
   import { newYearShow, winterOn } from "../../domain/holiday.ts";
   import { RESET_CONFIG } from "../../config.ts";
   import { untrack } from "svelte";
@@ -86,7 +86,10 @@
       if (backWanted) { const thrown = throwSnowball(b, now); if (thrown) { b = thrown; backWanted = 0; } }
 
       // Nothing going on and the window untouched for a while: it dozes off where it stands.
+      const wasAsleep = sleeping;
       sleeping = asleep(b, m, now, lastInput);
+      // Woken up in winter: a cup of cocoa first (the player's wish, 2026-12-01).
+      if (wasAsleep && !sleeping && w && !m && !snowStuck(snow)) b = wakeCocoa(b, now) ?? b;
       // Something is going on (or it sleeps, or it is covered in snow): it stops and stays put.
       const throwing = b.act === "snowball" && !m; // its throw back goes on, asleep or not
       if ((m || sleeping || snowStuck(snow)) && (b.state === "walk" || b.state === "idle") && !throwing)

@@ -147,8 +147,9 @@ export interface Body {
 }
 export const GRAVITY = 1800; // px/s²
 export const WALK_SPEED = 32; // px/s
-/** Winter: a pause is a cup of cocoa this often (pauses come every ~10 s: about once every few minutes), for this long. */
-export const COCOA_CHANCE = 0.05, COCOA_MS = 8_000;
+/** Winter: a pause is a cup of cocoa this often (pauses come every ~10 s: about once a minute; 5% was once every
+ *  3-4 minutes and the player never saw it, 2026-12-01), for this long; and always when it wakes up (`wakeCocoa`). */
+export const COCOA_CHANCE = 0.15, COCOA_MS = 8_000;
 /** Winter: a walk is on skates this often, at this speed (px/s). */
 export const SKATE_CHANCE = 0.25, SKATE_SPEED = 80;
 const MAX_THROW = 1600; // px/s
@@ -198,6 +199,10 @@ export function step(b: Body, dt: number, now: number, width: number, height: nu
   }
   return n;
 }
+
+/** Winter: woken up (you came back to the window), it has a cup of cocoa first. Only on the ground. */
+export const wakeCocoa = (b: Body, now: number): Body | null =>
+  (b.state === "idle" || b.state === "walk" ? { ...b, state: "idle", act: "cocoa", until: now + COCOA_MS } : null);
 
 /** Picked up by the pointer. */
 export const grab = (b: Body): Body => ({ ...b, state: "held", vx: 0, vy: 0, dizzy: false, act: undefined });
