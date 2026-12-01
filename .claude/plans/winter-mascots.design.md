@@ -1,6 +1,6 @@
 # Winter mascots: design
 
-Status: building · Plan: winter-mascots.plan.md · Designed: 2026-12-01
+Status: built · Plan: winter-mascots.plan.md · Designed: 2026-12-01
 
 ## Overview
 `scripts/mascots.py --winter` draws a second sheet per class × gender × faction: every frame of the normal sheet with a
@@ -213,3 +213,7 @@ export const incoming = (b: Body, size: number, width: number, now: number): Thr
 
 ## Open questions
 None.
+
+## Build changes
+- 2026-12-01, T3.3: `outgoing` (its throw back to the edge it faces) added next to `incoming`; `flightMs` / `arrived` added after the review (a hit counts even when a hidden window skipped the splat).
+- 2026-12-01, T3.4 (review): the throw back waits until it is on its feet again (a shake leaves it dizzy first) instead of 2 s; the mascot waits for the ball (`until` = the flight + 0.5 s); skates fall back to walking speed outside winter.

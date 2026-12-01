@@ -1,6 +1,6 @@
 # Winter mascots: hats, scarves, cocoa, skates and snow
 
-Status: designed · Design: winter-mascots.design.md · Type: feature · Planned: 2026-12-01
+Status: built · Design: winter-mascots.design.md · Type: feature · Planned: 2026-12-01
 
 ## Problem
 With the winter theme on (1 December - 6 January) the player wants the mascots dressed for the season and a few winter
