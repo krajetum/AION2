@@ -133,21 +133,31 @@ export interface Body {
   until: number; // ms timestamp the idle, land or dizzy state ends
   target: number; // where a walk goes
   dizzy: boolean; // shaken while held: dizzy once it lands
+  /** Winter only: what it is doing on the ground (a mug of cocoa in a pause, skates on a walk, throwing a snowball).
+   *  Every change of state clears it; `until` ends a cocoa or a throw. */
+  act?: "cocoa" | "skate" | "snowball";
 }
 export const GRAVITY = 1800; // px/s²
 export const WALK_SPEED = 32; // px/s
+/** Winter: a pause is a cup of cocoa this often (pauses come every ~10 s: about once every few minutes), for this long. */
+export const COCOA_CHANCE = 0.05, COCOA_MS = 8_000;
+/** Winter: a walk is on skates this often, at this speed (px/s). */
+export const SKATE_CHANCE = 0.25, SKATE_SPEED = 80;
 const MAX_THROW = 1600; // px/s
 const BOUNCE = 0.55;
 
 export const newBody = (x: number, now: number): Body =>
   ({ x, y: 260, vx: 0, vy: 0, dir: 1, state: "air", until: now, target: x, dizzy: false }); // drops in from above
 
-/** One step of `dt` seconds in a stage `width` × `height` px for a mascot `size` px wide. `rand` ∈ [0, 1). */
-export function step(b: Body, dt: number, now: number, width: number, height: number, size: number, rand: () => number): Body {
+/** One step of `dt` seconds in a stage `width` × `height` px for a mascot `size` px wide. `rand` ∈ [0, 1).
+ *  `winter`: a pause may be a cocoa, a walk may be on skates (one more `rand()` each; none outside winter). */
+export function step(b: Body, dt: number, now: number, width: number, height: number, size: number, rand: () => number, winter = false): Body {
   const maxX = Math.max(0, width - size), maxY = Math.max(0, height - size);
   const n = { ...b };
+  const cocoa = () => { if (winter && rand() < COCOA_CHANCE) { n.act = "cocoa"; n.until = now + COCOA_MS; } };
   if (n.state === "held") return n;
   if (n.state === "air") {
+    n.act = undefined;
     n.vy -= GRAVITY * dt;
     n.x += n.vx * dt; n.y += n.vy * dt;
     if (n.x < 0) { n.x = 0; n.vx = -n.vx * BOUNCE; }
@@ -162,23 +172,27 @@ export function step(b: Body, dt: number, now: number, width: number, height: nu
   }
   n.x = Math.min(maxX, Math.max(0, n.x));
   if (n.state === "land" && now >= n.until) {
+    n.act = undefined;
     if (n.dizzy) { n.state = "dizzy"; n.until = now + 2_500; n.dizzy = false; }
     else { n.state = "idle"; n.until = now + 1_000 + rand() * 2_000; }
   } else if (n.state === "dizzy" && now >= n.until) {
-    n.state = "idle"; n.until = now + 1_500;
+    n.state = "idle"; n.until = now + 1_500; n.act = undefined;
   } else if (n.state === "idle" && now >= n.until) {
-    if (rand() < 0.65) { n.state = "walk"; n.target = rand() * maxX; n.dir = n.target >= n.x ? 1 : -1; }
-    else n.until = now + 2_000 + rand() * 4_000;
+    n.act = undefined;
+    if (rand() < 0.65) {
+      n.state = "walk"; n.target = rand() * maxX; n.dir = n.target >= n.x ? 1 : -1;
+      if (winter && rand() < SKATE_CHANCE) n.act = "skate";
+    } else { n.until = now + 2_000 + rand() * 4_000; cocoa(); }
   } else if (n.state === "walk") {
-    const d = n.target - n.x, move = WALK_SPEED * dt;
-    if (Math.abs(d) <= move) { n.x = n.target; n.state = "idle"; n.until = now + 2_000 + rand() * 5_000; }
+    const d = n.target - n.x, move = (n.act === "skate" ? SKATE_SPEED : WALK_SPEED) * dt;
+    if (Math.abs(d) <= move) { n.x = n.target; n.state = "idle"; n.until = now + 2_000 + rand() * 5_000; n.act = undefined; cocoa(); }
     else { n.dir = d > 0 ? 1 : -1; n.x += n.dir * move; }
   }
   return n;
 }
 
 /** Picked up by the pointer. */
-export const grab = (b: Body): Body => ({ ...b, state: "held", vx: 0, vy: 0, dizzy: false });
+export const grab = (b: Body): Body => ({ ...b, state: "held", vx: 0, vy: 0, dizzy: false, act: undefined });
 
 /** Let go with the pointer's velocity (px/s, y up) after `shakes` direction changes: thrown, or dropped. */
 export function release(b: Body, vx: number, vy: number, shakes: number, now: number): Body {
@@ -212,11 +226,15 @@ export function throwVelocity(samples: Sample[]): { vx: number; vy: number } {
   return dt > 0 ? { vx: (last.x - first.x) / dt, vy: -(last.y - first.y) / dt } : { vx: 0, vy: 0 };
 }
 
-/** The animation for the body and the mood: being handled wins, then the game's mood, then walking about. */
-export function animOf(b: Body, m: Anim | null): Anim {
+/** The animation for the body and the mood: being handled wins, then the game's mood, then (winter only) what it is
+ *  doing, then walking about. Outside winter a winter row never comes out (the normal sheet has none). */
+export function animOf(b: Body, m: Anim | null, winter = false): Anim {
   if (b.state === "held") return "held";
   if (b.state === "air") return "thrown";
   if (b.state === "land") return "land";
   if (b.state === "dizzy") return "dizzy";
-  return m ?? (b.state === "walk" ? "walk" : "idle");
+  if (m) return m;
+  if (winter && b.act === "skate" && b.state === "walk") return "skate";
+  if (winter && (b.act === "cocoa" || b.act === "snowball") && b.state === "idle") return b.act;
+  return b.state === "walk" ? "walk" : "idle";
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVENTS } from "../config.ts";
-import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, type Body } from "./mascot.ts";
+import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, type Body } from "./mascot.ts";
 
 const T = 1_000_000;
 
@@ -131,4 +131,60 @@ test("winter rows come after the normal ones", () => {
 test("the winter sheet while the theme is on", () => {
   assert.equal(winterSheet("gladiator-m-elyos", true), "gladiator-m-elyos-winter");
   assert.equal(winterSheet("gladiator-m-elyos", false), "gladiator-m-elyos");
+});
+
+/** A fixed random: the values in order, counting the calls. */
+const seq = (...v: number[]) => { const f = () => { f.calls++; return v.shift() ?? 0.5; }; f.calls = 0; return f; };
+const idleDue = (): Body => ({ ...newBody(100, T), y: 0, state: "idle", until: T });
+
+test("cocoa: a pause in winter, now and then", () => {
+  // idle → another pause (≥ 0.65), its length, then the cocoa roll
+  const b = step(idleDue(), 0.016, T, W, H, SIZE, seq(0.9, 0.5, COCOA_CHANCE - 0.001), true);
+  assert.equal(b.act, "cocoa");
+  assert.equal(b.until, T + COCOA_MS);
+  assert.equal(animOf(b, null, true), "cocoa");
+  assert.equal(step(idleDue(), 0.016, T, W, H, SIZE, seq(0.9, 0.5, COCOA_CHANCE), true).act, undefined);
+  // it ends back to the usual idle/walk, without the mug
+  const after = step(b, 0.016, T + COCOA_MS, W, H, SIZE, seq(0.9, 0.5, 0.9), true);
+  assert.equal(after.act, undefined);
+  // a walk that reaches its target takes a pause, which can be a cocoa too
+  const walking: Body = { ...idleDue(), state: "walk", target: 100 };
+  assert.equal(step(walking, 0.016, T, W, H, SIZE, seq(0.5, 0.01), true).act, "cocoa");
+});
+
+test("skates: a walk in winter, faster", () => {
+  const b = step(idleDue(), 0.016, T, W, H, SIZE, seq(0.1, 0.9, SKATE_CHANCE - 0.001), true);
+  assert.equal(b.state, "walk");
+  assert.equal(b.act, "skate");
+  assert.equal(animOf(b, null, true), "skate");
+  const moved = step(b, 0.1, T + 100, W, H, SIZE, seq(), true);
+  assert.ok(Math.abs(moved.x - b.x - SKATE_SPEED * 0.1) < 1e-9);
+  assert.equal(step(idleDue(), 0.016, T, W, H, SIZE, seq(0.1, 0.9, SKATE_CHANCE), true).act, undefined);
+  // at the target: a pause, the skates off
+  const there = step({ ...b, target: b.x + 1 }, 0.1, T + 100, W, H, SIZE, seq(0.5, 0.9), true);
+  assert.equal(there.state, "idle");
+  assert.equal(there.act, undefined);
+});
+
+test("outside winter: no act and the same rand calls", () => {
+  const walk = seq(0.1, 0.9);
+  const a = step(idleDue(), 0.016, T, W, H, SIZE, walk);
+  assert.equal(walk.calls, 2);
+  assert.equal(a.act, undefined);
+  const pause = seq(0.9, 0.5);
+  const p = step(idleDue(), 0.016, T, W, H, SIZE, pause);
+  assert.equal(pause.calls, 2);
+  assert.equal(p.until, T + 4_000);
+  // a leftover act never shows outside winter
+  for (const act of ["cocoa", "skate", "snowball"] as const) {
+    assert.equal(animOf({ ...idleDue(), act }, null, false), "idle");
+    assert.equal(animOf({ ...idleDue(), state: "walk", act }, null, false), "walk");
+  }
+});
+
+test("a mood or a hand stops cocoa and skates", () => {
+  const cocoa: Body = { ...idleDue(), act: "cocoa", until: T + COCOA_MS };
+  assert.equal(animOf(cocoa, "shout", true), "shout");
+  assert.equal(grab(cocoa).act, undefined);
+  assert.equal(animOf({ ...cocoa, act: "snowball" }, null, true), "snowball");
 });
