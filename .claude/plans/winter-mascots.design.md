@@ -147,7 +147,7 @@ export function animOf(b: Body, m: Anim | null, winter = false): Anim;
 - [x] **T2.1** `ANIMS` winter rows, `SHEET_ROWS` 12, `sheetRows`, `winterSheet`, `EXTRAS`; `winterOn` in holiday.ts — files: `mascot.ts`, `holiday.ts`, their tests
 - [x] **T2.2** `Body.act`, `step(…, winter)` cocoa / skate, `grab` clears, `animOf(…, winter)` — files: same — proves: cocoa, skates, outside-winter, mood-priority tests
 - [x] **T2.3** `gift` cue, `winter` / `newYear` in `mood` — files: same — proves: gift, sparkler, gating tests
-- [ ] **T2.4** `Mascot.svelte` (winter image, acts, sparkler, snowman) and `AdventCalendar.svelte` (gift cue) — browser checks `?season=winter`, `?season=newyear`
+- [x] **T2.4** `Mascot.svelte` (winter image, acts, sparkler, snowman) and `AdventCalendar.svelte` (gift cue) — browser checks `?season=winter`, `?season=newyear`
 
 ### F3. Snowballs at the mascot: the snowman build-up
 **Interfaces** (`src/domain/mascot.ts`)
@@ -201,7 +201,7 @@ export const incoming = (b: Body, size: number, width: number, now: number): Thr
 - [x] **T3.1** `mascot-extras.py`: `snowcover.png` (7 frames) — proves: its preview over a mascot frame
 - [x] **T3.2** `Snow`, `layersOf`, `hitSnow`, `shakeOff`, `snowTick`, `snowStuck` — files: `mascot.ts`, `mascot.test.ts`
 - [x] **T3.3** `throwSnowball`, `Throw`, `snowballAt`, `incoming` — files: same
-- [ ] **T3.4** `Mascot.svelte`: clicks throw in winter, hits, overlay, stuck, shake-off, throw back — browser check `?season=winter`
+- [x] **T3.4** `Mascot.svelte`: clicks throw in winter, hits, overlay, stuck, shake-off, throw back — browser check `?season=winter`
 
 ## Risks
 - The hat hiding a class's look → the preview gate (T1.3) before any other sheet.
