@@ -75,13 +75,15 @@ export const FESTIVAL_MS = 3 * 60_000;
 export const CUE_KEEP_MS = 60_000;
 /** With nothing going on and the companion's window untouched this long, it dozes off where it stands. */
 export const SLEEP_MS = 5 * 60_000;
+/** Winter: it unwraps a present this long after today's Advent door is opened. */
+export const GIFT_MS = 4_000;
 /** Asleep: free to wander (no mood), on the ground, and no input in the window for SLEEP_MS. */
 export const asleep = (b: Body, m: Anim | null, now: number, lastInput: number): boolean =>
   !m && (b.state === "idle" || b.state === "walk") && now - lastInput >= SLEEP_MS;
 
 /** shout: an alert's sound (`cueOf`). cheer / sulk: the app's own moments (a list finished, a personal best,
- *  a PvP kill of yours / your death in PvP), for CUBE_MS. */
-export type Cue = { kind: "shout" | "cheer" | "sulk"; atMs: number };
+ *  a PvP kill of yours / your death in PvP), for CUBE_MS. gift: today's Advent door opened (winter), for GIFT_MS. */
+export type Cue = { kind: "shout" | "cheer" | "sulk" | "gift"; atMs: number };
 /** The cue an alert's sound gives (its channel first): event and field-boss alerts → shout. */
 export function cueOf(sound: string[]): Cue["kind"] | null {
   return sound.includes("event") || sound.includes("boss") ? "shout" : null;
@@ -109,6 +111,10 @@ export interface MoodInput {
   lastOpened: { byYou: boolean; atMs: number } | null;
   /** `eventsNow`; none = no event. */
   events?: { rift: boolean; fight: boolean };
+  /** The winter theme is on (`winterOn`): the gift and the sparkler only then. */
+  winter?: boolean;
+  /** The New Year fireworks (`holiday.ts` `newYearShow`): it holds a sparkler. */
+  newYear?: boolean;
 }
 /** What it is doing because of the game, most important first; null = free to wander. */
 export function mood(m: MoodInput): Anim | null {
@@ -117,6 +123,8 @@ export function mood(m: MoodInput): Anim | null {
   if (since("cheer") < CUBE_MS) return "celebrate";
   if (since("sulk") < CUBE_MS) return "sad";
   if (m.lastOpened && m.now - m.lastOpened.atMs >= 0 && m.now - m.lastOpened.atMs < CUBE_MS) return m.lastOpened.byYou ? "celebrate" : "sad";
+  if (m.winter && since("gift") < GIFT_MS) return "gift";
+  if (m.winter && m.newYear) return "sparkler";
   if (m.events?.rift) return "rift";
   if (m.events?.fight) return "fight";
   if (m.cubeInView) return "happy";

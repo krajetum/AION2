@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVENTS } from "../config.ts";
-import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, type Body } from "./mascot.ts";
+import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, type Body } from "./mascot.ts";
 
 const T = 1_000_000;
 
@@ -187,4 +187,18 @@ test("a mood or a hand stops cocoa and skates", () => {
   assert.equal(animOf(cocoa, "shout", true), "shout");
   assert.equal(grab(cocoa).act, undefined);
   assert.equal(animOf({ ...cocoa, act: "snowball" }, null, true), "snowball");
+});
+
+test("a gift cue: unwraps for GIFT_MS in winter; sparkler on New Year, under the alerts", () => {
+  const base = { now: T, cues: [], cubeInView: false, lastOpened: null, winter: true };
+  const gift = [{ kind: "gift" as const, atMs: T - 1000 }];
+  assert.equal(mood({ ...base, cues: gift, events: { rift: true, fight: false } }), "gift");
+  assert.equal(mood({ ...base, cues: [{ kind: "gift", atMs: T - GIFT_MS }] }), null);
+  assert.equal(mood({ ...base, cues: [...gift, { kind: "shout", atMs: T }] }), "shout");
+  assert.equal(mood({ ...base, newYear: true, cubeInView: true }), "sparkler");
+  assert.equal(mood({ ...base, newYear: true, cues: gift }), "gift");
+  assert.equal(mood({ ...base, newYear: true, cues: [{ kind: "shout", atMs: T }] }), "shout");
+  // outside winter neither (the normal sheet has no such row)
+  assert.equal(mood({ ...base, winter: false, cues: gift }), null);
+  assert.equal(mood({ ...base, winter: false, newYear: true }), null);
 });
