@@ -115,6 +115,8 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
     G = lambda v: v + gy        # legs
     hx0 = 24 + lean
     hooded = K["head"] in ("hood", "ninja", "robin")
+    # What trails (plume, hood point, knots, hat tips, the cape in the wind) goes behind it: on the left, as it faces right.
+    back = lambda pts: [(2 * hx0 - x, y) for x, y in pts]
 
     # wings (behind everything)
     for side in (0, 1):
@@ -131,10 +133,10 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
     # cape or scarf tail, behind
     if K["tail"] == "cape":
         w = hair_wind
-        cape = [(18, Y(25)), (30, Y(25)), (33 + w, Y(40)), (29 + w, Y(41)), (24 + w, Y(40)), (19 + w, Y(41)), (15 + w, Y(40))]
-        c.layer(lambda d: d.polygon(cape, fill=255), PAL["n"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= 28 + w), PAL["N"]))
+        cape = [(18, Y(25)), (30, Y(25)), (33 - w, Y(40)), (29 - w, Y(41)), (24 - w, Y(40)), (19 - w, Y(41)), (15 - w, Y(40))]
+        c.layer(lambda d: d.polygon(cape, fill=255), PAL["n"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= 28 - w), PAL["N"]))
     elif K["tail"] == "scarf":
-        tail = [(29, Y(27)), (35 + hair_wind, Y(28)), (39 + hair_wind, Y(31 - flap)), (36 + hair_wind, Y(31)), (33, Y(30)), (29, Y(30))]
+        tail = mirror([(29, Y(27)), (35 + hair_wind, Y(28)), (39 + hair_wind, Y(31 - flap)), (36 + hair_wind, Y(31)), (33, Y(30)), (29, Y(30))])
         c.layer(lambda d: d.polygon(tail, fill=255), PAL["R"])
     # long hair behind (female, heads that show hair)
     if FEMALE and not hooded:
@@ -261,15 +263,15 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
     if hooded:
         w = hair_wind
         if head == "robin":  # the hood's long point, hanging down the back
-            c.layer(lambda d: d.polygon([(hx0 + 2, Y(3)), (hx0 + 10, Y(4)), (hx0 + 17 + w, Y(10)), (hx0 + 20 + w, Y(20)), (hx0 + 17 + w, Y(17)), (hx0 + 12, Y(14))], fill=255), PAL["H"])
+            c.layer(lambda d: d.polygon(back([(hx0 + 2, Y(3)), (hx0 + 10, Y(4)), (hx0 + 17 + w, Y(10)), (hx0 + 20 + w, Y(20)), (hx0 + 17 + w, Y(17)), (hx0 + 12, Y(14))]), fill=255), PAL["H"])
         if head == "ninja":  # headband knot tails, behind
-            c.layer(lambda d: d.polygon([(hx0 + 9, Y(8)), (hx0 + 17 + w, Y(6 + flap)), (hx0 + 18 + w, Y(9 + flap)), (hx0 + 11, Y(11))], fill=255), PAL["R"])
-            c.layer(lambda d: d.polygon([(hx0 + 9, Y(10)), (hx0 + 16 + w, Y(13 + flap)), (hx0 + 15 + w, Y(15 + flap)), (hx0 + 9, Y(12))], fill=255), PAL["r"])
+            c.layer(lambda d: d.polygon(back([(hx0 + 9, Y(8)), (hx0 + 17 + w, Y(6 + flap)), (hx0 + 18 + w, Y(9 + flap)), (hx0 + 11, Y(11))]), fill=255), PAL["R"])
+            c.layer(lambda d: d.polygon(back([(hx0 + 9, Y(10)), (hx0 + 16 + w, Y(13 + flap)), (hx0 + 15 + w, Y(15 + flap)), (hx0 + 9, Y(12))]), fill=255), PAL["r"])
         c.layer(lambda d: d.ellipse([hx0 - 12, Y(3), hx0 + 12, Y(26)], fill=255), PAL["h"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 7), PAL["H"]))
         if head == "ninja":  # only the eyes show
             c.layer(lambda d: d.rounded_rectangle([hx0 - 8, Y(12), hx0 + 8, Y(20)], 2, fill=255), PAL["s"], outline=PAL["H"])
             c.layer(lambda d: d.rectangle([hx0 - 12, Y(8), hx0 + 12, Y(10)], fill=255), PAL["r"], outline=None)
-            c.put([(x, Y(10)) for x in range(hx0 - 11, hx0 + 12)], PAL["R"]); c.put([(hx0 + 9, Y(9)), (hx0 + 10, Y(9))], PAL["R"])
+            c.put([(x, Y(10)) for x in range(hx0 - 11, hx0 + 12)], PAL["R"]); c.put([(hx0 - 9, Y(9)), (hx0 - 10, Y(9))], PAL["R"])
             # a metal plate on the band
             c.put([(hx0 - 2 + k, Y(9)) for k in range(5)], PAL["m"])
         else:
@@ -287,8 +289,8 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
     else:
         # a round face with hair on top, then the headgear
         if head == "band" and FEMALE:  # top knot, behind the head
-            c.layer(lambda d: d.ellipse([hx0 + 3, Y(0), hx0 + 9, Y(6)], fill=255), PAL["a"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 7), PAL["A"]))
-            c.layer(lambda d: d.rectangle([hx0 + 4, Y(5), hx0 + 7, Y(6)], fill=255), PAL["r"], outline=None)
+            c.layer(lambda d: d.ellipse([hx0 - 9, Y(0), hx0 - 3, Y(6)], fill=255), PAL["a"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 - 5), PAL["A"]))
+            c.layer(lambda d: d.rectangle([hx0 - 7, Y(5), hx0 - 4, Y(6)], fill=255), PAL["r"], outline=None)
         c.layer(lambda d: d.ellipse([hx0 - 11, Y(4), hx0 + 11, Y(25)], fill=255), PAL["s"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 8), PAL["S"]))
         c.layer(lambda d: d.chord([hx0 - 11, Y(4), hx0 + 11, Y(16)], 180, 360, fill=255), PAL["a"], outline=None)
         fringe = [(hx0 - 11, Y(13)), (hx0 + 11, Y(13))] + [(hx0 + 11 - k * 2, Y(13) + (1 if k % 2 else 3)) for k in range(12)]
@@ -306,8 +308,8 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
             for x0 in (hx0 - 12, hx0 + 9):
                 c.layer(lambda d: d.rectangle([x0, Y(12), x0 + 3, Y(21)], fill=255), PAL["h"], shade=lambda cv, m: cv.px.__setitem__(m & (YS >= Y(19)), PAL["H"]))
             c.put([(hx0, Y(4 + k)) for k in range(9)], PAL["H"])
-            c.layer(lambda d: d.polygon([(hx0 - 2, Y(3)), (hx0 + 2, Y(0)), (hx0 + 9 + hair_wind, Y(-1)), (hx0 + 14 + hair_wind, Y(4)), (hx0 + 10 + hair_wind, Y(3)), (hx0 + 2, Y(5))], fill=255), PAL["r"],
-                    shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 9), PAL["R"]))
+            c.layer(lambda d: d.polygon(back([(hx0 - 2, Y(3)), (hx0 + 2, Y(0)), (hx0 + 9 + hair_wind, Y(-1)), (hx0 + 14 + hair_wind, Y(4)), (hx0 + 10 + hair_wind, Y(3)), (hx0 + 2, Y(5))]), fill=255), PAL["r"],
+                    shade=lambda cv, m: cv.px.__setitem__(m & (XS <= hx0 - 9), PAL["R"]))
         elif head == "helm":
             c.layer(lambda d: d.chord([hx0 - 12, Y(2), hx0 + 12, Y(26)], 180, 360, fill=255), PAL["h"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 7), PAL["H"]))
             for x0 in (hx0 - 12, hx0 + 9):
@@ -315,7 +317,7 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
             c.put([(x, Y(13)) for x in range(hx0 - 9, hx0 + 10)], PAL["H"])
             c.layer(lambda d: d.rectangle([hx0 - 1, Y(1), hx0 + 1, Y(12)], fill=255), PAL["r"], outline=PAL["R"])
         elif head == "witch":
-            c.layer(lambda d: d.polygon([(hx0 - 9, Y(9)), (hx0 + 9, Y(9)), (hx0 + 5, Y(2)), (hx0 + 9 + hair_wind, Y(-2)), (hx0 + 3, Y(0)), (hx0 - 3, Y(3))], fill=255), PAL["h"],
+            c.layer(lambda d: d.polygon(back([(hx0 - 9, Y(9)), (hx0 + 9, Y(9)), (hx0 + 5, Y(2)), (hx0 + 9 + hair_wind, Y(-2)), (hx0 + 3, Y(0)), (hx0 - 3, Y(3))]), fill=255), PAL["h"],
                     shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 4), PAL["H"]))
             c.layer(lambda d: d.ellipse([hx0 - 15, Y(8), hx0 + 15, Y(12)], fill=255), PAL["h"], shade=lambda cv, m: cv.px.__setitem__(m & (YS >= Y(11)), PAL["H"]))
             c.put([(x, Y(8)) for x in range(hx0 - 8, hx0 + 9)] + [(x, Y(7)) for x in range(hx0 - 8, hx0 + 8)], PAL["r"])
@@ -332,7 +334,7 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
         elif head == "band":
             c.layer(lambda d: d.rectangle([hx0 - 11, Y(9), hx0 + 11, Y(11)], fill=255), PAL["r"], shade=lambda cv, m: cv.put([(x, Y(11)) for x in range(hx0 - 11, hx0 + 12)], PAL["R"]))
             c.put([(hx0, Y(10))], PAL["X"])
-            c.layer(lambda d: d.polygon([(hx0 + 11, Y(9)), (hx0 + 16 + hair_wind, Y(12)), (hx0 + 15 + hair_wind, Y(14)), (hx0 + 11, Y(11))], fill=255), PAL["R"])
+            c.layer(lambda d: d.polygon(back([(hx0 + 11, Y(9)), (hx0 + 16 + hair_wind, Y(12)), (hx0 + 15 + hair_wind, Y(14)), (hx0 + 11, Y(11))]), fill=255), PAL["R"])
 
 
     if WINTER:  # the Santa hat: fur brim over the brow, the tip flopping back, a pompom
@@ -340,9 +342,9 @@ def frame(eyes="open", mouth="mask", arms=((14, 35), (34, 35)), legs=(0, 0, 0, 0
         w = hair_wind + (1 if flap > 0.8 else 0)
         cone = [(hx0 - 10, Y(8 + dy)), (hx0 - 7, Y(2 + dy)), (hx0, Y(0 + dy)), (hx0 + 6, Y(1 + dy)), (hx0 + 11 + w, Y(5 + dy)),
                 (hx0 + 14 + w, Y(10 + dy)), (hx0 + 11 + w, Y(9 + dy)), (hx0 + 8, Y(5 + dy)), (hx0 + 10, Y(8 + dy))]
-        c.layer(lambda d: d.polygon(cone, fill=255), PAL["z"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 6), PAL["Z"]))
-        c.layer(lambda d: d.ellipse([hx0 + 12 + w, Y(9 + dy), hx0 + 16 + w, Y(13 + dy)], fill=255), PAL["f"],
-                shade=lambda cv, m: cv.put([(hx0 + 15 + w, Y(12 + dy)), (hx0 + 14 + w, Y(12 + dy))], PAL["F"]))
+        c.layer(lambda d: d.polygon(back(cone), fill=255), PAL["z"], shade=lambda cv, m: cv.px.__setitem__(m & (XS >= hx0 + 4), PAL["Z"]))
+        c.layer(lambda d: d.ellipse([hx0 - 16 - w, Y(9 + dy), hx0 - 12 - w, Y(13 + dy)], fill=255), PAL["f"],
+                shade=lambda cv, m: cv.put([(hx0 - 13 - w, Y(12 + dy)), (hx0 - 14 - w, Y(12 + dy))], PAL["F"]))
         c.layer(lambda d: d.rounded_rectangle([hx0 - 12, Y(7 + dy), hx0 + 12, Y(10 + dy)], 1, fill=255), PAL["f"],
                 shade=lambda cv, m: cv.put([(x, Y(10 + dy)) for x in range(hx0 - 11, hx0 + 12)], PAL["F"]))
 
