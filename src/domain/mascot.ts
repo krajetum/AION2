@@ -21,13 +21,29 @@ export const ANIMS = {
   land: { row: 9, frames: 3, fps: 8 },
   rift: { row: 10, frames: 4, fps: 10 },
   fight: { row: 11, frames: 6, fps: 8 },
+  // The winter sheet's own rows (`-winter.png`, scripts/mascots.py --winter), after the normal ones.
+  cocoa: { row: 12, frames: 6, fps: 4 },
+  skate: { row: 13, frames: 6, fps: 8 },
+  gift: { row: 14, frames: 6, fps: 6 },
+  sparkler: { row: 15, frames: 4, fps: 10 },
+  snowball: { row: 16, frames: 6, fps: 10 },
 } as const;
+export const WINTER_ANIMS = ["cocoa", "skate", "gift", "sparkler", "snowball"] as const;
 /** The event companions (public/mascots/<name>.png, one row, drawn by scripts/mascot-extras.py): the foe it fights in the
  *  Dimensional Invasion (same speed as `fight`: hit as it strikes), the lantern critter of the Shugo Festival. */
-export const EXTRAS = { foe: { frames: 6, fps: 8 }, festival: { frames: 6, fps: 8 } } as const;
+export const EXTRAS = {
+  foe: { frames: 6, fps: 8 }, festival: { frames: 6, fps: 8 },
+  // Winter: the snowman by it while it sleeps; a snowball in flight (0-1) and its splat (2-5); the snow layers over it
+  // (0 legs, 1 + body, 2 + head, 3 blinking, 4-6 bursting off).
+  snowman: { frames: 4, fps: 2 }, "snowball-fx": { frames: 6, fps: 12 }, snowcover: { frames: 7, fps: 8 },
+} as const;
 export type Anim = keyof typeof ANIMS;
 export const SHEET_COLS = Math.max(...Object.values(ANIMS).map((a) => a.frames));
-export const SHEET_ROWS = Object.keys(ANIMS).length;
+/** Rows of the normal sheet; the winter sheet adds WINTER_ANIMS. */
+export const SHEET_ROWS = 12;
+export const sheetRows = (winter: boolean) => (winter ? SHEET_ROWS + WINTER_ANIMS.length : SHEET_ROWS);
+/** The sheet drawn: its winter version while the winter theme is on (`holiday.ts` `winterOn`). */
+export const winterSheet = (sheet: string, winter: boolean) => (winter ? `${sheet}-winter` : sheet);
 
 /** The frame of an animation at a time since it started: loops, except `land` which stops on its last frame. */
 export function frameAt(anim: Anim, ms: number): number {

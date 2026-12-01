@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVENTS } from "../config.ts";
-import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, step, throwVelocity, type Body } from "./mascot.ts";
+import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, type Body } from "./mascot.ts";
 
 const T = 1_000_000;
 
@@ -115,4 +115,20 @@ test("events: the rift while it is open, the invasion's first 3 minutes, the fes
   const s0 = lastStart(shugo, at(15, 40), Z);
   assert.equal(eventsNow(s0 + 1000, Z).festival, true);
   assert.equal(eventsNow(s0 + 3 * 60_000, Z).festival, false);
+});
+
+// --- winter (the winter theme: 1 December - 6 January) ---------------------------------------------------------------
+
+test("winter rows come after the normal ones", () => {
+  assert.deepEqual(Object.entries(ANIMS).slice(0, 12).map(([, a]) => a.row), [...Array(12).keys()]);
+  assert.deepEqual(WINTER_ANIMS.map((a) => ANIMS[a].row), [12, 13, 14, 15, 16]);
+  assert.equal(SHEET_ROWS, 12);
+  assert.equal(sheetRows(false), 12);
+  assert.equal(sheetRows(true), 17);
+  assert.equal(EXTRAS.snowcover.frames, 7);
+});
+
+test("the winter sheet while the theme is on", () => {
+  assert.equal(winterSheet("gladiator-m-elyos", true), "gladiator-m-elyos-winter");
+  assert.equal(winterSheet("gladiator-m-elyos", false), "gladiator-m-elyos");
 });

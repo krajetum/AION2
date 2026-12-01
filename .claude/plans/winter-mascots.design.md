@@ -144,7 +144,7 @@ export function animOf(b: Body, m: Anim | null, winter = false): Anim;
 - A mood keeps priority → "a mood stops cocoa and skates" (`animOf` with a mood)
 
 **Tasks**
-- [ ] **T2.1** `ANIMS` winter rows, `SHEET_ROWS` 12, `sheetRows`, `winterSheet`, `EXTRAS`; `winterOn` in holiday.ts — files: `mascot.ts`, `holiday.ts`, their tests
+- [x] **T2.1** `ANIMS` winter rows, `SHEET_ROWS` 12, `sheetRows`, `winterSheet`, `EXTRAS`; `winterOn` in holiday.ts — files: `mascot.ts`, `holiday.ts`, their tests
 - [ ] **T2.2** `Body.act`, `step(…, winter)` cocoa / skate, `grab` clears, `animOf(…, winter)` — files: same — proves: cocoa, skates, outside-winter, mood-priority tests
 - [ ] **T2.3** `gift` cue, `winter` / `newYear` in `mood` — files: same — proves: gift, sparkler, gating tests
 - [ ] **T2.4** `Mascot.svelte` (winter image, acts, sparkler, snowman) and `AdventCalendar.svelte` (gift cue) — browser checks `?season=winter`, `?season=newyear`
