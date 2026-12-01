@@ -9,6 +9,9 @@ picks it while the winter theme is on (`settings.winterTheme` and `winterActive`
 are body "acts" (`Body.act`) set by `step` / `throwSnowball`, only in winter; gift and sparkler come through `mood`
 (a `gift` cue from today's Advent door, `newYear`), only in winter; the snowman and the snowball's flight are extras
 drawn by `scripts/mascot-extras.py` and placed by `Mascot.svelte`, the flight computed by a pure `snowballAt`.
+F3: in winter a click on the mascot throws a snowball at it from the nearer window edge; a pure `Snow` state counts the
+hits into layers (`snowcover.png` drawn over the mascot), melts them `SNOW_MELT_MS` after the last hit or at once when
+shaken, and the mascot throws one back after shaking free.
 
 ```mermaid
 flowchart LR
@@ -17,7 +20,8 @@ flowchart LR
   W --> ST[step(…, winter): act cocoa / skate]
   AD[AdventCalendar open(today)] --> CU[cue('gift')] --> MO[mood(winter) → gift]
   NY[newYearShow] --> MO
-  DC[isDoubleClick] --> TS[throwSnowball(body) when on the ground] --> AN
+  CL[click, winter] --> IN[Throw edge → mascot] -->|arrives| HS[hitSnow → layers] --> OV[snowcover overlay]
+  HS -->|melt 20 s / shaken| SO[shakeOff → throwSnowball] --> AN
   ST --> AN[animOf(body, mood, winter)]
   MO --> AN
   AN -->|snowball act at SNOWBALL_RELEASE_MS| SB[snowballAt(throw, now, width)] --> UI[Mascot.svelte: ball + splat]
@@ -35,11 +39,14 @@ flowchart LR
 - Chosen: `step` and a `Body.act` — testable with a fixed random, and the body already decides idle/walk there; the throw as an act keeps it still and can't fire late.
 - Consequences: with `winter` false `step` calls `rand` exactly as today (a test pins it); every state change clears `act`.
 
-### ADR-3. Double-click vs the single-click hop
-- How a click works today: pointerup with < 5 px and < 300 ms → `release(body, 0, 420)` = a hop through `air` (~0.47 s); a second click lands mid-hop, grabs it mid-air and hops again.
-- Options: first click hops at once, a second within `DOUBLE_MS` asks for the throw, done once on the ground · delay every hop by `DOUBLE_MS`
-- Chosen: hop at once (two hops, as today), the throw asked for by the second click starts when it lands (`snowballWanted` until `DOUBLE_MS + 1 500` ms after, then dropped; a drag drops it).
-- Consequences: outside winter a double click is just two hops, as today.
+### ADR-3. The click in winter (second round, the player's choice)
+- How a click works today: pointerup with < 5 px and < 300 ms → `release(body, 0, 420)` = a hop through `air` (~0.47 s).
+- Options: each click throws a snowball at it (no hop) · double-click throws, a click hops
+- Chosen: each click (winter only) — 15 hits make the snowman; with double-clicks that would be 30 clicks and 30 hops. Outside winter a click hops as today.
+
+### ADR-5. The snow layers: drawn over the mascot vs a row per class
+- Options: one class-independent overlay `snowcover.png` (legs / body / head, the mascots share one body shape) · snow rows in every class sheet
+- Chosen: the overlay — one 4-frame file; wings and weapons poking out of the snow read as "the mascot in there". The shake-off is the overlay's burst frames over the `dizzy` row's wobble.
 
 ### ADR-4. The hat over the class headgear
 - Options: Santa hat replaces the headgear top (helm, plume, mitre…) · drawn over it
@@ -47,7 +54,8 @@ flowchart LR
 
 ## Data model
 - No `AppData` change: the winter look follows the existing `settings.winterTheme`; nothing saved, nothing shared.
-- New files: `public/mascots/<class>-<m|f>-<elyos|asmo>-winter.png` (32, each 288 × 816), `public/mascots/snowman.png` (4 frames, 192 × 48), `public/mascots/snowball-fx.png` (6 frames, 288 × 48).
+- New files: `public/mascots/<class>-<m|f>-<elyos|asmo>-winter.png` (32, each 288 × 816), `public/mascots/snowman.png` (4 frames, 192 × 48), `public/mascots/snowball-fx.png` (6 frames, 288 × 48), `public/mascots/snowcover.png` (F3: 0 legs, 1 + body, 2 + head (a snowman's face), 3 head blinking, 4-6 the snow bursting off: 7 frames, 336 × 48).
+- F3's `Snow` lives in the component (memory only), like the body.
 
 ## Features
 
@@ -80,8 +88,8 @@ ball spinning, 2-5 the splat).
 **Tasks**
 - [x] **T1.1** `mascots.py`: flag parsing (batch with flags), `--winter` clothes in `frame()`, the 5 winter rows, `-winter.png`, preview over `ORDER_WINTER` — files: `scripts/mascots.py` — proves: the 4× sheet and GIF of one class; the normal sheets unchanged (byte-identical for one class)
 - [x] **T1.2** `mascot-extras.py`: snowman, snowball-fx — files: `scripts/mascot-extras.py` — proves: their preview
-- [ ] **T1.3** Preview to the player: Gladiator m elyos (plume helm) + Sorcerer f asmo (witch hat) as GIFs + 4× sheets; stop for the yes
-- [ ] **T1.4** On the yes: `python3 scripts/mascots.py --winter` + the extras into `public/mascots/` — proves: 32 files at 288 × 816, the extras at 192 × 48 / 288 × 48
+- [x] **T1.3** Preview to the player: Gladiator m elyos (plume helm) + Sorcerer f asmo (witch hat) as GIFs + 4× sheets; stop for the yes
+- [x] **T1.4** On the yes: `python3 scripts/mascots.py --winter` + the extras into `public/mascots/` — proves: 32 files at 288 × 816, the extras at 192 × 48 / 288 × 48
 
 ### F2. The winter look and moments in the app
 **Interfaces** (`src/domain/mascot.ts`; `winterOn` in `src/domain/holiday.ts`)
@@ -97,9 +105,8 @@ export const winterSheet = (sheet: string, winter: boolean) => winter ? `${sheet
 export const winterOn = (settingOn: boolean, now: number) => settingOn && winterActive(now);
 export const COCOA_CHANCE = 0.05, COCOA_MS = 8_000;            // per pause taken: about once every few minutes
 export const SKATE_CHANCE = 0.25, SKATE_SPEED = 80;            // per walk started
-export const GIFT_MS = 4_000, SNOWBALL_MS = 600, SNOWBALL_RELEASE_MS = 400; // the throw row; the ball leaves on frame 4
-export const DOUBLE_MS = 350;
-export interface Body { ...; act?: "cocoa" | "skate" | "snowball" }
+export const GIFT_MS = 4_000;
+export interface Body { ...; act?: "cocoa" | "skate" | "snowball" }   // "snowball": F3
 export type Cue = { kind: "shout" | "cheer" | "sulk" | "gift"; atMs: number };
 export interface MoodInput { ...; winter?: boolean; newYear?: boolean }
 // mood order: shout > cheer/sulk > cube opened > gift (winter) > sparkler (winter && newYear) > rift > fight > cube in view
@@ -109,18 +116,12 @@ export function step(b, dt, now, width, height, size, rand, winter = false): Bod
 //   a pause taken (walk reached its target, idle re-pause): winter → one more rand() after the pause's own: < COCOA_CHANCE → act "cocoa", until = now + COCOA_MS
 //   act "snowball": stays put until `until`
 //   winter false: no extra rand() call, act never set
-export const throwSnowball = (b: Body, now: number): Body | null; // on the ground (idle/walk) → idle, act "snowball", until now + SNOWBALL_MS; else null
-export const isDoubleClick = (lastClickMs: number | null, now: number) => lastClickMs != null && now - lastClickMs <= DOUBLE_MS;
 export function animOf(b: Body, m: Anim | null, winter = false): Anim;
 //   held/air/land/dizzy first (as today), then the mood, then (winter only) act → its row, else walk / idle
-export interface Throw { atMs: number; x: number; y: number; dir: 1 | -1 }  // from the mascot's hand, at SNOWBALL_RELEASE_MS
-export function snowballAt(t: Throw, now: number, width: number): { x: number; y: number; frame: number } | null;
-//   520 px/s on a shallow arc to the stage edge (frames 0-1 spinning), then splat frames 2-5 at the edge (~330 ms), then null
 ```
 `src/ui/parts/Mascot.svelte`:
 - `winter = $derived(winterOn(ui.data.settings.winterTheme, winterNow(ui.now)))`; the body's `$effect` keyed on the base `sheet` (unchanged), the drawn image `winterSheet(sheet, winter)`, `background-size` with `sheetRows(winter)` → switching the theme doesn't drop it in again.
 - The tick: `step(…, winter)`; `mood({ …, winter, newYear: newYearShow(winterNow(now)) })`; `animOf(b, m, winter)`; the forced idle (mood or asleep) also clears `act`.
-- pointerup, a click: `isDoubleClick(lastClick, now) && winter` → `snowballWanted = now`; `lastClick = now`. A drag clears it. Each tick: `snowballWanted` older than `DOUBLE_MS + 1_500` → dropped; on the ground with no mood → `throwSnowball`, cleared. When the snowball act reaches `SNOWBALL_RELEASE_MS` → a `Throw` from the hand; a `<i class="mascot-extra">` draws `snowball-fx.png` at `snowballAt` until null.
 - `sleeping && winter` → `snowman.png` beside it: the side with room, the other side from the festival critter when it is there.
 `src/ui/parts/AdventCalendar.svelte` `open(day)`: the door was closed and `day === today` → `cue("gift")`.
 
@@ -130,7 +131,6 @@ export function snowballAt(t: Throw, now: number, width: number): { x: number; y
 - Asleep → forced idle clears the act: the idle frame, not a mug.
 - Grabbed during an act → `grab` clears it.
 - Opening an older door, or today's again → no gift.
-- Double click: two hops (as today), the throw once it lands; nothing if a mood holds it past the 1.5 s grace or it was dragged.
 - Mascot off or no profile → nothing (no sheet), as today.
 
 **Tests** (EARS → test, `src/domain/mascot.test.ts` unless named):
@@ -140,7 +140,6 @@ export function snowballAt(t: Throw, now: number, width: number): { x: number; y
 - IF the winter theme is off THEN none → "outside winter: no act and the same rand calls" (a recorded rand sequence: same bodies and call count as before)
 - WHEN today's door opens THE mascot SHALL unwrap a gift → "a gift cue: unwraps for GIFT_MS in winter" + browser check of today's door
 - WHILE the New Year fireworks show THE mascot SHALL hold a sparkler → "sparkler on New Year, under the alerts"
-- WHEN double-clicked THE mascot SHALL throw a snowball that splats; a single click SHALL still hop → "double click: within DOUBLE_MS" (`isDoubleClick`), "throwSnowball only on the ground", "the snowball flies to the edge and splats" (`snowballAt` positions, frames, null after); a single click's hop = `release` as today (existing test kept) + browser check
 - WHILE asleep (winter) a snowman → browser check `?season=winter` with `SLEEP_MS` lowered by hand for the check (not committed)
 - A mood keeps priority → "a mood stops cocoa and skates" (`animOf` with a mood)
 
@@ -148,8 +147,61 @@ export function snowballAt(t: Throw, now: number, width: number): { x: number; y
 - [ ] **T2.1** `ANIMS` winter rows, `SHEET_ROWS` 12, `sheetRows`, `winterSheet`, `EXTRAS`; `winterOn` in holiday.ts — files: `mascot.ts`, `holiday.ts`, their tests
 - [ ] **T2.2** `Body.act`, `step(…, winter)` cocoa / skate, `grab` clears, `animOf(…, winter)` — files: same — proves: cocoa, skates, outside-winter, mood-priority tests
 - [ ] **T2.3** `gift` cue, `winter` / `newYear` in `mood` — files: same — proves: gift, sparkler, gating tests
-- [ ] **T2.4** `throwSnowball`, `isDoubleClick`, `snowballAt` — files: same — proves: the snowball tests
-- [ ] **T2.5** `Mascot.svelte` (winter image, acts, sparkler, double-click throw + flight, snowman) and `AdventCalendar.svelte` (gift cue) — browser checks `?season=winter`, `?season=newyear`
+- [ ] **T2.4** `Mascot.svelte` (winter image, acts, sparkler, snowman) and `AdventCalendar.svelte` (gift cue) — browser checks `?season=winter`, `?season=newyear`
+
+### F3. Snowballs at the mascot: the snowman build-up
+**Interfaces** (`src/domain/mascot.ts`)
+```ts
+export const SNOW_PER_LAYER = 5, SNOW_LAYERS = 3, SNOW_MELT_MS = 20_000, SHAKE_OFF_MS = 900;
+export const SNOWBALL_MS = 600, SNOWBALL_RELEASE_MS = 400, SNOWBALL_SPEED = 520; // its throw row; the ball leaves on frame 4
+export const EXTRAS = { ..., snowcover: { frames: 7, fps: 8 } };
+export interface Snow { hits: number; lastHitMs: number; shakeUntil: number }   // shakeUntil 0 = not shaking
+export const noSnow = (): Snow => ({ hits: 0, lastHitMs: 0, shakeUntil: 0 });
+export const layersOf = (s: Snow) => Math.min(SNOW_LAYERS, Math.floor(s.hits / SNOW_PER_LAYER));
+export const hitSnow = (s: Snow, now: number): Snow;            // +1 hit, lastHitMs = now (ignored while shaking off)
+export const shakeOff = (s: Snow, now: number): Snow;           // layers on: shakeUntil = now + SHAKE_OFF_MS, hits 0; none: noSnow()
+export function snowTick(s: Snow, now: number, shaken: boolean, mood: boolean, winter: boolean):
+  { snow: Snow; throwBack: boolean };
+//   !winter or a mood → noSnow() (snow gone at once, no throw); shaken (countShakes ≥ SHAKES_DIZZY on release) or
+//   now - lastHitMs ≥ SNOW_MELT_MS with hits → shakeOff (fewer than 5 hits: just noSnow); shakeUntil passed → noSnow()
+//   and throwBack = true when layers were on
+export const snowStuck = (s: Snow) => layersOf(s) > 0 || s.shakeUntil > 0;   // no walk, skate, cocoa (forced idle)
+export const throwSnowball = (b: Body, now: number): Body | null; // on the ground (idle/walk) → idle, act "snowball", until now + SNOWBALL_MS; else null
+export interface Throw { atMs: number; from: { x: number; y: number }; to: { x: number; y: number } }
+export function snowballAt(t: Throw, now: number): { x: number; y: number; frame: number; done: boolean } | null;
+//   SNOWBALL_SPEED px/s on a shallow arc from → to (frames 0-1), then splat frames 2-5 at `to` (~330 ms; done = arrived), then null
+export const incoming = (b: Body, size: number, width: number, now: number): Throw; // from the nearer edge, at chest height, to its chest
+```
+`src/ui/parts/Mascot.svelte`:
+- pointerup, a click, `winter` → no hop: `throws.push(incoming(body, …))`; outside winter `release(…, 0, 420)` as today.
+- each tick: each throw's `snowballAt`; the first tick it is `done` (arrived) → `snow = hitSnow(snow, now)` and a short flinch (`shake` ±2 px for 150 ms); finished throws dropped; drawn as `snowball-fx.png` (mirrored when coming from the right).
+- `snowTick(snow, now, shakenOnRelease, !!m, winter)`; `throwBack` → `throwSnowball(body)` (if not on the ground: when it lands, within 2 s); the snowball act at `SNOWBALL_RELEASE_MS` → a `Throw` from its hand to the edge it faces.
+- `snowStuck(snow)` joins the forced idle (as mood / asleep); while shaking off the anim is `dizzy` (the wobble) with the burst frames.
+- the overlay: `<i class="mascot-extra">` `snowcover.png` over the mascot (same box, mirrored with it): frame `layersOf - 1` (head: 2, blinking now and then 3), shaking: 4-6.
+- release with shakes ≥ `SHAKES_DIZZY` → shaken = true for that tick (also dizzy, as today).
+
+**Errors & edge cases:**
+- Clicks while snowballs are in flight → each counts when it lands; more than 15 → stays a snowman, the melt timer restarts.
+- Hits during the shake-off → ignored (`hitSnow` while `shakeUntil`).
+- Dragged / thrown while covered → the snow stays (unless shaken); stuck again once landed.
+- A mood (alert, cube, rift, fight, gift, sparkler) or the theme ending → snow gone at once, no throw back.
+- Fewer than 5 hits and 20 s without one → the count resets silently.
+- Asleep → never while covered (input within 20 s), and the melt comes first.
+
+**Tests** (EARS → test, `src/domain/mascot.test.ts`):
+- WHILE winter, WHEN clicked THE app SHALL throw a snowball that hits it → "incoming: from the nearer edge to its chest" + "snowballAt: flies, arrives (done once), splats, then null" + browser check; outside winter the hop = `release` (existing test)
+- WHEN 5/10/15 hits THE layers → "layers: one per 5 hits, at most 3"
+- WHILE covered SHALL not walk / skate / drink → "snowStuck while covered or shaking off"
+- WHEN shaken THE snow SHALL fall off → "snowTick: shaken → shake-off, then none and a throw back"
+- WHEN 20 s without a hit THE mascot SHALL shake it off; fewer than 5 hits resets → "snowTick: melts 20 s after the last hit; under 5 hits just resets"
+- WHEN shaken free THE mascot SHALL throw one back → "throwBack after the shake-off" + "throwSnowball only on the ground"
+- IF a mood or the theme ends THEN snow off → "snowTick: a mood or the theme's end clears it, no throw back"
+
+**Tasks**
+- [x] **T3.1** `mascot-extras.py`: `snowcover.png` (7 frames) — proves: its preview over a mascot frame
+- [ ] **T3.2** `Snow`, `layersOf`, `hitSnow`, `shakeOff`, `snowTick`, `snowStuck` — files: `mascot.ts`, `mascot.test.ts`
+- [ ] **T3.3** `throwSnowball`, `Throw`, `snowballAt`, `incoming` — files: same
+- [ ] **T3.4** `Mascot.svelte`: clicks throw in winter, hits, overlay, stuck, shake-off, throw back — browser check `?season=winter`
 
 ## Risks
 - The hat hiding a class's look → the preview gate (T1.3) before any other sheet.
@@ -157,7 +209,7 @@ export function snowballAt(t: Throw, now: number, width: number): { x: number; y
 - Bigger download: ~1 MB of PNGs, only the one in use loaded.
 
 ## Plan changes
-None.
+- 2026-12-01 (the player's yes): the double-click throw replaced by F3: in winter each click throws a snowball AT the mascot, 5 hits a layer up to a snowman, shaken or 20 s → it shakes free and throws one back. F2's double-click criterion removed from the plan.
 
 ## Open questions
 None.
