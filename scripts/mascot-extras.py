@@ -6,6 +6,8 @@ mirrors them). Frame counts must match EXTRAS in src/domain/mascot.ts.
     festival.png  the Shugo Festival: a paper-lantern critter that bounces next to the mascot, 6 frames
     snowman.png   winter: a snowman standing by the mascot while it sleeps, 4 frames (bob, scarf in the wind, a blink)
     snowball-fx.png  winter: the mascot's thrown snowball, 6 frames (0-1 spinning in flight, 2-5 the splat on the window's edge)
+    snowcover.png    winter: snow drawn over the mascot as the player's snowballs hit it, 7 frames: 0 the legs, 1 + the body,
+                     2 + the head (a snowman's face), 3 the same blinking, 4-6 the snow bursting off as it shakes it away
 
     python3 scripts/mascot-extras.py [OUT] [--preview]
 
@@ -120,7 +122,35 @@ def snowball_fx(t):
         d.rectangle([x, y, x + (1 if k < 2 else 0), y + 1], fill=a)
     return im
 
-for name, fn, n in (("foe", foe, 6), ("festival", festival, 6), ("snowman", snowman, 4), ("snowball-fx", snowball_fx, 6)):
+# --- snowcover: snow over the mascot (its frame box, facing right), built up from the feet; then bursting off -----------
+SNOW, SNOW_SHADE = "#f4f6fb", "#c3cede"
+def snowcover(t):
+    im = Image.new("RGBA", (S, S)); d = ImageDraw.Draw(im)
+    if t >= 4:  # the burst: chunks flying out from the body, fewer each frame
+        r = random.Random(40 + t)
+        k = t - 4
+        for _ in range(16 - k * 5):
+            a, dist = r.uniform(0, 6.283), r.uniform(8, 14) + k * 6
+            x, y = 24 + math.cos(a) * dist, 26 + math.sin(a) * dist * 0.8 + k * 2
+            w = r.choice((1, 2, 2, 3)) - (1 if k == 2 else 0)
+            d.ellipse([x, y, x + max(1, w), y + max(1, w)], fill=SNOW if r.random() < 0.7 else SNOW_SHADE)
+        return im
+    layers = min(3, t + 1)
+    shade = lambda box: d.chord(box, 300, 60, fill=SNOW_SHADE)
+    blob(d, [10, 31, 38, 50], SNOW); shade([11, 32, 37, 49])                      # the legs: a mound to the knees
+    px(d, [(16, 36), (30, 38), (22, 41)], SNOW_SHADE)
+    if layers >= 2:
+        blob(d, [13, 20, 35, 40], SNOW); shade([14, 21, 34, 39])                  # the body
+        for y in (26, 31, 36): d.rectangle([23, y, 24, y + 1], fill=INK)          # coal buttons
+    if layers >= 3:
+        blob(d, [12, 6, 36, 28], SNOW); shade([13, 7, 35, 27])                    # the head, the hat's tip poking out
+        if t == 3: px(d, [(18, 15), (19, 15), (27, 15), (28, 15)], INK)
+        else: d.rectangle([18, 13, 19, 15], fill=INK); d.rectangle([27, 13, 28, 15], fill=INK)
+        d.polygon([(24, 17), (33, 19), (24, 20)], fill="#f08a24", outline=INK)       # carrot, pointing the way it faces
+        px(d, [(19, 22), (21, 23), (23, 23), (25, 23), (27, 22)], INK)
+    return im
+
+for name, fn, n in (("foe", foe, 6), ("festival", festival, 6), ("snowman", snowman, 4), ("snowball-fx", snowball_fx, 6), ("snowcover", snowcover, 7)):
     frames = [fn(t) for t in range(n)]
     sheet = Image.new("RGBA", (S * len(frames), S))
     for k, f in enumerate(frames): sheet.paste(f, (k * S, 0), f)
