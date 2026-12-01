@@ -4,6 +4,8 @@ mirrors them). Frame counts must match EXTRAS in src/domain/mascot.ts.
 
     foe.png       the Dimensional Invasion: a rift wisp the mascot fights, 6 frames (hit on 3 and 4, with the mascot's strike)
     festival.png  the Shugo Festival: a paper-lantern critter that bounces next to the mascot, 6 frames
+    snowman.png   winter: a snowman standing by the mascot while it sleeps, 4 frames (bob, scarf in the wind, a blink)
+    snowball-fx.png  winter: the mascot's thrown snowball, 6 frames (0-1 spinning in flight, 2-5 the splat on the window's edge)
 
     python3 scripts/mascot-extras.py [OUT] [--preview]
 
@@ -84,8 +86,42 @@ def festival(t):
         d.rectangle([x, y, x + 1, y], fill=r.choice(["#ffd84a", "#7ee081", "#86ccff", "#b38bff", "#ff6b6b"]))
     return im
 
-for name, fn in (("foe", foe), ("festival", festival)):
-    frames = [fn(t) for t in range(6)]
+# --- snowman: three snowballs, coal eyes, a carrot nose (pointing left, at the mascot), a scarf and twig arms ------------
+def snowman(t):
+    im = Image.new("RGBA", (S, S)); d = ImageDraw.Draw(im)
+    b = (0, 0, 1, 0)[t]
+    blob(d, [10, 26, 38, 46], "#f4f6fb"); d.chord([11, 27, 37, 45], 300, 60, fill="#c3cede")
+    blob(d, [13, 15 + b, 35, 33], "#f4f6fb"); d.chord([14, 16 + b, 34, 32], 300, 60, fill="#c3cede")
+    blob(d, [15, 4 + b, 33, 20 + b], "#f4f6fb")
+    if t == 3: px(d, [(18, 10 + b), (19, 10 + b), (25, 10 + b), (26, 10 + b)], INK)  # a blink
+    else: d.rectangle([18, 8 + b, 19, 10 + b], fill=INK); d.rectangle([25, 8 + b, 26, 10 + b], fill=INK)
+    d.polygon([(22, 11 + b), (11, 14 + b), (22, 14 + b)], fill="#f08a24", outline=INK)  # carrot
+    px(d, [(18, 16 + b), (20, 17 + b), (22, 17 + b), (24, 17 + b), (26, 16 + b)], INK)
+    d.rectangle([14, 19 + b, 34, 22 + b], fill="#d23a3a", outline=INK)  # scarf
+    sw = (0, 1, 2, 1)[t]
+    d.polygon([(30, 21 + b), (35 + sw, 30 + b), (31 + sw, 31 + b), (28, 22 + b)], fill="#d23a3a", outline=INK)
+    for y in (25, 30, 35): d.rectangle([23, y + b, 24, y + 1 + b], fill=INK)  # coal buttons
+    d.line([14, 24 + b, 5, 18 + b], fill="#6b4a2a", width=2); d.line([8, 20 + b, 6, 16 + b], fill="#6b4a2a")
+    d.line([34, 24 + b, 43, 19 + b - sw], fill="#6b4a2a", width=2)
+    return im
+
+# --- snowball: the ball spinning, then the splat flattened on the window's right edge (the app mirrors it for the left) --
+def snowball_fx(t):
+    im = Image.new("RGBA", (S, S)); d = ImageDraw.Draw(im)
+    if t < 2:
+        blob(d, [20, 20, 27, 27], "#f4f6fb"); px(d, [(22 + t * 3, 25 - t), (23 + t, 22 + t)], "#c3cede")
+        return im
+    k = t - 2  # 0..3: hits, spreads, slides down, fades
+    r = random.Random(7)
+    a = ("#f4f6fb", "#f4f6fb", "#e4eaf3", "#c3cede")[k]
+    d.ellipse([41 - k * 2, 14 + k * 2, 50, 30 + k * 3], fill=a, outline=None if k == 3 else INK)
+    for _ in range(4 + k * 2):
+        x, y = r.randrange(30 - k * 3, 46), r.randrange(10, 34) + k * 2
+        d.rectangle([x, y, x + (1 if k < 2 else 0), y + 1], fill=a)
+    return im
+
+for name, fn, n in (("foe", foe, 6), ("festival", festival, 6), ("snowman", snowman, 4), ("snowball-fx", snowball_fx, 6)):
+    frames = [fn(t) for t in range(n)]
     sheet = Image.new("RGBA", (S * len(frames), S))
     for k, f in enumerate(frames): sheet.paste(f, (k * S, 0), f)
     sheet.save(os.path.join(OUT, f"{name}.png"))
