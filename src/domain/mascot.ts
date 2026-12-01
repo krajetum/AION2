@@ -246,3 +246,30 @@ export function animOf(b: Body, m: Anim | null, winter = false): Anim {
   if (winter && (b.act === "cocoa" || b.act === "snowball") && b.state === "idle") return b.act;
   return b.state === "walk" ? "walk" : "idle";
 }
+
+// --- winter: snowballs thrown at it (a click in winter) build a snowman ------------------------------------------------
+
+/** Every SNOW_PER_LAYER hits a layer of snow from the feet up: legs, body, head (a snowman). Covered, it stays put; it
+ *  shakes the snow off SNOW_MELT_MS after the last hit, or at once when you shake it, then throws one back (the player's
+ *  wish, 2026-12-01). The shake-off lasts SHAKE_OFF_MS. */
+export const SNOW_PER_LAYER = 5, SNOW_LAYERS = 3, SNOW_MELT_MS = 20_000, SHAKE_OFF_MS = 900;
+/** shakeUntil: when the shake-off ends (0 = not shaking it off). */
+export interface Snow { hits: number; lastHitMs: number; shakeUntil: number }
+export const noSnow = (): Snow => ({ hits: 0, lastHitMs: 0, shakeUntil: 0 });
+export const layersOf = (s: Snow) => Math.min(SNOW_LAYERS, Math.floor(s.hits / SNOW_PER_LAYER));
+/** A snowball landed on it (ignored while it shakes the snow off). */
+export const hitSnow = (s: Snow, now: number): Snow => (s.shakeUntil ? s : { ...s, hits: s.hits + 1, lastHitMs: now });
+/** It starts shaking the snow off (with no layer on, the count just resets). */
+export const shakeOff = (s: Snow, now: number): Snow =>
+  (layersOf(s) ? { hits: 0, lastHitMs: s.lastHitMs, shakeUntil: now + SHAKE_OFF_MS } : noSnow());
+/** Covered or shaking it off: no walking, skates or cocoa. */
+export const snowStuck = (s: Snow) => layersOf(s) > 0 || s.shakeUntil > 0;
+
+/** Each frame: a mood (it has something to do) or the winter's end takes the snow off at once; shaken by the player, or
+ *  SNOW_MELT_MS without a hit, it shakes it off; at the shake-off's end it throws a snowball back (`throwBack`). */
+export function snowTick(s: Snow, now: number, shaken: boolean, mood: boolean, winter: boolean): { snow: Snow; throwBack: boolean } {
+  if (!winter || mood) return { snow: s.hits || s.shakeUntil ? noSnow() : s, throwBack: false };
+  if (s.shakeUntil) return now >= s.shakeUntil ? { snow: noSnow(), throwBack: true } : { snow: s, throwBack: false };
+  if (s.hits && (shaken || now - s.lastHitMs >= SNOW_MELT_MS)) return { snow: shakeOff(s, now), throwBack: false };
+  return { snow: s, throwBack: false };
+}

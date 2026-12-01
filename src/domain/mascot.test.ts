@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVENTS } from "../config.ts";
-import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, type Body } from "./mascot.ts";
+import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, type Body } from "./mascot.ts";
 
 const T = 1_000_000;
 
@@ -201,4 +201,46 @@ test("a gift cue: unwraps for GIFT_MS in winter; sparkler on New Year, under the
   // outside winter neither (the normal sheet has no such row)
   assert.equal(mood({ ...base, winter: false, cues: gift }), null);
   assert.equal(mood({ ...base, winter: false, newYear: true }), null);
+});
+
+// --- winter: snowballs thrown at it build a snowman -------------------------------------------------------------------
+
+const hits = (n: number, at = T) => { let s = noSnow(); for (let i = 0; i < n; i++) s = hitSnow(s, at); return s; };
+
+test("layers: one per 5 hits, at most 3", () => {
+  assert.deepEqual([0, 4, 5, 9, 10, 14, 15, 40].map((n) => layersOf(hits(n))), [0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.equal(hits(3, T + 7).lastHitMs, T + 7);
+});
+
+test("snowStuck while covered or shaking off", () => {
+  assert.equal(snowStuck(hits(4)), false);
+  assert.equal(snowStuck(hits(5)), true);
+  assert.equal(snowStuck(shakeOff(hits(5), T)), true);
+  assert.equal(snowStuck(noSnow()), false);
+});
+
+test("snowTick: shaken → shake-off, then none and a throw back", () => {
+  let r = snowTick(hits(12), T + 1000, true, false, true);
+  assert.equal(r.throwBack, false);
+  assert.equal(r.snow.shakeUntil, T + 1000 + SHAKE_OFF_MS);
+  assert.equal(layersOf(r.snow), 0);
+  assert.equal(hitSnow(r.snow, T + 1100).hits, 0); // hits while it shakes the snow off don't count
+  assert.equal(snowTick(r.snow, T + 1000 + SHAKE_OFF_MS - 1, false, false, true).throwBack, false);
+  r = snowTick(r.snow, T + 1000 + SHAKE_OFF_MS, false, false, true);
+  assert.equal(r.throwBack, true);
+  assert.deepEqual(r.snow, noSnow());
+});
+
+test("snowTick: melts 20 s after the last hit; under 5 hits just resets", () => {
+  assert.equal(snowTick(hits(15), T + SNOW_MELT_MS - 1, false, false, true).snow.shakeUntil, 0);
+  assert.equal(snowTick(hits(15), T + SNOW_MELT_MS, false, false, true).snow.shakeUntil, T + SNOW_MELT_MS + SHAKE_OFF_MS);
+  const few = snowTick(hits(3), T + SNOW_MELT_MS, false, false, true);
+  assert.deepEqual(few, { snow: noSnow(), throwBack: false });
+  assert.deepEqual(snowTick(hits(3), T, true, false, true), { snow: noSnow(), throwBack: false }); // shaken, nothing on
+});
+
+test("snowTick: a mood or the theme's end clears it, no throw back", () => {
+  assert.deepEqual(snowTick(hits(15), T, false, true, true), { snow: noSnow(), throwBack: false });
+  assert.deepEqual(snowTick(hits(15), T, false, false, false), { snow: noSnow(), throwBack: false });
+  assert.deepEqual(snowTick(shakeOff(hits(15), T), T + SHAKE_OFF_MS, false, true, true), { snow: noSnow(), throwBack: false });
 });
