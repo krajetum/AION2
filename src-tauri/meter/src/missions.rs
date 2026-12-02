@@ -15,6 +15,8 @@
 //! 8e 56 00 00 <n u8> n x (<goods u32> <bought this week u32> <reset ms u64>)    the Wind Breeze shop opened
 //! 07 8c 00 00 <merchant u32> <n u8> n x (<goods u32> <bought u32>) <ms u64>     a merchant opened: only the goods bought this week
 //! 09 8c 00 06 <merchant u32> <n u8> n x (<goods u32> <count u32>)               bought at that merchant (Abyss 990001, Nightmare 990003)
+//! 2e 92 <event u32> <len u8> <name> ...                                         an instanced run (or its sub-event) started
+//! 2d 92 <event u32> <state u8> ...                                              its state: 2 running, 3 ended
 //! 84 56 <n u8> n x (<counter u32> <value u32> <ms u64> <steps redeemed u8>)       counters: the redeems' above, season missions
 //! 83 56 <n varint> n x (the same 17 bytes) ...                                  every counter, at login (just before `11 56`)
 //! 86 56 00 00 <mission u32> 01                                                  a season mission's step redeemed
@@ -157,6 +159,16 @@ pub struct ShopCount {
     pub at_ms: i64,
 }
 
+/// An instanced run that ended (`2d 92` state 3), named by its `2e 92` (recordings of 15:53, 15:59, 16:23).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunDone {
+    pub owner: Option<String>,
+    pub event: u32,
+    pub name: String,
+    pub at_ms: i64,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Missions {
@@ -166,6 +178,7 @@ pub struct Missions {
     pub kina: Option<KinaCount>,
     pub season: Option<SeasonCounters>,
     pub shop: Vec<ShopCount>,
+    pub runs: Vec<RunDone>,
 }
 
 /// A redeem waiting for the end of its burst.
@@ -199,6 +212,8 @@ struct State {
     counter_ms: BTreeMap<u32, i64>,
     /// Season steps redeemed (`86 56`), waiting for the end of their burst.
     season_redeems: Vec<(u32, i64)>,
+    /// Runs started: event → name, and whether its end was handed on (until its next start).
+    events: BTreeMap<u32, (String, bool)>,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -229,6 +244,7 @@ pub fn latest(profile: Option<&str>, now_ms: i64) -> Option<Missions> {
         s.out.redeems.iter_mut().for_each(|r| own(&mut r.owner));
         s.out.purchases.iter_mut().for_each(|p| own(&mut p.owner));
         s.out.shop.iter_mut().for_each(|c| own(&mut c.owner));
+        s.out.runs.iter_mut().for_each(|r| own(&mut r.owner));
         // A login table is the character entering's: no owner until its `11 56` (then the self record), or the moment passed.
         let table_fresh = s.table_ms.is_some_and(|t| now_ms - t <= TABLE_BEFORE_ENTER_MS);
         if let Some(x) = s.out.season.as_mut().filter(|_| !table_fresh) {
@@ -236,7 +252,7 @@ pub fn latest(profile: Option<&str>, now_ms: i64) -> Option<Missions> {
         }
     }
     let m = &s.out;
-    (m.board.is_some() || m.kina.is_some() || m.season.is_some() || !m.redeems.is_empty() || !m.purchases.is_empty() || !m.shop.is_empty()).then(|| m.clone())
+    (m.board.is_some() || m.kina.is_some() || m.season.is_some() || !m.redeems.is_empty() || !m.purchases.is_empty() || !m.shop.is_empty() || !m.runs.is_empty()).then(|| m.clone())
 }
 
 fn read(s: &mut State, frame: &[u8], now_ms: i64) {
@@ -306,6 +322,23 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
         }
         [0x33, 0x36] => s.waiting_self = false,
         [0x03, 0x8c] => purchase(s, body, now_ms),
+        [0x2e, 0x92] => {
+            let (Some(event), Some(&len)) = (u32_at(body, 0), body.get(4)) else { return };
+            if let Some(name) = body.get(5..5 + len as usize).and_then(|b| std::str::from_utf8(b).ok()) {
+                if s.events.len() >= MAX_KEPT {
+                    s.events.pop_first();
+                }
+                s.events.insert(event, (name.to_string(), false));
+            }
+        }
+        [0x2d, 0x92] => {
+            let (Some(event), Some(3)) = (u32_at(body, 0), body.get(4).copied()) else { return };
+            if let Some((name, done)) = s.events.get_mut(&event).filter(|e| !e.1) {
+                *done = true;
+                let name = name.clone();
+                push(&mut s.out.runs, RunDone { owner: None, event, name, at_ms: now_ms });
+            }
+        }
         [0x8f, 0x56] => {
             if let (Some(goods), Some(n), Some(reset)) = (u32_at(body, 0), u32_at(body, 4), u64_at(body, 8)) {
                 wind_breeze(s, goods, n, reset as i64, now_ms);
@@ -767,6 +800,38 @@ mod tests {
         assert_eq!(shop(&s, nightmare, 0x1dec_248f).map(|x| (x.0, x.1)), Some((1, 1)), "Soul Codex");
         read(&mut s, &hex("0c115600"), 242_000); // another character
         assert!(s.out.shop.is_empty());
+    }
+
+    fn runs(s: &State) -> Vec<(u32, String)> {
+        s.out.runs.iter().map(|r| (r.event, r.name.clone())).collect()
+    }
+
+    #[test]
+    fn runs_end_once_sub_events_too() {
+        let mut s = State::default();
+        feed(&mut s, "n", 300_000);
+        assert_eq!(runs(&s), [(12_479, "BossChallenge_MapEvent".to_string())], "the Nightmare run, its end sent twice");
+        let mut s = State::default();
+        feed(&mut s, "a2", 140_000);
+        assert_eq!(runs(&s), [(12_727, "Dungeon_Awaken_001_04_MapEvent".to_string()), (12_728, "Dungeon_Awaken_001_04_Sub_MapEvent".to_string())]);
+        let mut s = State::default();
+        feed(&mut s, "dd", 200_000);
+        let names: Vec<String> = runs(&s).into_iter().map(|r| r.1).collect();
+        assert_eq!(names, ["DungeonWave_0001_MapEvent", "DungeonWave_0001_Sub_MapEvent", "Dungeon_Daily_0002_MapEvent"], "two Daily Dungeon runs");
+    }
+
+    #[test]
+    fn a_run_left_before_its_end_counts_nothing_and_an_event_run_again_counts_again() {
+        let mut s = State::default();
+        let start = hex("1b2e92bf30000016426f73734368616c6c656e67655f4d61704576656e7402"); // BossChallenge_MapEvent, event 12479
+        let end = hex("162d92bf3000000301010101080000000000000000000000");
+        read(&mut s, &start, 1_000);
+        read(&mut s, &hex("162d92bf3000000201010101080000000000000000000000"), 2_000); // still running
+        assert!(s.out.runs.is_empty());
+        read(&mut s, &end, 3_000);
+        read(&mut s, &start, 10_000);
+        read(&mut s, &end, 11_000);
+        assert_eq!(s.out.runs.len(), 2);
     }
 
     #[test]

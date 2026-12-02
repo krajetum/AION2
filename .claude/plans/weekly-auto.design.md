@@ -118,7 +118,7 @@ before its end counts nothing" (a `2e 92` and no state 3), "the same event id ru
 task once", "Sub / Prepare / Shugo ignored", "a new week counts from 0 (the app's weekly reset)", "seed v7 goals where none and
 in a fresh seed, a player's stay".
 **Tasks**
-- [ ] **T2.1** meter runs + snapshot + types — `missions.rs`, `missions_frames.hex`, `domain/missions.ts` — cargo
+- [x] **T2.1** meter runs + snapshot + types — `missions.rs`, `missions_frames.hex`, `domain/missions.ts` — cargo
 - [ ] **T2.2** `runTask`, `runSteps`, `MissionMark.runMs`, `takeMissions` — `domain/missions.ts`, `app/missions.ts` — npm
 - [ ] **T2.3** seed v7 goals + notes — `seed.ts` — npm (`save-file.test.ts`)
 
