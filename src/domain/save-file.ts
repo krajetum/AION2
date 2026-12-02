@@ -29,7 +29,6 @@ export function defaultData(): AppData {
     warnedEvent: {},
     news: [],
     lastNewsGid: "",
-    season: {},
     bosses: [],
     bossAlerts: {},
     bis: {},
@@ -109,6 +108,7 @@ export function normalize(raw: any): AppData {
   const d = defaultData();
   // Older saves had cloudReminder / eventAlerts instead of channels, and a memeMascot switch.
   const { cloudReminder, eventAlerts, memeMascot, ...rs } = raw.settings ?? {};
+  const { season: _handTicked, ...rawKept } = raw; // the season ticked by hand (before auto-missions part 2): gone
   const channels = d.settings.channels;
   if (typeof cloudReminder === "boolean") channels.cloud.on = cloudReminder;
   for (const [id, on] of Object.entries(eventAlerts ?? {})) if (channels[id]) channels[id].on = !!on;
@@ -118,7 +118,7 @@ export function normalize(raw: any): AppData {
     else delete c.leads; // the boss channel had leads before its alerts moved to each boss
   }
   return {
-    ...d, ...raw,
+    ...d, ...rawKept,
     version: SEED_VERSION,
     tasks: patchTasks(raw.tasks, Number.isInteger(raw.version) ? raw.version : 1),
     progress: raw.progress ?? {},
@@ -126,7 +126,6 @@ export function normalize(raw: any): AppData {
     warned: { ...d.warned, ...raw.warned },
     warnedEvent: raw.warnedEvent ?? {},
     news: Array.isArray(raw.news) ? raw.news : [],
-    season: raw.season ?? {},
     bosses: Array.isArray(raw.bosses) ? raw.bosses : [],
     bis: cleanBis(raw.bis),
     bossDefaulted: Array.isArray(raw.bossDefaulted) ? raw.bossDefaulted.filter((n: unknown) => Number.isInteger(n)) : [],

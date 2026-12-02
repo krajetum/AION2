@@ -264,7 +264,7 @@ counts 0, one resent counts", "counted off leaves leftCounted", "no kept data �
 **Tests:** `save-file.test.ts` "seed v6 removes Season Quests, keeps the rest", "an old save's season field is dropped";
 `trophies.test.ts` "Oath keeper from the game's counters" (tiers up to the 35 season cards, the character's name looked up);
 `app/missions.test.ts` command tasks by name.
-- [ ] **T5d.1** seed v6 removal + normalize + types + `characters.ts` + trophies + missions tests by name — npm
+- [x] **T5d.1** seed v6 removal + normalize + types + `characters.ts` + trophies + missions tests by name — npm
 - [ ] **T5d.2** delete `SEASONAL` / `WEEKLY` / `SeasonProgress` and the old hand-tick functions (`domain/season.ts`, `app/season.ts`) — tsc + check
 
 ### F7. Weekly priorities
@@ -329,4 +329,8 @@ load"; `app/tasks.test.ts` "a goal's priority kept, and across a goals edit"; br
   the browser's demo meter sends a labelled season (Randronirk's 16:00 counters + one id the file lacks) and the demo wallet the
   coins. `valueText`: a minutes card under an hour in minutes ("24 min", Hometown), else whole hours. The page's empty-state hint
   ("nothing from the game yet") can't show in the browser (the demo meter always sends counters): left for `tauri dev`.
+- 2026-12-02 (T5d.1): the old hand-tick use cases in `app/season.ts` went here, not in T5d.2 (they used `AppData.season`, gone
+  now); `trophies()` takes the season file (`SEASON_FILE` from the UI; null = no Oath keeper progress), its last tier = the file's
+  season cards (35). The v6 step drops "Season Quests" before the `>= 5` return, so a player's own Season Quests task added
+  later stays.
 

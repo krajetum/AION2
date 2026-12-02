@@ -4,7 +4,7 @@ import type { FightRecord } from "./fights.ts";
 import { personalBests } from "./fights.ts";
 import { openedNow } from "./holiday.ts";
 import { MAX_LEVEL } from "./pets.ts";
-import { emptySeason, SEASONAL, stepsOf } from "./season.ts";
+import type { SeasonFile } from "./season.ts";
 import type { AppData } from "./types.ts";
 
 export interface Trophy {
@@ -28,9 +28,13 @@ export function progress(t: Trophy): number {
 }
 
 /** Every trophy for one character (`charId`: the season and the streak are per character; the rest is the install's). */
-export function trophies(data: AppData, fights: FightRecord[], charId: string, now: number): Trophy[] {
+export function trophies(data: AppData, fights: FightRecord[], charId: string, now: number, file: SeasonFile | null = null): Trophy[] {
   const best = (lists: number[]) => Math.max(0, ...lists);
-  const season = data.season[charId] ?? emptySeason();
+  // The season cards the game says are fully redeemed, for this character's name (the counters are kept by name, any case).
+  const name = data.characters.find((c) => c.id === charId)?.name.trim().toLowerCase();
+  const key = Object.keys(data.seasonMissions).find((k) => k.trim().toLowerCase() === name);
+  const counters = key ? data.seasonMissions[key].counters : {};
+  const seasonCards = (file?.cards ?? []).filter((c) => c.cadence === "season");
   return [
     { id: "pets", name: "Collector", what: `Pets at level ${MAX_LEVEL}`, tiers: [1, 10, 50, 100, 200],
       value: best(Object.values(data.pets).map((c) => c.pets.filter((p) => p.level >= MAX_LEVEL).length)) },
@@ -44,8 +48,8 @@ export function trophies(data: AppData, fights: FightRecord[], charId: string, n
       value: data.arena.matches.length },
     { id: "pvp", name: "Daeva hunter", what: "PvP kills in the kill history", tiers: [1, 10, 50, 100, 250],
       value: data.arena.kills.filter((k) => k.kind === "kill").length },
-    { id: "season", name: "Oath keeper", what: "Season missions fully claimed", tiers: [1, 5, 10, 20, SEASONAL.length],
-      value: SEASONAL.filter((m) => stepsOf(m, season) >= m.steps).length },
+    { id: "season", name: "Oath keeper", what: "Season missions fully redeemed", tiers: [1, 5, 10, 20, Math.max(21, seasonCards.length)],
+      value: seasonCards.filter((c) => (counters[c.id]?.[1] ?? 0) >= c.steps.length).length },
     { id: "days", name: "Perfect days", what: "Days with every daily done (last 60)", tiers: [1, 7, 14, 30, 60],
       value: (data.history.dailies[charId] ?? []).length },
     { id: "advent", name: "Advent", what: "Doors opened this winter", tiers: [1, 12, 24],

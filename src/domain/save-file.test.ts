@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { defaultData, normalize } from "./save-file.ts";
-import { SEED_VERSION } from "./seed.ts";
+import { patchTasks, SEED_VERSION, seedTasks } from "./seed.ts";
 import type { Task } from "./types.ts";
 
 test("save file: a save from before 2026-11-04 gets the Sanctuary on and Chaotic Outer Reshanta, once", () => {
@@ -83,4 +83,23 @@ test("save file: following the played character is off by default and in older s
   assert.equal(save({ sumKina: true }).settings.followPlaying, false);
   assert.equal(save({ followPlaying: true }).settings.followPlaying, true);
   assert.equal(save({ followPlaying: "yes" }).settings.followPlaying, false);
+});
+
+test("seed v6 removes Season Quests once, keeps the rest", () => {
+  const v5 = [...seedTasks(), { id: "weekly-12", cadence: "weekly" as const, category: "Season Quests", name: "Battlefield", enabled: true, order: 12 },
+    { id: "weekly-13", cadence: "weekly" as const, category: "Season Quests", name: "Abyss Time", enabled: false, order: 13 }];
+  const out = patchTasks(v5, 5);
+  assert.equal(out.some((t) => t.category === "Season Quests"), false);
+  assert.equal(out.length, seedTasks().length);
+  assert.equal(seedTasks().some((t) => t.category === "Season Quests"), false, "a fresh install has none");
+  // A Season Quests task added after v6 by the player stays.
+  const mine = { id: "x", cadence: "weekly" as const, category: "Season Quests", name: "Mine", enabled: true, order: 1 };
+  assert.equal(patchTasks([...seedTasks(), mine], 6).some((t) => t.id === "x"), true);
+});
+
+test("an old save's season field is dropped", () => {
+  const d = normalize({ ...defaultData(), season: { c1: { coins: 5, thisWeek: 0, claimed: {}, hardPvp: {}, excluded: {} } }, version: 5 } as any);
+  assert.equal("season" in d, false);
+  assert.equal(d.version, SEED_VERSION);
+  assert.equal("season" in defaultData(), false);
 });

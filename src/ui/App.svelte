@@ -14,7 +14,7 @@
   import { classColor, sameName } from "../domain/meter.ts";
   import { apByDay, apSince, pickWallet, walletRows } from "../domain/wallet.ts";
   import { isImportant } from "../domain/news.ts";
-  import { keptFor, seasonView } from "./season.ts";
+  import { keptFor, SEASON_FILE, seasonView } from "./season.ts";
   import { isDone } from "../domain/tasks.ts";
   import { formatCountdown, lastBoundary, nextBoundary, nextEvent } from "../domain/time.ts";
   import { CADENCES } from "../domain/types.ts";
@@ -147,7 +147,7 @@
 
   function badge(t: Tab) {
     if (t === "home" || t === "settings" || t === "news" || t === "dps" || t === "wiki" || t === "enhance" || t === "players" || t === "guild") return "";
-    if (t === "trophies") { const n = tally(trophies(ui.data, ui.fights, ui.charId, hour)); return `${n.earned}/${n.total}`; }
+    if (t === "trophies") { const n = tally(trophies(ui.data, ui.fights, ui.charId, hour, SEASON_FILE)); return `${n.earned}/${n.total}`; }
     if (t === "map") return ui.data.map.points.length ? num(ui.data.map.points.length) : "";
     if (t === "pets") {
       // Pets at level 3, of those owned, for the character read last.

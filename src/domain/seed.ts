@@ -29,22 +29,6 @@ const SEED: Record<Cadence, Row[]> = {
     ["Content", "Sanctuary", undefined, { note: "Abyssal Forge: Ludra · Easy/Normal 2,800, Hard 3,000 item level · Easy 2 h, else 1 h" }],
     ["Content", "Chaotic Outer Reshanta", undefined, { note: "3 h a week, more with Outer Entry Stones · from level 45" }],
     ["Content", "Corroded Decontamination Facility", [{ target: 7 }], { note: "Event Sanctuary until 16 Dec maintenance · 2,100 item level · coins removed every Wednesday" }],
-    ["Season Quests", "Battlefield", [{ target: 3 }]],
-    ["Season Quests", "Ascension Trial", [{ target: 3 }]],
-    ["Season Quests", "Arena", vp(5, 10)],
-    ["Season Quests", "Abyss mob", [{ target: 2000 }]],
-    ["Season Quests", "Abyss kill/assist", [{ target: 20 }]],
-    ["Season Quests", "Abyss Siege", [{ label: "Entries", target: 2 }, { label: "Wins", target: 1 }]],
-    ["Season Quests", "Abyss Time"],
-    ["Season Quests", "Abyss Boss", [{ target: 5 }]],
-    ["Season Quests", "Abyss Bosses", [{ label: "Kaira", target: 10 }, { label: "Argo", target: 3 }, { label: "Nahma", target: 1 }]],
-    ["Season Quests", "Abyss Odyle Gathering", [{ target: 30 }]],
-    ["Season Quests", "Transcendence Dungeon", [{ label: "Cleared", target: 10 }, { label: "No deaths", target: 3 }, { label: "Under 7 min", target: 1 }]],
-    ["Season Quests", "Transcendence Extract Arcana", [{ target: 10 }]],
-    ["Season Quests", "Nightmare Bosses", [{ target: 10 }]],
-    ["Season Quests", "Nightmare Boss under 1 min", [{ target: 1 }]],
-    ["Season Quests", "Elyos Kill Verteron", levels],
-    ["Season Quests", "Elyos Kill Altgard", levels],
     ["Buy", "Odyle Energy (Wind Breeze Shop)", [{ target: 20 }]],
     ["Buy", "Soul Crystal (Wind Breeze Shop)", [{ target: 1000 }]],
     ["Buy", "Abyss Command Stones (Abyss Command Merchant)", COMMAND_RARITIES, { note: "Ticked when bought with the companion running" }],
@@ -75,7 +59,7 @@ export function seedTasks(): Task[] {
 }
 
 /** Save-file version the seed matches: older saves get `patchTasks`. */
-export const SEED_VERSION = 5;
+export const SEED_VERSION = 6;
 
 /** Notes the patch of 2026-11-18 changed: the old seed text → the new one (a note the player edited stays). */
 const NOTES_V3: Record<string, string> = {
@@ -89,6 +73,9 @@ const NOTES_V3: Record<string, string> = {
  *  4: the event Sanctuary Corroded Decontamination Facility and the shared daily dungeon entries (2026-11-25).
  *  5: the command tasks' goals, ticked when bought (2026-12-02). */
 export function patchTasks(tasks: Task[], version: number): Task[] {
+  if (version >= 6) return tasks;
+  // v6: the weekly "Season Quests" are the Season page's now, counted by the game (auto-missions part 2).
+  tasks = tasks.filter((t) => t.category !== "Season Quests");
   if (version >= 5) return tasks;
   if (version >= 4) return commandGoals(tasks);
   const seed = (name: string) => seedTasks().find((t) => t.name === name)!;
