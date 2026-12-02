@@ -245,3 +245,37 @@ test("a restart counts nothing twice: the marks are in the save", () => {
   takeMissions(data, { ...none(), shop: [wind(1210, 2)] }, charId, name, NOW + 60_000);
   assert.equal(count(data, charId, seeded("Odyle Energy (Wind Breeze Shop)")), 0);
 });
+
+// ── Runs (weekly-auto F2) ──────────────────────────────────────────────────────────────────────────────
+import { runTask } from "../domain/missions.ts";
+const run = (event: number, name: string, atMs = NOW) => ({ owner: "Main", event, name, atMs });
+function withGoals(data: ReturnType<typeof defaultData>) {
+  for (const [n, target] of [["Daily Dungeon", 14], ["Nightmare Tickets", 14], ["Ascension Trial", 3]] as const)
+    data.tasks.find((t) => t.cadence === "weekly" && t.name === n)!.goals = [{ target }];
+}
+
+test("each kind of run counts its task once", () => {
+  const { data, charId, name } = setup();
+  withGoals(data);
+  const runs = [run(12479, "BossChallenge_MapEvent"), run(12727, "Dungeon_Awaken_001_04_MapEvent"),
+    run(14026, "DungeonWave_0001_MapEvent", NOW + 1), run(14147, "Dungeon_Daily_0002_MapEvent", NOW + 2)];
+  const r = takeMissions(data, { ...none(), runs }, charId, name, NOW + 10);
+  assert.deepEqual(r.ticked.map((t) => t.name).sort(), ["Ascension Trial", "Daily Dungeon", "Nightmare Tickets"]);
+  assert.equal(count(data, charId, seeded("Daily Dungeon")), 2);
+  assert.equal(count(data, charId, seeded("Nightmare Tickets")), 1);
+  takeMissions(data, { ...none(), runs }, charId, name, NOW + 20);
+  assert.equal(count(data, charId, seeded("Daily Dungeon")), 2, "the same runs again count nothing");
+});
+
+test("Sub, Prepare and Shugo events are no run for a task", () => {
+  for (const n of ["Dungeon_Awaken_001_04_Sub_MapEvent", "DungeonWave_0001_Sub_MapEvent", "SF_Masquerade_01_D_Prepare_MapEvent", "SF_Masquerade_01_D_MapEvent", "DaevaHunter_D1_1_MapEvent"])
+    assert.equal(runTask(n), null, n);
+  assert.equal(runTask("BossChallenge_MapEvent"), "Nightmare Tickets");
+});
+
+test("a new week counts from 0: last week's runs stay out", () => {
+  const { data, charId, name } = setup();
+  withGoals(data);
+  takeMissions(data, { ...none(), runs: [run(1, "Dungeon_Daily_0002_MapEvent", WEEK - 60_000)] }, charId, name, NOW);
+  assert.equal(count(data, charId, seeded("Daily Dungeon")), 0);
+});

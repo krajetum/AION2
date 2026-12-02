@@ -23,6 +23,8 @@ export interface MissionMark {
   refreshMs: number; redeemed: number; redeemMs: number; buyMs: number; kina?: { amount: number; refreshMs: number; capped?: boolean };
   /** The shops' totals already applied this week (`weekMs` = its start), by `${shop}:${goods}`. */
   shop?: { weekMs: number; totals: Record<string, number> };
+  /** The last finished run taken (`MeterRun.atMs`). */
+  runMs?: number;
 }
 
 /** The tasks the game ticks (seed.ts): the daily ones by seed id (never moved), the weekly command ones by their seed name
@@ -78,6 +80,22 @@ export function shopTargets(counts: MeterShop[], name: string, weekStart: number
 export function shopStep(mark: MissionMark | undefined, key: string, total: number, weekStart: number): boolean {
   const last = mark?.shop && mark.shop.weekMs >= weekStart ? mark.shop.totals[key] ?? 0 : 0;
   return total > last;
+}
+
+/** The weekly task an instanced run counts on, by its event name (recordings of 2026-12-02); sub-events, a Shugo Festival run
+ *  (its keys are the task, F3) and anything else: none. */
+export function runTask(name: string): string | null {
+  if (/_Sub_|_Prepare_/.test(name)) return null;
+  if (name.startsWith("BossChallenge_")) return "Nightmare Tickets";
+  if (name.startsWith("Dungeon_Awaken_")) return "Ascension Trial";
+  if (name.startsWith("DungeonWave_") || name.startsWith("Dungeon_Daily_")) return "Daily Dungeon";
+  return null;
+}
+
+/** The character's runs that ended after `sinceMs` and this week, with their task. */
+export function runSteps(runs: MeterRun[], name: string, sinceMs: number, weekStart: number): { task: string; atMs: number }[] {
+  return runs.filter((r) => r.atMs > sinceMs && r.atMs >= weekStart && sameName(r.owner, name))
+    .flatMap((r) => { const task = runTask(r.name); return task ? [{ task, atMs: r.atMs }] : []; });
 }
 
 const sameName = (a: string | null | undefined, b: string) => !!a && a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -162,7 +180,7 @@ export function cleanMissionMarks(raw: any): Record<string, MissionMark> {
     if (!name.trim() || !m || ![m.refreshMs, m.redeemed, m.redeemMs, m.buyMs].every(ok)) continue;
     const shop = m.shop && ok(m.shop.weekMs) && m.shop.totals && typeof m.shop.totals === "object"
       ? { weekMs: m.shop.weekMs, totals: Object.fromEntries(Object.entries<any>(m.shop.totals).filter(([, v]) => ok(v))) } : undefined;
-    out[name] = { refreshMs: m.refreshMs, redeemed: m.redeemed, redeemMs: m.redeemMs, buyMs: m.buyMs, ...(shop && { shop }),
+    out[name] = { refreshMs: m.refreshMs, redeemed: m.redeemed, redeemMs: m.redeemMs, buyMs: m.buyMs, ...(shop && { shop }), ...(ok(m.runMs) && { runMs: m.runMs }),
       ...(m.kina && ok(m.kina.amount) && ok(m.kina.refreshMs) && { kina: { amount: m.kina.amount, refreshMs: m.kina.refreshMs, ...(m.kina.capped === true && { capped: true }) } }) };
   }
   return out;

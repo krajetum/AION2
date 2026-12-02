@@ -119,7 +119,7 @@ task once", "Sub / Prepare / Shugo ignored", "a new week counts from 0 (the app'
 in a fresh seed, a player's stay".
 **Tasks**
 - [x] **T2.1** meter runs + snapshot + types — `missions.rs`, `missions_frames.hex`, `domain/missions.ts` — cargo
-- [ ] **T2.2** `runTask`, `runSteps`, `MissionMark.runMs`, `takeMissions` — `domain/missions.ts`, `app/missions.ts` — npm
+- [x] **T2.2** `runTask`, `runSteps`, `MissionMark.runMs`, `takeMissions` — `domain/missions.ts`, `app/missions.ts` — npm
 - [ ] **T2.3** seed v7 goals + notes — `seed.ts` — npm (`save-file.test.ts`)
 
 ### F3. Tickets and keys left

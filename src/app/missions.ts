@@ -2,7 +2,7 @@
 // on the weekly command tasks, the Kina cap on "Pet/Kina Farm"; what each redeem gave into the character's week. Each tick is
 // normal undoable progress; marks per character keep a resend, a restart or an undo from counting it again.
 import { RESET_CONFIG } from "../config.ts";
-import { boardCount, dutyCountAfter, dutyStep, KINA_CAP, KINA_TASK, DUTY_TASK, purchaseSteps, shopStep, shopTargets, takeRedeems, type MeterMissions, type MissionMark } from "../domain/missions.ts";
+import { boardCount, dutyCountAfter, dutyStep, KINA_CAP, KINA_TASK, DUTY_TASK, purchaseSteps, runSteps, shopStep, shopTargets, takeRedeems, type MeterMissions, type MissionMark } from "../domain/missions.ts";
 import { isDone } from "../domain/tasks.ts";
 import { lastBoundary, nextBoundary } from "../domain/time.ts";
 import type { AppData, Task } from "../domain/types.ts";
@@ -68,6 +68,13 @@ export function takeMissions(data: AppData, m: MeterMissions | null | undefined,
     } else add(s.task, s.goal, 1, s.atMs, (own) => Math.max(own, s.total));
     if (!mark.shop || mark.shop.weekMs < weekStart) mark.shop = { weekMs: weekStart, totals: {} };
     mark.shop.totals[s.key] = s.total;
+    out.changed = true;
+  }
+
+  // Instanced runs that ended: +1 on their task's first goal, each once.
+  for (const r of runSteps(m.runs ?? [], name, mark.runMs ?? 0, weekStart)) {
+    add(r.task, 0, 1, r.atMs);
+    mark.runMs = Math.max(mark.runMs ?? 0, r.atMs);
     out.changed = true;
   }
 
