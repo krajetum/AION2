@@ -1,6 +1,6 @@
 # Duties and season missions ticked by the game
 
-Status: draft (duties analysed; season missions waiting for a recording) · Type: feature · Planned: 2026-12-02
+Status: designed · Design: auto-missions.design.md · Type: feature · Planned: 2026-12-02
 
 ## Problem
 The player wants the companion to tick the daily duties and the season (weekly / seasonal) missions by itself when they are
@@ -55,14 +55,20 @@ where the game itself says it.
     - IF the meter is off or the board is never sent THEN the task SHALL stay as the player ticks it.
   - Tests: `cargo test` on this recording's frames; `npm test` on the count → task rule.
   - Depends on: none
-- [ ] **F2. Duty rewards per week** (M) — every redeem's gains (item code, amount) per character and week, this + the last 4,
-  under the Duty task; names where known (currencies, recipes.json), else the code.
-- [ ] **F3. Commands bought** — after the commands recording.
-- [ ] **F4. Open-world Kina bar** (M) — the daily task "Pet/Kina Farm": a bar of bound Kina farmed from mobs today, toward the
-  1,000,000 daily cap, per character; counted = bound Kina gains (930100001, `currencies.rs` like `ap_gains`, with the map) tied
-  to a kill of yours (as `takeApGains`' mobs), on every map except the Abyss (20, 23), dungeons (600000-699999) and PvP
-  (Battlefield 62, arenas); since the daily reset. At the cap: a toast "Kina cap reached" and the task ticks itself.
-  - Recording 12:30:49: kills gave +303, +106, +60, +254 bound Kina, each `1b 56` right after the kill.
+- [ ] **F2. Duty rewards per week** (M) — every redeem's gains per character and week, this + the last 4, under the Duty task.
+  - Acceptance (EARS): WHEN a duty or command is redeemed THE app SHALL add what it gave (currencies as the bag changed, listed
+    items) to that character's week, once; THE app SHALL keep this week and the last 4.
+  - Depends on: F1
+- [ ] **F3. Commands bought** (S) — a command scroll bought steps its weekly task: Abyss (`weekly-30`) Grey / Green / Blue / Gold, 5
+  each a week; non-Abyss (`weekly-31`) 12 a week (the player, 2026-12-02). Recording 12:54:05: one purchase of the 4 Abyss rarities.
+  - Acceptance (EARS): WHEN a command scroll is bought with the companion running THE matching goal SHALL step by the count bought;
+    purchases while it was off SHALL stay to the player (the merchant sends no "bought this week").
+  - Depends on: F1
+- [ ] **F4. Open-world Kina bar** (S) — the game's daily mob-Kina counter `a6 ff` (rises with field kills, none in the Abyss) as a
+  bar on "Pet/Kina Farm" (`daily-2`) toward 1,000,000; at the cap a toast "Kina cap reached" and the task ticked.
+  - Acceptance (EARS): WHILE in game THE bar SHALL show the game's count for the character played; WHEN it reaches 1,000,000 THE
+    app SHALL toast once and tick the task; AFTER the game's daily refresh THE bar SHALL start from 0.
+  - Depends on: F1
 - [ ] **F5. Season missions** — after the season recording (not in this round: the player tests F1-F4 in beta first).
 
 ## Deferred

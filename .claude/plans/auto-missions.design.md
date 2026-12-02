@@ -1,0 +1,129 @@
+# Duties, commands and the Kina cap ticked by the game: design
+
+Status: building · Plan: auto-missions.plan.md · Designed: 2026-12-02
+
+## Overview
+A new meter module `missions.rs` reads the duty board (`1c 8d`), accepts (`11 8d`), redeems (`0f 8d` with the `84 56` counter and
+the currencies' changes of the same burst), merchant purchases (`03 8c`) and the game's own daily mob-Kina counter (`a6 ff`), each
+tagged with the character played (`latest(profile)`, cleared on entering the world). The domain works out targets (pure); a new
+`app/missions.ts` applies them as undoable progress and returns the tasks it ticked, which `main.ts` announces like the other auto ticks.
+
+```mermaid
+flowchart LR
+  F[frames: 1c 8d, 11 8d, 0f 8d, 84 56, 1b 56, 03 8c, a6 ff, 11 56] --> M[missions.rs + currencies values]
+  M --> S[snapshot.missions (owner = profile)]
+  S --> AM[app/missions.ts takeMissions]
+  AM --> D[domain/missions.ts: dutyStep, purchaseSteps, takeRedeems, kinaFarmed]
+  AM --> P[app/progress.ts trackProgress / stepCount / setDone]
+  AM --> R[ticked tasks] --> N[main.ts autoTrack notify: channel auto, Ctrl+Z, celebration]
+  D --> UI[TaskRow.svelte: Kina bar, duty rewards fold]
+```
+
+## Decisions
+### ADR-1. Duty count: the game's "redeemed today", stepped from a mark
+- Chosen: the board's `redeemed` for its cycle (the one ending at its `refreshMs`); `AppData.missionMarks[name] = { refreshMs,
+  redeemed }` = the last count applied; only a higher count steps the task by the difference (so an undo or a "−" stays; a resend
+  changes nothing). A board whose `refreshMs` is not in (now, now + 25 h] (tolerance, never `===`) is ignored.
+- Why: the game's own number (restarts, the app off while redeeming: opening the board catches up); the board refreshes at
+  08:00 UTC (recorded) while `config.ts`'s daily reset is a TO VERIFY placeholder.
+
+### ADR-2. Redeem rewards
+- Chosen: currencies = after − before from `currencies.rs`'s values in the burst (`REDEEM_BURST_MS` 1 s around the `0f 8d`; e.g. the
+  fixed +2,500 AP); items = the instance's reward list (`11 8d` / `1c 8d`: code, amount) for each listed code whose stack changed in
+  the burst (scanned with that list as the known codes: no free byte scan). The meter exposes a redeem only once its burst is over.
+- Why: no false stacks from scanning any code; item amounts are the game's own.
+
+### ADR-3. Duty or command: `84 56` 400100300 / 400100400 in the burst, else the accept's scroll code (0 = duty), else unknown.
+
+### ADR-4. Commands: by goods id (`03 8c`): Abyss 0x0e4e69bd/be/bf/c0 = Grey/Green/Blue/Gold (order of the scroll codes
+  5323**3**…5323**6**, to confirm in game), non-Abyss 0x0de399fd. Limits (the player): 5 per rarity a week; non-Abyss 12 a week.
+
+### ADR-5. Kina cap: the game's `a6 ff` counter
+- `a6 ff <u64 kina> <u64 ms>`: rose with every field kill's bound Kina (8,473 → 8,776 = +303 like the bag, 12:32), 145 at the day's
+  first kills (12:16), none in the Abyss recording (12:56): the game's daily mob-Kina toward the 1M cap. Chosen over adding up gains:
+  right after restarts and mid-game starts, no map rules. Valid while its time is after the board's last refresh (else 0).
+
+### ADR-6. Ticked by the game: `takeMissions` returns the tasks it ticked; `main.ts` announces them with `autoTrack`'s code (channel
+  `auto`, quiet hours, "Ctrl+Z to undo", list finished); the Kina cap adds the toast "Kina cap reached". Nothing from the demo meter.
+
+## Data model
+- Seed v5: `weekly-30` goals Grey 5 / Green 5 / Blue 5 / Gold 5, `weekly-31` goal 12 (only where `goals` is undefined; `patchTasks`
+  returns early only from v5). Tasks by seed id: `daily-1` duty, `daily-2` Kina, `weekly-30` / `weekly-31` commands (deleted or no goals → nothing).
+- `AppData.dutyRewards: Record<string, DutyWeek[]>` (name, as `wallets`) `{ weekMs, duties, commands, gains: Record<string, number> }`,
+  ≤ `KEEP_WEEKS` 5; `AppData.missionMarks: Record<string, { refreshMs: number; redeemed: number; redeemMs: number; buyMs: number; kina?: { amount: number; atMs: number } }>`.
+  `cleanDutyRewards`, `cleanMissionMarks` in `domain/missions.ts`; `defaultData` `{}`; `normalize` cleans both.
+
+## Features
+
+### F1. Duties redeemed tick the daily task
+```rust
+// missions.rs (companion code, fed by tap.rs from the main frames only, not tap::embedded)
+pub struct Board { pub owner: Option<String>, pub accepted: u32, pub redeemed: u32, pub refresh_ms: i64, pub at_ms: i64 }
+pub struct Missions { pub board: Option<Board>, pub redeems: Vec<Redeem>, pub purchases: Vec<Purchase>, pub kina: Option<KinaCount> }
+pub fn observe(frame: &[u8], now_ms: i64); pub fn latest(profile: Option<&str>, now_ms: i64) -> Option<Missions>;
+```
+```ts
+// domain/missions.ts (types also in domain/meter.ts MeterUpdate.missions)
+export function boardCount(b: MeterBoard | undefined, now: number): { refreshMs: number; redeemed: number } | null;
+export function dutyStep(mark: MissionMark | undefined, b: { refreshMs: number; redeemed: number }): number; // how many to add (≥ 0)
+// app/missions.ts
+export function takeMissions(data: AppData, m: MeterMissions | null | undefined, charId: string | undefined, now: number): Task[];
+```
+EARS → tests: redeemed in game → task counted (`missions.test.ts` "a higher board count steps the duty task"); follows the game,
+no double count ("the same board again changes nothing", "undo stays"); old cycle ignored ("a board past its refresh is ignored");
+meter off → nothing ("no board, no change"); character switch ("a board of another character is not taken"); cargo "the board's
+counts and refresh" (12:13 frames), "a board before entering the world is dropped".
+- [ ] **T1.1** `missions.rs` board + owner + tap + engine snapshot; types in `domain/meter.ts` — cargo test
+- [ ] **T1.2** `domain/missions.ts` `boardCount`, `dutyStep`, cleaners; types/defaults/normalize — npm test
+- [ ] **T1.3** `app/missions.ts` `takeMissions` (duty) + `main.ts` call + notify via autoTrack's code — npm test
+
+### F2. Duty rewards per week
+```rust
+pub struct Redeem { pub owner: Option<String>, pub kind: String, pub instance: u32, pub at_ms: i64, pub gains: Vec<(u32, u64)> }
+```
+```ts
+export function takeRedeems(weeks: DutyWeek[], redeems: MeterRedeem[], sinceMs: number, weekMs: (t: number) => number): { weeks: DutyWeek[]; lastMs: number };
+export function itemName(code: number): string; // CURRENCIES, else "Item #code"
+```
+EARS → tests: each redeem's gains summed into its week once ("rewards summed per week, each redeem once"), 5 weeks kept ("older
+weeks dropped"); cargo "a redeem's currency gains and listed items; kind from 84 56" (12:17 and 12:33 frames), "exposed after its burst".
+UI: TaskRow on `daily-1`: `Fold` "Rewards this week" (items, duties / commands), the 4 weeks before.
+- [ ] **T2.1** `missions.rs` accepts (reward lists), redeem burst, kind — cargo · **T2.2** `takeRedeems` in `takeMissions` — npm
+- [ ] **T2.3** TaskRow fold — browser check (demo meter adds a redeem in `infra/meter.ts` demo, labelled)
+
+### F3. Commands bought
+```rust
+pub struct Purchase { pub owner: Option<String>, pub merchant: u32, pub goods: u32, pub count: u32, pub at_ms: i64 }
+```
+```ts
+export const COMMAND_GOODS: Record<number, { task: string; goal: number }>;
+export function purchaseSteps(purchases: MeterPurchase[], sinceMs: number): { task: string; goal: number; n: number; atMs: number }[];
+```
+EARS → tests: a command bought → its goal steps by the count ("a command purchase steps its goal"); other goods ignored; cargo
+"a merchant purchase of 1 and of 4 lines" (12:31, 12:54 frames).
+- [ ] **T3.1** `missions.rs` purchases — cargo · **T3.2** seed v5 + `purchaseSteps` in `takeMissions` — npm (incl. "v4 save gets the goals")
+
+### F4. Open-world Kina bar
+```rust
+pub struct KinaCount { pub owner: Option<String>, pub amount: u64, pub at_ms: i64 } // a6 ff
+```
+```ts
+export const KINA_CAP = 1_000_000;
+export function kinaToday(mark: MissionMark | undefined, refreshMs: number | undefined, now: number): number; // 0 when older than the last refresh
+```
+EARS → tests: the bar shows the game's count ("kina count from the counter, 0 after the refresh"); at 1M a toast and the task ticked
+once a day ("the cap ticks the task once"); cargo "a6 ff count" (12:32 frames).
+UI: TaskRow on `daily-2`: `Progress` + "8,776 / 1,000,000".
+- [ ] **T4.1** `missions.rs` a6 ff — cargo · **T4.2** `kinaToday` + cap tick in `takeMissions` — npm · **T4.3** TaskRow bar — browser check
+
+## Risks
+- Rarity order guessed → one table line; said in the beta notes.
+- Refresh vs app reset differ → each uses the game's refresh.
+- A patch renumbers opcodes → the cargo tests on recorded frames fail.
+
+## Plan changes
+- 2026-12-02: the Abyss commands recording (12:54) and the limits (5 per rarity, non-Abyss 12) added; F4 uses the game's `a6 ff`
+  counter instead of adding up gains (no map rules needed: the game counts only what goes toward the cap); EARS for F2-F4 added.
+
+## Open questions
+- The Abyss goods' rarity order (to confirm in game).
