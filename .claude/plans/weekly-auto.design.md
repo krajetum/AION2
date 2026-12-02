@@ -1,6 +1,6 @@
 # Weekly tasks ticked by the game: design
 
-Status: building · Plan: weekly-auto.plan.md · Designed: 2026-12-02
+Status: built · Plan: weekly-auto.plan.md · Designed: 2026-12-02
 
 ## Overview
 The meter keeps, per character played, this week's purchase totals of the shops it sees (`8e 56` / `8f 56` / `07 8c` / `09 8c`)
@@ -198,5 +198,7 @@ mark only · another character → its own mark.
   the next time the game sends it, it starts from that.
 - [x] **T4.1** meter Morph totals — `missions.rs`, `missions_frames.hex` — cargo "a Morph craft's weekly totals"
 - [x] **T4.2** `SHOP_GOODS` Morph + task by category — `domain/missions.ts`, `app/missions.ts` — npm
-- [ ] **T4.3** Chaotic countdown: `chaoticLeft` / `settleChaotic` + `main.ts` + TaskRow live — `domain/missions.ts`, `app/missions.ts`, `main.ts`, `TaskRow.svelte`, `ui/state.svelte.ts` — npm + browser
+- [x] **T4.3** Chaotic countdown: `chaoticLeft` / `settleChaotic` + `main.ts` + TaskRow live — `domain/missions.ts`, `app/missions.ts`, `main.ts`, `TaskRow.svelte`, `ui/state.svelte.ts` — npm + browser
+- 2026-12-02 (T4.3): the countdown can't be seen in the browser (the demo meter never counts): the static line was checked,
+  the live one is for `tauri dev`. Started with the companion already inside, it counts from the app's start.
 

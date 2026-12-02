@@ -13,7 +13,7 @@
   import { Progress } from "$lib/components/ui/progress/index.js";
   import Fold from "$lib/components/app/Fold.svelte";
   import { RESET_CONFIG } from "../../config.ts";
-  import { ATTEMPT_TASKS, DUTY_TASK, itemName, KINA_CAP, KINA_TASK, kinaToday } from "../../domain/missions.ts";
+  import { ATTEMPT_TASKS, CHAOTIC, chaoticLeft, DUTY_TASK, itemName, KINA_CAP, KINA_TASK, kinaToday } from "../../domain/missions.ts";
   import { lastBoundary } from "../../domain/time.ts";
   import { num, PRIO, PRIO_CLASS } from "../format.ts";
 
@@ -44,6 +44,10 @@
     const content = Object.entries(ATTEMPT_TASKS).find(([, n]) => n === t.name)?.[0];
     const a = content ? ui.data.missionMarks[me]?.attempts?.[content] : undefined;
     if (!a) return null;
+    // Chaotic: counting down while you are in it (main.ts chaoticClock), else the time left as kept.
+    const live = Number(content) === CHAOTIC && ui.chaotic?.name === me;
+    const ms = Number(content) === CHAOTIC ? chaoticLeft(a, live ? ui.chaotic!.since : null, ui.now) : null;
+    if (live && ms !== null) return { text: `${Math.floor(ms / 3_600_000)} h ${String(Math.floor(ms / 60_000) % 60).padStart(2, "0")} m ${String(Math.floor(ms / 1000) % 60).padStart(2, "0")} s left · counting`, at: a.atMs };
     const text = a.msLeft !== undefined ? `${Math.floor(a.msLeft / 3_600_000)} h ${Math.floor(a.msLeft / 60_000) % 60} m left`
       : a.base !== undefined ? `${a.base}${a.bonus ? ` (+${a.bonus})` : ""} left` : null;
     // Numbers from before today's reset may have changed since (a refill, the week): their day is said.

@@ -117,6 +117,17 @@ export function keptAttempts(before: KeptAttempts | undefined, a: MeterAttempts)
   return { ...(counts && { base: a.base ?? 0, bonus: a.bonus ?? 0 }), ...(msLeft !== undefined && { msLeft }), atMs: a.atMs };
 }
 
+/** Chaotic Outer Reshanta: its attempt counter (the time left, sent on entering) and its map. */
+export const CHAOTIC = 13, CHAOTIC_MAP = 23;
+
+/** Chaotic's time left now: the game's last number, minus the time spent inside since then (`insideSince` = when the companion
+ *  saw you enter, null = not inside: it stays). Null when the game never said it. */
+export function chaoticLeft(kept: KeptAttempts | undefined, insideSince: number | null, now: number): number | null {
+  if (kept?.msLeft === undefined) return null;
+  const from = insideSince === null ? now : Math.max(insideSince, kept.atMs);
+  return Math.max(0, kept.msLeft - Math.max(0, now - from));
+}
+
 /** The weekly task an instanced run counts on, by its event name (recordings of 2026-12-02); sub-events, a Shugo Festival run
  *  (its keys are the task, F3) and anything else: none. */
 export function runTask(name: string): string | null {

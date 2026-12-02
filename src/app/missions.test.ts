@@ -355,3 +355,24 @@ test("a Morph craft sets the Morph Odyle goals, not the Content task of the same
   assert.deepEqual([0, 1].map((i) => count(data, charId, morph.id, i)), [2, 2]);
   assert.equal(data.progress[charId][content.id], undefined);
 });
+
+// ── Chaotic Outer Reshanta countdown (weekly-auto additions) ───────────────────────────────────────────
+import { chaoticLeft } from "../domain/missions.ts";
+import { settleChaotic } from "./missions.ts";
+
+test("Chaotic's time left counts down while inside, from the game's last number", () => {
+  const kept = { msLeft: 3 * 3_600_000, atMs: NOW };
+  assert.equal(chaoticLeft(kept, null, NOW + 600_000), 3 * 3_600_000, "outside: it stays");
+  assert.equal(chaoticLeft(kept, NOW, NOW + 600_000), 3 * 3_600_000 - 600_000, "inside since the game said it");
+  assert.equal(chaoticLeft(kept, NOW - 60_000, NOW + 60_000), 3 * 3_600_000 - 60_000, "inside from before: from the game's time");
+  assert.equal(chaoticLeft(kept, NOW, NOW + 4 * 3_600_000), 0, "never below 0");
+  assert.equal(chaoticLeft(undefined, NOW, NOW), null);
+});
+
+test("leaving the map or closing the game keeps the time left", () => {
+  const { data, charId, name } = setup();
+  takeMissions(data, { ...none(), attempts: [att(13, null, null, "Main", 3 * 3_600_000)] }, charId, name, NOW);
+  assert.equal(settleChaotic(data, "Main", NOW, NOW + 11 * 60_000), true);
+  assert.deepEqual(data.missionMarks.Main.attempts!["13"], { msLeft: 3 * 3_600_000 - 11 * 60_000, atMs: NOW + 11 * 60_000 });
+  assert.equal(settleChaotic(data, "Nobody", NOW, NOW + 1), false);
+});

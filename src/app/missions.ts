@@ -2,7 +2,7 @@
 // on the weekly command tasks, the Kina cap on "Pet/Kina Farm"; what each redeem gave into the character's week. Each tick is
 // normal undoable progress; marks per character keep a resend, a restart or an undo from counting it again.
 import { RESET_CONFIG } from "../config.ts";
-import { boardCount, dutyCountAfter, dutyStep, KINA_CAP, KINA_TASK, DUTY_TASK, attemptTask, keptAttempts, keysUsed, purchaseSteps, runSteps, SHUGO_KEYS, SHUGO_TASK, shopStep, shopTargets, takeRedeems, type MeterMissions, type MissionMark } from "../domain/missions.ts";
+import { boardCount, dutyCountAfter, dutyStep, KINA_CAP, KINA_TASK, DUTY_TASK, attemptTask, CHAOTIC, chaoticLeft, keptAttempts, keysUsed, purchaseSteps, runSteps, SHUGO_KEYS, SHUGO_TASK, shopStep, shopTargets, takeRedeems, type MeterMissions, type MissionMark } from "../domain/missions.ts";
 import { isDone } from "../domain/tasks.ts";
 import { lastBoundary, nextBoundary } from "../domain/time.ts";
 import type { AppData, Task } from "../domain/types.ts";
@@ -117,4 +117,14 @@ export function takeMissions(data: AppData, m: MeterMissions | null | undefined,
   }
   if (out.ticked.length) out.changed = true;
   return out;
+}
+
+/** Leaving Chaotic Outer Reshanta (another map, the game closed): the time left as counted is kept, from now. False: none kept. */
+export function settleChaotic(data: AppData, name: string, insideSince: number, now: number): boolean {
+  const key = Object.keys(data.missionMarks).find((k) => sameName(k, name));
+  const kept = key ? data.missionMarks[key].attempts?.[CHAOTIC] : undefined;
+  const left = chaoticLeft(kept, insideSince, now);
+  if (left === null) return false;
+  data.missionMarks[key!].attempts![CHAOTIC] = { ...kept, msLeft: left, atMs: now };
+  return true;
 }

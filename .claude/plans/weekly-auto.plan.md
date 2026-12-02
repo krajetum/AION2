@@ -1,6 +1,6 @@
 # Weekly tasks ticked by the game
 
-Status: building · Design: weekly-auto.design.md · Type: feature · Planned: 2026-12-02
+Status: built · Design: weekly-auto.design.md · Type: feature · Planned: 2026-12-02
 
 ## Problem
 Only the command purchases tick a weekly task by themselves today. The player wants the shops (Wind Breeze, Abyss, Nightmare),
@@ -83,10 +83,10 @@ Ordered: implement top to bottom.
   - Depends on: F2
 
 ## Deferred
-- **D1. Morph crafts** — tick "Odyle Energy" (Morph) Server / Character from `8b 8d` / `8f 8d` · Why later: one craft each can't
+- **D1. Morph crafts** (built 2026-12-02 after the 18:4x recordings) — tick "Odyle Energy" (Morph) Server / Character from `8b 8d` / `8f 8d` · Why later: one craft each can't
   tell a week's total from the craft's count · Revisit when: a recording with two crafts of the same Morph recipe (and the window
   reopened between them), with the counts the window shows.
-- **D2. Chaotic Outer Reshanta time left** — "N h M m left" on its task from `0c 61` · Why later: one entry only (3 h, the
+- **D2. Chaotic Outer Reshanta time left** (built 2026-12-02: a countdown while inside, the player's rule) — "N h M m left" on its task from `0c 61` · Why later: one entry only (3 h, the
   week's first) · Revisit when: a recording entering map 23 again after some time spent there, with the time the game shows.
 - **D3. Ascension Trial tickets left** · Why later: no item seen consumed by the run · Revisit when: a recording of one run
   with the tickets the game shows before and after.
