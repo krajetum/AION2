@@ -677,7 +677,7 @@
    ]
   },
   {
-   "id": 244211000,
+   "id": 244211100,
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Daeva of Extraordinary Deeds",
@@ -689,7 +689,7 @@
    ]
   },
   {
-   "id": 244211100,
+   "id": 244211200,
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Daeva's Book",
@@ -713,11 +713,11 @@
    ]
   },
   {
-   "id": 244211200,
+   "id": 244211000,
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Baptism of Fire",
-   "confirmed": false,
+   "confirmed": true,
    "steps": [
     { "target": 6, "trophies": 140, "coins": 300, "ap": 200 },
     { "target": 12, "trophies": 140, "coins": 310, "ap": 200 },

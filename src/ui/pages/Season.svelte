@@ -29,7 +29,12 @@
 
   let tab = $state<SeasonTab>("Abyss");
   let cadence = $state<Cadence>("weekly");
-  const tabs = $derived(SEASON_TABS.map((x) => [x, x, undefined, view.states.filter((s) => s.card.tab === x && s.ready).length || ""] as const));
+  const isFull = (s: (typeof view.states)[number]) => "steps" in s.card && s.done >= s.card.steps.length;
+  // Each tab: Ready badge + "done/total" quests of the cadence picked (Weekly / Season) under its name.
+  const tabs = $derived(SEASON_TABS.map((x) => {
+    const mine = view.states.filter((s) => s.card.tab === x && s.card.cadence === cadence);
+    return [x, x, undefined, view.states.filter((s) => s.card.tab === x && s.ready).length || "", `${mine.filter(isFull).length}/${mine.length}`] as const;
+  }));
   const rows = $derived(view.states.filter((s) => s.card.tab === tab && s.card.cadence === cadence));
 
   const rewards = (x: Sum) => [x.coins && `${num(x.coins)} coins`, x.ap && `${num(x.ap)} AP`].filter(Boolean).join(" · ") || "–";
@@ -88,7 +93,7 @@
   </ToggleGroup.Root>
 </div>
 
-<Panel title="{tab} · {cadence === 'weekly' ? 'Weekly' : 'Season'}" count="{rows.filter((s) => 'steps' in s.card && s.done >= s.card.steps.length).length}/{rows.length} done">
+<Panel title="{tab} · {cadence === 'weekly' ? 'Weekly' : 'Season'}" count="{rows.filter(isFull).length}/{rows.length} done">
   {#if rows.length}<Table.Root>
     <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head>Mission</Table.Head><Table.Head>Progress</Table.Head><Table.Head>Steps</Table.Head>
       <Table.Head>Next step</Table.Head><Table.Head class="w-px text-center">Counted</Table.Head></Table.Row></Table.Header>
