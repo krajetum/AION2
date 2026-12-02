@@ -78,6 +78,75 @@ export const WEEKLY: WeeklyMission[] = [
   { tab: "Challenge", name: "Daeva's Book", steps: 3, coins: 820, ap: 6000 },
 ];
 
+// ── Season missions as the game counts them (src/assets/season-missions.json, one file per season) ─────────────
+export const SEASON_TABS = ["Abyss", "Arena", "Transcendence", "Nightmare", "Challenge"] as const;
+export type SeasonTab = (typeof SEASON_TABS)[number];
+export type Cadence = "weekly" | "season";
+export interface SeasonStep { target: number; trophies: number; coins: number; ap: number }
+/** `unit: "minutes"`: the game counts minutes, the window shows hours. `confirmed: false` = id placed by window order. */
+export interface SeasonCard { id: number; tab: SeasonTab; cadence: Cadence; name: string; unit?: "minutes"; confirmed: boolean; steps: SeasonStep[] }
+/** A counter the data file doesn't name: "Abyss · Season · card 3". */
+export interface UnknownCard { id: number; tab: SeasonTab; cadence: Cadence; position: number }
+export interface SeasonFile { season: string; end: string; cards: SeasonCard[]; exactTotals: Record<number, { coins: number; ap: number }> }
+
+/** This week's season trophies (the window's bar): kept by the meter, no card. */
+export const TROPHY_COUNTER = 220_000_100;
+
+/** A card's id: `24 T C 1NN 00` (T tab 0-4, C 1 season / 2 weekly, NN its place; the 15:33 and 16:00 login tables). */
+export function isSeasonId(id: number): boolean {
+  const t = Math.floor(id / 1e6) % 10, c = Math.floor(id / 1e5) % 10;
+  return Number.isInteger(id) && id >= 240_000_000 && id < 250_000_000 && id % 100 === 0
+    && Math.floor(id / 1e4) % 10 === 1 && t <= 4 && (c === 1 || c === 2);
+}
+const tabOf = (id: number) => SEASON_TABS[Math.floor(id / 1e6) % 10];
+const cadenceOf = (id: number): Cadence => (Math.floor(id / 1e5) % 10 === 1 ? "season" : "weekly");
+
+const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0;
+
+/** The bundled data file, its shape checked; null when anything is off. */
+export function loadSeason(json: unknown): SeasonFile | null {
+  if (!json || typeof json !== "object") return null;
+  const j = json as Record<string, unknown>;
+  if (typeof j.season !== "string" || typeof j.end !== "string" || !Array.isArray(j.cards)) return null;
+  const cards: SeasonCard[] = [];
+  for (const c of j.cards as Record<string, unknown>[]) {
+    if (!c || !num(c.id) || !isSeasonId(c.id) || typeof c.name !== "string" || !Array.isArray(c.steps)) return null;
+    const steps = (c.steps as Record<string, unknown>[]).map((s) =>
+      s && num(s.target) && num(s.trophies) && num(s.coins) && num(s.ap) ? { target: s.target, trophies: s.trophies, coins: s.coins, ap: s.ap } : null);
+    if (!steps.length || steps.some((s) => !s)) return null;
+    cards.push({
+      id: c.id, tab: tabOf(c.id), cadence: cadenceOf(c.id), name: c.name, confirmed: c.confirmed !== false,
+      ...(c.unit === "minutes" ? { unit: "minutes" as const } : {}), steps: steps as SeasonStep[],
+    });
+  }
+  const exactTotals: SeasonFile["exactTotals"] = {};
+  for (const [k, v] of Object.entries((j.exactTotals ?? {}) as Record<string, { coins?: unknown; ap?: unknown }>)) {
+    if (v && num(v.coins) && num(v.ap)) exactTotals[Number(k)] = { coins: v.coins, ap: v.ap };
+  }
+  return { season: j.season, end: j.end, cards, exactTotals };
+}
+
+/** The file when it belongs to the season running now (its name, before its end), else null. */
+export function fileFor(file: SeasonFile | null, now: number, season: { name: string; end: string }): SeasonFile | null {
+  return file && file.season === season.name && now < Date.parse(season.end + "T00:00:00Z") ? file : null;
+}
+
+/** The cards of the game's counter ids, in id order: named from the file, else by position among the tab's cards. */
+export function cardsFor(file: SeasonFile | null, ids: number[], now: number, season: { name: string; end: string }): (SeasonCard | UnknownCard)[] {
+  const f = fileFor(file, now, season);
+  const known = new Map((f?.cards ?? []).map((c) => [c.id, c]));
+  const all = [...new Set([...ids.filter(isSeasonId), ...known.keys()])].sort((a, b) => a - b);
+  return [...new Set(ids.filter(isSeasonId))].sort((a, b) => a - b).map((id) => known.get(id) ?? {
+    id, tab: tabOf(id), cadence: cadenceOf(id),
+    position: all.filter((x) => tabOf(x) === tabOf(id) && cadenceOf(x) === cadenceOf(id)).indexOf(id) + 1,
+  });
+}
+
+/** A card's value as the window shows it (minutes in whole hours). */
+export function valueText(card: SeasonCard | UnknownCard, v: number): string {
+  return "unit" in card && card.unit === "minutes" ? `${Math.floor(v / 60)} h` : v.toLocaleString("en-US");
+}
+
 export const emptySeason = (): SeasonProgress => ({ coins: 0, thisWeek: 0, claimed: {}, hardPvp: {}, excluded: {} });
 export const isHardPvp = (m: SeasonalMission, s: SeasonProgress) => s.hardPvp[m.name] ?? !!m.hardPvp;
 export const isIncluded = (m: WeeklyMission, s: SeasonProgress) => !s.excluded[m.name];

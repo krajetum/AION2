@@ -64,3 +64,74 @@ test("week left: ticked steps this week, a new week starts over", () => {
   const sum = seasonSummary(s, 0, wk);
   assert.equal(sum.thisWeek, w.coins);
 });
+
+// ── Season missions from the game (auto-missions part 2) ──────────────────────────────────────────────
+import { readFileSync } from "node:fs";
+import { cardsFor, isSeasonId, loadSeason, valueText } from "./season.ts";
+
+const FILE = loadSeason(JSON.parse(readFileSync(new URL("../assets/season-missions.json", import.meta.url), "utf8")));
+const S1 = { name: "Season 1", end: "2026-12-16" };
+const NOW = Date.parse("2026-12-02T15:00:00Z");
+
+test("every card's id and steps from the data", () => {
+  assert.ok(FILE);
+  assert.equal(FILE.cards.filter((c) => c.cadence === "season").length, 35);
+  assert.equal(FILE.cards.filter((c) => c.cadence === "weekly").length, 31);
+  assert.equal(new Set(FILE.cards.map((c) => c.id)).size, 66);
+  for (const c of FILE.cards) {
+    assert.ok(isSeasonId(c.id), `${c.id} matches the pattern`);
+    assert.equal(Math.floor(c.id / 1e6) % 10, ["Abyss", "Arena", "Transcendence", "Nightmare", "Challenge"].indexOf(c.tab), `${c.name}'s tab`);
+    assert.equal(Math.floor(c.id / 1e5) % 10, c.cadence === "season" ? 1 : 2, `${c.name}'s cadence`);
+    // Targets as the window shows them: rising, except Toward Greater Power's two objectives (extract 10, then transmute 1).
+    assert.ok(c.steps.length > 0 && c.steps.every((s, i) => s.target > 0 && (i === 0 || s.target >= c.steps[i - 1].target || c.id === 242211300)), `${c.name}'s targets`);
+  }
+  const shine = FILE.cards.find((c) => c.id === 240111500)!;
+  assert.equal(shine.name, "Coins to Make Me Shine");
+  assert.deepEqual(shine.steps[0], { target: 50_000, trophies: 300, coins: 750, ap: 1500 });
+  assert.deepEqual(FILE.exactTotals[240111500], { coins: 4910, ap: 9820 });
+});
+
+test("the data agrees with a login table's steps (16:00, 2026-12-02)", () => {
+  // id → [value, steps redeemed] as the game sent them: steps redeemed never past the steps reached.
+  const table: [number, number, number][] = [[240111000, 2988, 2], [240111100, 180, 2], [240111200, 10000, 3], [240111300, 500, 5],
+    [240111400, 30, 2], [240111500, 1_000_000, 4], [240111600, 15, 3], [240111700, 10, 3], [240211000, 6, 1], [241111400, 92, 2],
+    [241111500, 44, 1], [241111600, 140, 2], [241111700, 11, 1], [241111800, 20, 1], [242112700, 3, 3], [243110800, 11, 11],
+    [244111200, 10, 3], [244111400, 8, 8], [244111500, 5, 2], [244111600, 10, 3], [244111700, 30, 3], [244111800, 250, 5],
+    [244210900, 4, 2], [244211300, 30, 3]];
+  for (const [id, value, steps] of table) {
+    const c = FILE!.cards.find((x) => x.id === id)!;
+    const reached = c.steps.filter((s) => value >= s.target).length;
+    assert.ok(steps <= reached, `${c.name}: ${steps} redeemed, ${reached} reached`);
+  }
+});
+
+test("an unknown id shows by position and stays out of the totals", () => {
+  const cards = cardsFor(FILE, [240111000, 240111800, 240111900, 220000100], NOW, S1);
+  assert.equal(cards.length, 3, "the week's trophies are no card");
+  assert.equal("name" in cards[0], true);
+  assert.deepEqual(cards.slice(1), [
+    { id: 240111800, tab: "Abyss", cadence: "season", position: 9 },
+    { id: 240111900, tab: "Abyss", cadence: "season", position: 10 },
+  ]);
+});
+
+test("past the season's end, or another season, every card by position", () => {
+  const after = cardsFor(FILE, [240111000, 241210800], Date.parse("2026-12-17T00:00:00Z"), S1);
+  assert.deepEqual(after.map((c) => "name" in c), [false, false]);
+  assert.deepEqual(after[1], { id: 241210800, tab: "Arena", cadence: "weekly", position: 1 });
+  assert.equal(cardsFor(FILE, [240111000], NOW, { name: "Season 2", end: "2027-03-01" }).every((c) => !("name" in c)), true);
+  assert.equal(cardsFor(null, [240111000], NOW, S1).every((c) => !("name" in c)), true);
+});
+
+test("minutes shown in hours", () => {
+  const peering = FILE!.cards.find((c) => c.id === 240111000)!;
+  assert.equal(valueText(peering, 3329), "55 h");
+  assert.equal(valueText(peering, peering.steps[2].target), "60 h");
+  const wraith = FILE!.cards.find((c) => c.id === 240111200)!;
+  assert.equal(valueText(wraith, 4894), "4,894");
+});
+
+test("a malformed data file is refused", () => {
+  assert.equal(loadSeason({ season: "Season 1", end: "2026-12-16", cards: [{ id: "x" }] }), null);
+  assert.equal(loadSeason(null), null);
+});

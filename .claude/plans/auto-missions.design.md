@@ -1,6 +1,6 @@
 # Duties, commands and the Kina cap ticked by the game: design
 
-Status: F1-F4 built; F5-F7 ready for implementation · Plan: auto-missions.plan.md · Designed: 2026-12-02
+Status: F1-F4 built; F5-F7 building · Plan: auto-missions.plan.md · Designed: 2026-12-02
 
 ## Overview
 A new meter module `missions.rs` reads the duty board (`1c 8d`), accepts (`11 8d`), redeems (`0f 8d` with the `84 56` counter and
@@ -230,7 +230,7 @@ export function cardsFor(file: SeasonFile | null, ids: number[], now: number, se
 ```
 **Tests:** `season.test.ts` "every card's id and steps from the data" (35 season + 31 weekly cards, every id matches the pattern), "an
 unknown id shows by position and stays out of the totals", "past the season's end every card by position", "minutes shown in hours".
-- [ ] **T5b.1** `season-missions.json` from `season1-rewards.md` (ids: plan Analysis + design Open questions) + `loadSeason` / `cardsFor` — npm
+- [x] **T5b.1** `season-missions.json` from `season1-rewards.md` (ids: plan Analysis + design Open questions) + `loadSeason` / `cardsFor` — npm
 
 ### F5c. The Season page from the game
 ```ts
@@ -307,3 +307,11 @@ load"; `app/tasks.test.ts` "a goal's priority kept, and across a goals edit"; br
   purchase only when a command scroll came in the bag; saved under the app's character name; the Kina cap said once.
   Command redeems don't count in the board's "redeemed today" (12:54 board: still 2 after the 12:33 command redeem).
   T2.3 checked in the browser with saved sample data (the demo meter ticks nothing).
+- 2026-12-02 (T5b.1, part 2): built before T5a.1 (the season recordings weren't in the new session; the weekly ones of 15:49-16:06
+  came in place of them). From their login tables (16:00, two characters) and live counters: 244210800 = Hatched Bird (rose at
+  the Ascension Trial's end, 16:01:26), 244211700 = Festival-Loving Daeva (2 → 3 at a Shugo run's end, 16:06:17, not its start),
+  {244210900, 244211300, 244211400} = Shooting / Enduring / Glorious by value; the 5 other Challenge weekly cards still to confirm.
+  Transcendence season targets 1 / 2 / 3 and Tower of Trials 1-8: the counter counts objectives / steps reached (3 and 8 with every
+  step redeemed), not the score. Zikel's 11 coin values weren't transcribed (1.3K … 1.5K): a spread to the sheet's 15,150, in
+  `exactTotals`. `exactTotals` = the sheet's card totals where the window's "K" rounding explains the gap (Purify, Land Grabs,
+  Daeva's Book and Hand-to-Hand keep the window's). `fileFor` added (the file of the season running, shared by the cards and totals).
