@@ -62,6 +62,19 @@ where the game itself says it.
 - **Decisions (2026-12-02, season):** cards named by tab + position ("Abyss · Season · card 3"), value and steps from the game,
   nothing to type (a name only if the player adds one); shown on the Season page (weekly / season like the game); one more
   recording advancing an Arena or Challenge mission before planning F5.
+- **Recording 14:16:36 (`1796217396`, an arena match lost, 14:22):** 241210800 (weekly Steady Efforts, participate 3) 0 → 1 at
+  303 s, 241210900 (Me, Beyond Myself, win 1) stays 0: the scheme holds on Arena; Arena season 2411114-1118 (5 cards), Challenge
+  in the login table (season 2441112-1118, weekly 2442108-1117). Weekly cards' NN starts at 08 on Arena and Nightmare.
+- **Season totals (the player, 14:22):** season points (trophies), coins, AP and items (sync stones, abyss stones …) of doing every
+  weekly and season card: separate and together; from the season's start / from now to its end (weeks left) / done so far,
+  updated each week; replaces today's Season page and the weekly "Season Quests" tasks; the other weekly tasks stay.
+  Rewards come from the player's screenshots per season, transcribed into a bundled file (nothing typed in the app).
+- **Weekly priorities (the player, 14:22):** a Must / Recommended / Optional tag per task and per goal: Odyle craft (16 per server,
+  4 per character) and buy (same) must; Abyss commands Grey / Green must, Blue recommended, Gold optional; soul crystals 1,000,
+  Soul Codex ×3, Lesser Abyssal Manastone / Soulstone ×50, Dimensional Merit Chests, Silver Medal optional; Potential Stone ×2
+  must, more optional. To automate later, each after its recording: Daily Dungeon 14 a week, Ludra kill 1, 3 h in Outer Reshanta,
+  Corroded Decontamination Facility (`weekly-corroded-event`, already a task), Odyle craft / buy, the purchases, Substance Morph.
+  Order: the Season page first, then the weekly tasks in groups.
 
 ## Features to implement
 - [ ] **F1. Duties redeemed tick the daily task** (M) — meter: read `1c 8d` (redeemed today) and `0f 8d` / `10 8d`; app: the duty
