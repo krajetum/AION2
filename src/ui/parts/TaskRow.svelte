@@ -46,7 +46,9 @@
     if (!a) return null;
     const text = a.msLeft !== undefined ? `${Math.floor(a.msLeft / 3_600_000)} h ${Math.floor(a.msLeft / 60_000) % 60} m left`
       : a.base !== undefined ? `${a.base}${a.bonus ? ` (+${a.bonus})` : ""} left` : null;
-    return text ? { text, at: a.atMs } : null;
+    // Numbers from before today's reset may have changed since (a refill, the week): their day is said.
+    const old = a.atMs < lastBoundary("daily", ui.now, RESET_CONFIG);
+    return text ? { text: old ? `${text} · seen ${new Date(a.atMs).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : text, at: a.atMs } : null;
   });
   const weeks = $derived(t.id === DUTY_TASK ? ui.data.dutyRewards[me] ?? [] : []);
   const thisWeek = $derived(lastBoundary("weekly", ui.now, RESET_CONFIG));

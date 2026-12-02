@@ -82,7 +82,12 @@ export function takeMissions(data: AppData, m: MeterMissions | null | undefined,
   for (const a of m.attempts ?? []) {
     if (!sameName(a.owner, name) || !attemptTask(a.content)) continue;
     const before = mark.attempts?.[a.content], after = keptAttempts(before, a);
-    if (a.content === SHUGO_KEYS) { const used = keysUsed(before, after); if (used > 0) add(SHUGO_TASK, 0, used, a.atMs); }
+    if (a.content === SHUGO_KEYS) {
+      let days = 0; // daily resets between the two readings (the refills the game sent while the companion was off)
+      if (before) for (let t = nextBoundary("daily", before.atMs, RESET_CONFIG); t <= a.atMs && days < 8; t = nextBoundary("daily", t, RESET_CONFIG)) days++;
+      const used = keysUsed(before, after, days);
+      if (used > 0) add(SHUGO_TASK, 0, used, a.atMs);
+    }
     if (JSON.stringify(before) !== JSON.stringify(after)) { (mark.attempts ??= {})[a.content] = after; out.changed = true; }
   }
 

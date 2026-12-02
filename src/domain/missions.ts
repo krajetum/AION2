@@ -96,17 +96,22 @@ export const SHUGO_KEYS = 1;
 export const SHUGO_TASK = "Shugo Keys";
 export const attemptTask = (content: number): string | null => ATTEMPT_TASKS[content] ?? null;
 
-/** Keys used between two readings: the drop of base + bonus (a rise, the daily +3, is none; no reading before: none). */
-export function keysUsed(before: KeptAttempts | undefined, after: KeptAttempts): number {
+/** Shugo keys: +3 a day, at most 21 held without special items (the player, 2026-12-02). */
+export const SHUGO_DAILY = 3, SHUGO_MAX = 21;
+
+/** Keys used between two readings: the drop of base + bonus, the daily refills of the `days` resets between them added to the
+ *  base first (each +3, up to 21: the game sends nothing for those while the companion is off). No reading before: none. */
+export function keysUsed(before: KeptAttempts | undefined, after: KeptAttempts, days = 0): number {
   if (before?.base === undefined || after.base === undefined) return 0;
-  return Math.max(0, before.base + (before.bonus ?? 0) - after.base - (after.bonus ?? 0));
+  const base = days > 0 ? Math.max(before.base, Math.min(SHUGO_MAX, before.base + SHUGO_DAILY * days)) : before.base;
+  return Math.max(0, base + (before.bonus ?? 0) - after.base - (after.bonus ?? 0));
 }
 
-/** The game's numbers onto the kept ones (a field the meter has no value for keeps the old one). */
+/** The game's numbers as kept: a field it left out is 0 (it leaves out the zeros); a time left once seen and now left out = 0. */
 export function keptAttempts(before: KeptAttempts | undefined, a: MeterAttempts): KeptAttempts {
-  const pick = (n: number | null, old: number | undefined) => (n ?? old);
-  const base = pick(a.base, before?.base), bonus = pick(a.bonus, before?.bonus), msLeft = pick(a.msLeft, before?.msLeft);
-  return { ...(base !== undefined && { base }), ...(bonus !== undefined && { bonus }), ...(msLeft !== undefined && { msLeft }), atMs: a.atMs };
+  const msLeft = a.msLeft ?? (before?.msLeft !== undefined ? 0 : undefined);
+  const counts = a.base !== null || a.bonus !== null || a.msLeft === null;
+  return { ...(counts && { base: a.base ?? 0, bonus: a.bonus ?? 0 }), ...(msLeft !== undefined && { msLeft }), atMs: a.atMs };
 }
 
 /** The weekly task an instanced run counts on, by its event name (recordings of 2026-12-02); sub-events, a Shugo Festival run

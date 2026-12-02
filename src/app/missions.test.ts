@@ -325,3 +325,22 @@ test("review: a Potential Stone purchase is one undo step", () => {
   popUndo(data, charId);
   assert.deepEqual([0, 1].map((i) => count(data, charId, stone, i)), [0, 0]);
 });
+
+test("review: a field the game left out is 0 (the last bonus key used counts)", () => {
+  const { data, charId, name } = setup();
+  takeMissions(data, { ...none(), attempts: [att(1, 4, 1)] }, charId, name, NOW);
+  takeMissions(data, { ...none(), attempts: [att(1, 4, null)] }, charId, name, NOW + 200);
+  assert.equal(count(data, charId, keysTask(data).id), 1);
+  assert.deepEqual(data.missionMarks.Main.attempts!["1"], { base: 4, bonus: 0, atMs: NOW });
+});
+
+test("review: keys used after a daily refill the companion didn't see still count (+3 a day, at most 21)", () => {
+  const { data, charId, name } = setup();
+  const DAY = 86_400_000;
+  data.missionMarks.Main = { refreshMs: 0, redeemed: 0, redeemMs: 0, buyMs: 0, attempts: { 1: { base: 5, bonus: 0, atMs: NOW - DAY } } };
+  takeMissions(data, { ...none(), attempts: [{ ...att(1, 7, null), atMs: NOW }] }, charId, name, NOW);
+  assert.equal(count(data, charId, keysTask(data).id), 1, "5 + 3 = 8, then 7: one key");
+  data.missionMarks.Main.attempts!["1"] = { base: 20, bonus: 0, atMs: NOW - 2 * DAY };
+  takeMissions(data, { ...none(), attempts: [{ ...att(1, 20, null), atMs: NOW + 1 }] }, charId, name, NOW + 1);
+  assert.equal(count(data, charId, keysTask(data).id), 2, "capped at 21: 21 → 20");
+});

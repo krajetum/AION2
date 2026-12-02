@@ -172,7 +172,7 @@ pub struct RunDone {
 }
 
 /// A content's attempts left as the game said them (`0c 61`; the player's screenshots of 18:03-18:05 agree): the daily base, the
-/// bonus on top (items), or the time left; a field the game left out keeps its last value.
+/// bonus on top (items), or the time left; the game leaves out the fields at 0 (none here).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Attempts {
@@ -429,6 +429,9 @@ fn set_season(s: &mut State, e: SeasonCounter, now_ms: i64) {
 
 fn attempts(s: &mut State, b: &[u8], now_ms: i64) {
     let (Some(&mask), Some(content)) = (b.get(1), u32_at(b, 2)) else { return };
+    if mask & !0x0d != 0 {
+        return; // a field not known would shift the others
+    }
     let mut i = 6;
     let mut ms_left = None;
     if mask & 1 != 0 {
@@ -448,17 +451,9 @@ fn attempts(s: &mut State, b: &[u8], now_ms: i64) {
         Some(Some(v.value as u32))
     };
     let (Some(base), Some(bonus)) = (field(mask & 4 != 0), field(mask & 8 != 0)) else { return };
-    let was = s.out.attempts.iter().position(|a| a.content == content);
-    let old = was.map(|k| s.out.attempts.remove(k));
-    let keep = |new: Option<u32>, old: Option<u32>| new.or(old);
-    s.out.attempts.push(Attempts {
-        owner: old.as_ref().and_then(|a| a.owner.clone()),
-        content,
-        base: keep(base, old.as_ref().and_then(|a| a.base)),
-        bonus: keep(bonus, old.as_ref().and_then(|a| a.bonus)),
-        ms_left: ms_left.or(old.as_ref().and_then(|a| a.ms_left)),
-        at_ms: now_ms,
-    });
+    // The game leaves out the fields at 0: a record replaces the content's last one whole.
+    let owner = s.out.attempts.iter().position(|a| a.content == content).and_then(|k| s.out.attempts.remove(k).owner);
+    s.out.attempts.push(Attempts { owner, content, base, bonus, ms_left, at_ms: now_ms });
 }
 
 fn wind_breeze(s: &mut State, goods: u32, bought: u32, reset_ms: i64, now_ms: i64) {
@@ -915,11 +910,15 @@ mod tests {
     }
 
     #[test]
-    fn a_field_left_out_keeps_its_value() {
+    fn a_field_left_out_is_none_and_unknown_bits_are_refused() {
+        // The game leaves out the fields at 0 (the other player's Shugo keys came as base 8 alone; the Daily Dungeon's bonus 24
+        // came again unchanged): a field left out is none, which the app reads as 0.
         let mut s = State::default();
         read(&mut s, &hex("0e0c61000c04000000041403"), 1_000); // Nightmare 4 (+20)
-        read(&mut s, &hex("0d0c610004040000000303"), 2_000); // base only: 3
-        assert_eq!(attempt(&s, 4), Some((Some(3), Some(20), None)));
+        read(&mut s, &hex("0d0c610004040000000303"), 2_000); // base only: 3, the bonus used up
+        assert_eq!(attempt(&s, 4), Some((Some(3), None, None)));
+        read(&mut s, &hex("0d0c610014040000000203"), 2_500); // a mask bit not known: the record is left alone
+        assert_eq!(attempt(&s, 4), Some((Some(3), None, None)));
         read(&mut s, &hex("0c115600"), 3_000); // another character
         assert!(s.out.attempts.is_empty());
     }

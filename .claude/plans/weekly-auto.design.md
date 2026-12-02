@@ -182,4 +182,8 @@ mark only · another character → its own mark.
 - 2026-12-02 (T3.4-T3.5): one commit (the task rows used what T3.4 removed); checked in the browser with saved sample
   attempts (the demo meter is never saved, as for T2.3). Chaotic's time left is shown from the entry's number: it doesn't count
   down while you stay in (the game sends it on a change).
+- 2026-12-02 (review of F3): the game leaves out the fields at 0 (the other player's keys as base 8 alone, the Daily Dungeon's
+  bonus 24 resent unchanged): a record replaces the last one whole and a field left out is 0 (a Chaotic time once seen and left
+  out = 0); a mask bit not known refuses the record; Shugo keys used add the daily refills between two readings (+3 a day up to
+  21, the player) so the first key of a day counts; numbers from before today's reset say their day on the task row.
 
