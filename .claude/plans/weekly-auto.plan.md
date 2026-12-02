@@ -1,6 +1,6 @@
 # Weekly tasks ticked by the game
 
-Status: built · Design: weekly-auto.design.md · Type: feature · Planned: 2026-12-02
+Status: building · Design: weekly-auto.design.md · Type: feature · Planned: 2026-12-02
 
 ## Problem
 Only the command purchases tick a weekly task by themselves today. The player wants the shops (Wind Breeze, Abyss, Nightmare),

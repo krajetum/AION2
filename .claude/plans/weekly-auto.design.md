@@ -1,6 +1,6 @@
 # Weekly tasks ticked by the game: design
 
-Status: built · Plan: weekly-auto.plan.md · Designed: 2026-12-02
+Status: building · Plan: weekly-auto.plan.md · Designed: 2026-12-02
 
 ## Overview
 The meter keeps, per character played, this week's purchase totals of the shops it sees (`8e 56` / `8f 56` / `07 8c` / `09 8c`)
@@ -186,4 +186,17 @@ mark only · another character → its own mark.
   bonus 24 resent unchanged): a record replaces the last one whole and a field left out is 0 (a Chaotic time once seen and left
   out = 0); a mask bit not known refuses the record; Shugo keys used add the daily refills between two readings (+3 a day up to
   21, the player) so the first key of a day counts; numbers from before today's reset say their day on the task row.
+
+## Additions (2026-12-02 18:42, the player's recordings and words)
+- Wind Breeze 1209 = Odyle's Character goal confirmed (1 → bought → 1 of 4; 1210 13 → 14 of 16).
+- Morph (D1 out of Deferred): `8b 8d` (a craft's result) carries the recipe's weekly total: u32 at 33 = Morph Odyle per server
+  (32070001), u32 at 37 = per character (32070002) (`morph_2_su_16`: 1 → 2, `morph_2_su_4`: 1 → 2); the meter hands it on as a
+  `ShopCount` of shop `MORPH` 1, the app's `SHOP_GOODS` sends it to "Morph|Odyle Energy" Server / Character (tasks by category
+  and name: two weekly tasks are named "Odyle Energy").
+- Chaotic Outer Reshanta countdown (D2 out of Deferred, the player): the time the game sends on entering counts down on the
+  companion while you are in map 23 with the game running; leaving the map or the game closing stops it (the time left kept);
+  the next time the game sends it, it starts from that.
+- [x] **T4.1** meter Morph totals — `missions.rs`, `missions_frames.hex` — cargo "a Morph craft's weekly totals"
+- [ ] **T4.2** `SHOP_GOODS` Morph + task by category — `domain/missions.ts`, `app/missions.ts` — npm
+- [ ] **T4.3** Chaotic countdown: `chaoticLeft` / `settleChaotic` + `main.ts` + TaskRow live — `domain/missions.ts`, `app/missions.ts`, `main.ts`, `TaskRow.svelte`, `ui/state.svelte.ts` — npm + browser
 

@@ -17,6 +17,8 @@
 //! 09 8c 00 06 <merchant u32> <n u8> n x (<goods u32> <count u32>)               bought at that merchant (Abyss 990001, Nightmare 990003)
 //! 0c 61 00 <mask u8> <content u32> [&1: ms left u64] [&4: base varint] [&8: bonus varint] <u8>   attempts left (sent on a change):
 //!       1 Shugo Festival keys, 4 Nightmare, 13 Chaotic Outer Reshanta (time), 101 Daily Dungeon, 80000001 Ascension Trial
+//! 8b 8d 00 00 01 <recipe u32> .. <u32 at 33> <u32 at 37>                       a Morph craft's result: the recipe's weekly total
+//!       (Morph Odyle 32070001 at 33, per server; 32070002 at 37, per character; recordings of 18:4x, 1 -> 2 each)
 //! 2e 92 <event u32> <len u8> <name> ...                                         an instanced run (or its sub-event) started
 //! 2d 92 <event u32> <state u8> ...                                              its state: 2 running, 3 ended
 //! 84 56 <n u8> n x (<counter u32> <value u32> <ms u64> <steps redeemed u8>)       counters: the redeems' above, season missions
@@ -49,6 +51,8 @@ pub const REDEEM_BURST_MS: i64 = 1_000;
 const MAX_KEPT: usize = 50;
 /// `ShopCount::shop` of the Wind Breeze shop (it names no merchant).
 pub const WIND_BREEZE: u32 = 0;
+/// `ShopCount::shop` of the Morph crafts (goods = the recipe).
+pub const MORPH: u32 = 1;
 /// This week's season trophies (the window's bar).
 pub const TROPHY_COUNTER: u32 = 220_000_100;
 /// A login table this close before `11 56` is the character entering's (113 ms in the 16:00 recordings).
@@ -341,6 +345,10 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
         [0x33, 0x36] => s.waiting_self = false,
         [0x03, 0x8c] => purchase(s, body, now_ms),
         [0x0c, 0x61] => attempts(s, body, now_ms),
+        [0x8b, 0x8d] => {
+            let (Some(recipe), Some(a), Some(b)) = (u32_at(body, 3), u32_at(body, 33), u32_at(body, 37)) else { return };
+            shop_set(s, ShopCount { owner: None, shop: MORPH, goods: recipe, bought: a.max(b), buys: Vec::new(), list_ms: now_ms, reset_ms: 0, at_ms: now_ms });
+        }
         [0x2e, 0x92] => {
             let (Some(event), Some(&len)) = (u32_at(body, 0), body.get(4)) else { return };
             if let Some(name) = body.get(5..5 + len as usize).and_then(|b| std::str::from_utf8(b).ok()) {
@@ -921,6 +929,18 @@ mod tests {
         assert_eq!(attempt(&s, 4), Some((Some(3), None, None)));
         read(&mut s, &hex("0c115600"), 3_000); // another character
         assert!(s.out.attempts.is_empty());
+    }
+
+    #[test]
+    fn a_morph_crafts_weekly_totals() {
+        let mut s = State::default();
+        feed(&mut s, "m16", 20_000);
+        assert_eq!(shop(&s, MORPH, 32_070_001).map(|x| x.0), Some(2), "Morph Odyle per server: 2 of 16");
+        let mut s = State::default();
+        feed(&mut s, "m4", 2_073);
+        assert!(s.out.shop.is_empty(), "the craft's start says nothing");
+        feed_from(&mut s, "m4", 2_073, 20_000);
+        assert_eq!(shop(&s, MORPH, 32_070_002).map(|x| x.0), Some(2), "per character: 2 of 4");
     }
 
     #[test]
