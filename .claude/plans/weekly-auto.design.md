@@ -1,6 +1,6 @@
 # Weekly tasks ticked by the game: design
 
-Status: building · Plan: weekly-auto.plan.md · Designed: 2026-12-02
+Status: built · Plan: weekly-auto.plan.md · Designed: 2026-12-02
 
 ## Overview
 The meter keeps, per character played, this week's purchase totals of the shops it sees (`8e 56` / `8f 56` / `07 8c` / `09 8c`)
