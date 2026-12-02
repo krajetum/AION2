@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalize } from "./save-file.ts";
+import { defaultData, normalize } from "./save-file.ts";
 import { SEED_VERSION } from "./seed.ts";
 import type { Task } from "./types.ts";
 
@@ -75,4 +75,12 @@ test("save file: custom sounds keep each channel's known theme", () => {
   assert.equal(s.soundTheme, "custom");
   assert.deepEqual(s.channelThemes, { cube: "pingy" });
   assert.deepEqual(normalize({ tasks: [], characters: [{ id: "c", name: "Main" }] }).settings.channelThemes, {});
+});
+
+test("save file: following the played character is off by default and in older saves; a kept choice stays", () => {
+  const save = (settings?: object) => normalize({ ...defaultData(), settings });
+  assert.equal(defaultData().settings.followPlaying, false);
+  assert.equal(save({ sumKina: true }).settings.followPlaying, false);
+  assert.equal(save({ followPlaying: true }).settings.followPlaying, true);
+  assert.equal(save({ followPlaying: "yes" }).settings.followPlaying, false);
 });

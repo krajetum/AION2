@@ -67,6 +67,7 @@ export interface Settings {
   radarRange: number;         // its radius, metres
   radarMap: boolean;          // the map under it (else only the dots)
   sumKina: boolean;           // the sidebar's Wallet shows Kina and bound Kina as one total
+  followPlaying: boolean;     // the sidebar shows the character the game says you play (a tick under Character), off by default
   radarRound: boolean;        // round (else square)
   overlayPresets: import("./hud.ts").OverlayPreset[]; // "Edit overlays": six layouts (places, switches, popup sizes), named by the player
   overlayPreset: number;      // the preset last saved or loaded, 0..5
