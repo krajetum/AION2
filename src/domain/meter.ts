@@ -98,6 +98,7 @@ export interface MeterUpdate {
   genus?: GenusRead | null; // your Genus Insight lines, from the same record, and the preset switched to since
   gathers?: Gather[]; // your gathers since the meter started (the last 300)
   wallet?: MeterWallet | null; // your currencies, on their character (src/domain/wallet.ts)
+  missions?: import("./missions.ts").MeterMissions | null; // duty board, redeems, purchases, today's mob Kina (src/domain/missions.ts)
   lostPackets?: number; // thrown away since the start: the parser fell behind (crowded fights)
   demo?: boolean; // browser preview only
 }

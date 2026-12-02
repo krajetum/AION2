@@ -1,0 +1,133 @@
+// Run with: npm test
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { defaultData } from "../domain/save-file.ts";
+import type { MeterMissions } from "../domain/missions.ts";
+import { cleanDutyRewards, cleanMissionMarks, KINA_CAP } from "../domain/missions.ts";
+import { patchTasks, seedTasks } from "../domain/seed.ts";
+import { popUndo } from "../domain/undo.ts";
+import { takeMissions } from "./missions.ts";
+
+const NOW = Date.UTC(2026, 11, 2, 11, 30); // 12:30 in Berlin
+const REFRESH = Date.UTC(2026, 11, 3, 7);  // the board's next refresh
+const board = (redeemed: number, owner: string | null = "Main", refreshMs = REFRESH) => ({ owner, accepted: 5, redeemed, refreshMs, atMs: NOW });
+const none = (): MeterMissions => ({ board: null, redeems: [], purchases: [], kina: null });
+
+function setup() {
+  const data = defaultData();
+  return { data, charId: data.characters[0].id, name: data.characters[0].name };
+}
+const count = (data: ReturnType<typeof defaultData>, charId: string, id: string, i = 0) => data.progress[charId]?.[id]?.counts?.[i] ?? 0;
+
+test("a higher board count steps the duty task; the same board again changes nothing", () => {
+  const { data, charId, name } = setup();
+  assert.equal(name, "Main");
+  const r = takeMissions(data, { ...none(), board: board(2) }, charId, name, NOW);
+  assert.deepEqual(r.ticked.map((t) => t.id), ["daily-1"]);
+  assert.equal(count(data, charId, "daily-1"), 2);
+  assert.equal(takeMissions(data, { ...none(), board: board(2) }, charId, name, NOW + 200).ticked.length, 0);
+  assert.equal(count(data, charId, "daily-1"), 2);
+  takeMissions(data, { ...none(), board: board(3) }, charId, name, NOW + 400);
+  assert.equal(count(data, charId, "daily-1"), 3);
+});
+
+test("an undo of the game's tick stays undone", () => {
+  const { data, charId, name } = setup();
+  takeMissions(data, { ...none(), board: board(1) }, charId, name, NOW);
+  popUndo(data, charId);
+  assert.equal(count(data, charId, "daily-1"), 0);
+  takeMissions(data, { ...none(), board: board(1) }, charId, name, NOW + 200);
+  assert.equal(count(data, charId, "daily-1"), 0);
+});
+
+test("a board past its refresh, another character's or none is not taken", () => {
+  const { data, charId, name } = setup();
+  assert.equal(takeMissions(data, { ...none(), board: board(4, "Main", NOW - 1) }, charId, name, NOW).ticked.length, 0);
+  assert.equal(takeMissions(data, { ...none(), board: board(4, "Alt") }, charId, name, NOW).ticked.length, 0);
+  assert.equal(takeMissions(data, null, charId, name, NOW).ticked.length, 0);
+  assert.equal(count(data, charId, "daily-1"), 0);
+});
+
+test("a new cycle counts from 0 again; never above the goal", () => {
+  const { data, charId, name } = setup();
+  takeMissions(data, { ...none(), board: board(5) }, charId, name, NOW);
+  data.progress[charId]["daily-1"] = { done: false, counts: [0] }; // the app's daily reset
+  takeMissions(data, { ...none(), board: board(1, "Main", REFRESH + 86_400_000) }, charId, name, REFRESH + 1000);
+  assert.equal(count(data, charId, "daily-1"), 1);
+  takeMissions(data, { ...none(), board: board(9, "Main", REFRESH + 86_400_000) }, charId, name, REFRESH + 2000);
+  assert.equal(count(data, charId, "daily-1"), 5);
+});
+
+test("rewards summed per week, each redeem once", () => {
+  const { data, charId, name } = setup();
+  const redeems = [
+    { owner: "Main", kind: "duty" as const, instance: 429, atMs: NOW, gains: [{ code: 930100001, amount: 58_000 }, { code: 503700033, amount: 1 }] },
+    { owner: "Main", kind: "command" as const, instance: 435, atMs: NOW + 1000, gains: [{ code: 930100001, amount: 50_000 }] },
+    { owner: "Alt", kind: "duty" as const, instance: 1, atMs: NOW + 2000, gains: [{ code: 930100001, amount: 9 }] },
+  ];
+  takeMissions(data, { ...none(), redeems }, charId, name, NOW + 3000);
+  takeMissions(data, { ...none(), redeems }, charId, name, NOW + 3200);
+  const [w] = data.dutyRewards.Main;
+  assert.deepEqual({ duties: w.duties, commands: w.commands, gains: w.gains }, { duties: 1, commands: 1, gains: { 930100001: 108_000, 503700033: 1 } });
+});
+
+test("older weeks are dropped past five", () => {
+  const { data, charId, name } = setup();
+  const WEEK = 7 * 86_400_000;
+  const redeems = [0, 1, 2, 3, 4, 5, 6].map((k) => ({ owner: "Main", kind: "duty" as const, instance: k, atMs: NOW - k * WEEK, gains: [] }));
+  takeMissions(data, { ...none(), redeems: redeems.reverse() }, charId, name, NOW + 1000);
+  assert.equal(data.dutyRewards.Main.length, 5);
+  assert.ok(data.dutyRewards.Main[0].weekMs > data.dutyRewards.Main[4].weekMs, "newest first");
+});
+
+test("a command purchase steps its goal by the count; other goods are ignored", () => {
+  const { data, charId, name } = setup();
+  const purchases = [
+    { owner: "Main", merchant: 26771, goods: 0x0de399fd, count: 2, atMs: NOW },
+    { owner: "Main", merchant: 19321, goods: 0x0e4e69c0, count: 1, atMs: NOW },
+    { owner: "Main", merchant: 1, goods: 123, count: 4, atMs: NOW },
+  ];
+  const r = takeMissions(data, { ...none(), purchases }, charId, name, NOW + 100);
+  assert.deepEqual(r.ticked.map((t) => t.id).sort(), ["weekly-30", "weekly-31"]);
+  assert.equal(count(data, charId, "weekly-31"), 2);
+  assert.deepEqual([0, 1, 2, 3].map((i) => count(data, charId, "weekly-30", i)), [0, 0, 0, 1]);
+  takeMissions(data, { ...none(), purchases }, charId, name, NOW + 200);
+  assert.equal(count(data, charId, "weekly-31"), 2, "each purchase once");
+});
+
+test("the Kina count is kept; at the cap the task is ticked once and said", () => {
+  const { data, charId, name } = setup();
+  const kina = (amount: number) => ({ owner: "Main", amount, gameMs: NOW, atMs: NOW });
+  takeMissions(data, { ...none(), board: board(0), kina: kina(8_776) }, charId, name, NOW);
+  assert.equal(data.missionMarks.Main.kina?.amount, 8_776);
+  const r = takeMissions(data, { ...none(), board: board(0), kina: kina(KINA_CAP) }, charId, name, NOW + 100);
+  assert.equal(r.capReached, true);
+  assert.equal(data.progress[charId]["daily-2"].done, true);
+  data.progress[charId]["daily-2"].done = false; // the player unticks it
+  const again = takeMissions(data, { ...none(), board: board(0), kina: kina(KINA_CAP + 5) }, charId, name, NOW + 200);
+  assert.equal(again.capReached, false);
+  assert.equal(data.progress[charId]["daily-2"].done, false);
+});
+
+test("a deleted task is left alone", () => {
+  const { data, charId, name } = setup();
+  data.tasks = data.tasks.filter((t) => t.id !== "daily-1");
+  assert.equal(takeMissions(data, { ...none(), board: board(2) }, charId, name, NOW).ticked.length, 0);
+});
+
+test("seed v5: the command tasks get their goals; a v4 save too", () => {
+  const seeded = seedTasks();
+  assert.deepEqual(seeded.find((t) => t.id === "weekly-30")!.goals!.map((g) => [g.label, g.target]), [["Grey", 5], ["Green", 5], ["Blue", 5], ["Gold", 5]]);
+  assert.deepEqual(seeded.find((t) => t.id === "weekly-31")!.goals!.map((g) => g.target), [12]);
+  const v4 = seeded.map((t) => (t.id === "weekly-30" || t.id === "weekly-31" ? { ...t, goals: undefined } : t));
+  const patched = patchTasks(v4, 4);
+  assert.equal(patched.find((t) => t.id === "weekly-30")!.goals!.length, 4);
+  assert.equal(patched.find((t) => t.id === "weekly-31")!.goals![0].target, 12);
+});
+
+test("the saved rewards and marks are cleaned", () => {
+  assert.deepEqual(cleanDutyRewards({ Main: [{ weekMs: 1, duties: 2, commands: 0, gains: { 930100001: 5, x: 3, 7: "a" } }, null], "": [] }),
+    { Main: [{ weekMs: 1, duties: 2, commands: 0, gains: { 930100001: 5 } }] });
+  assert.deepEqual(cleanMissionMarks({ Main: { refreshMs: 1, redeemed: 2, redeemMs: 3, buyMs: 4, kina: { amount: "x" } }, Bad: { refreshMs: 1 } }),
+    { Main: { refreshMs: 1, redeemed: 2, redeemMs: 3, buyMs: 4 } });
+});
