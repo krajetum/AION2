@@ -247,8 +247,13 @@ TaskRow badge (Optional dimmed), Edit tasks select, Planner labels.
 - [ ] **T7.1** seed defaults + Goal.priority — npm · [ ] **T7.2** TaskRow badge + EditRow select — browser
 
 ## Open questions (part 2)
-- Weekly ids at 0 for Randronirk (6 Abyss, 5 Transcendence, 10 Challenge): the player records a login with a character whose weekly
-  cards differ + screenshots (2026-12-02 15:25). Blocks T5b.1's `confirmed` flags only.
+- Weekly ids still at 0 on both characters recorded (login 15:33 `1796221983` + screenshots): Abyss weekly 2402109 = Hometown
+  (minutes: 9 → 0/1 h), 110 = Bare Minimum (1/5), 111 = Purify (78/200) confirmed; 112-117 (Guardian, Down, Watcher, Argo, Land,
+  Dominator) unknown. Transcendence weekly 2422109-113 all 0. Challenge weekly: {2442109, 113, 114} = {Daeva of Enduring 1/10,
+  Daeva of Glorious 1/3, Shooting for the… 1/2}, the other 7 at 0. Nightmare weekly 2432107 Friends (1/5), 108 Collecting (600),
+  109-111 3 Minutes / Buster / Eternal Rest (steps 1 = redeemed: the login table carries redeemed steps, ADR-7) confirmed. Arena
+  weekly 2412108 Steady Efforts (1/3), 109 Me, Beyond Myself confirmed. Ids not confirmed ship in window order, marked to confirm;
+  each is confirmed when it moves while the player watches the game's window. Totals per tab are right whatever the order within it.
 - `SEASON.start` (for the season's weeks) and `SEASON.end`: config.ts, TO VERIFY.
 
 ## Build changes
