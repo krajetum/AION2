@@ -43,6 +43,8 @@ pub mod genus;
 pub mod currencies;
 /// The arena's line-up (servers and levels of every player of the match).
 pub mod roster;
+/// Duties, commands and the daily mob-Kina counter.
+pub mod missions;
 /// The companion's readers on the parser's frame tap.
 pub mod tap;
 /// Companion: packet loss on the game connection (TCP resends).

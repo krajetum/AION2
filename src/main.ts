@@ -7,6 +7,9 @@ import { allDone } from "./domain/tasks.ts";
 import { CADENCES } from "./domain/types.ts";
 import { charFor, eventsFrom, SUGGEST_MS, type MeterEvent } from "./domain/triggers.ts";
 import { autoTick } from "./app/auto.ts";
+import { takeMissions } from "./app/missions.ts";
+import { KINA_TASK } from "./domain/missions.ts";
+import type { Task } from "./domain/types.ts";
 import { RESET_CONFIG as C } from "./config.ts";
 import { checkNotifications, type Toast } from "./app/notifications.ts";
 import { cueOf, CUE_KEEP_MS } from "./domain/mascot.ts";
@@ -120,6 +123,7 @@ async function main() {
       cum = sample(cum, latest.fight);
       live.track = { ...sampleTrack(track, latest.fight) };
       autoTrack(eventsFrom(last, latest, Date.now()), latest);
+      gameMissions(latest);
       // Entering the game or another character: the shared redeem codes still to use, and who gets the rewards.
       if (!latest.demo) remindCodes(latest.profile?.name);
       // The mascot lives your PvP with you: a cheer for a kill of yours, a sulk when you die (nothing from the first update).
@@ -192,9 +196,33 @@ function autoTrack(evs: MeterEvent[], u: MeterUpdate) {
   const now = Date.now();
   ui.recent = [...ui.recent, ...evs].filter((e) => now - e.atMs <= SUGGEST_MS);
   const char = charFor(ui.data.characters, u.profile?.name);
-  const wasAll = char ? CADENCES.filter((c) => allDone(ui.data, char.id, c)) : [];
-  const ticked = char ? evs.flatMap((ev) => autoTick(ui.data, char.id, ev, entered)) : [];
-  if (!char || !ticked.length) return;
+  if (char) tickedByGame(char, () => evs.flatMap((ev) => autoTick(ui.data, char.id, ev, entered)));
+}
+
+// The duties redeemed, command scrolls bought and the Kina cap (app/missions.ts), on the character played.
+function gameMissions(u: MeterUpdate) {
+  if (u.demo || !u.missions) return;
+  const char = charFor(ui.data.characters, u.profile?.name);
+  let cap = false;
+  const ticked = char ? tickedByGame(char, () => {
+    const got = takeMissions(ui.data, u.missions, char.id, char.name, Date.now()); // saved under the app's name (any case)
+    cap = got.capReached;
+    if (got.changed && !got.ticked.length) save();
+    return got.ticked;
+  }) : [];
+  const s = ui.data.settings;
+  // Said once: the "Ticked by the game" toast names the Kina task when it ticked it.
+  if (cap && !ticked.some((t) => t.id === KINA_TASK) && s.channels.auto?.on && !(s.mutedUntil > Date.now()))
+    toast(s, "Kina cap reached", `${u.profile?.name}: 1,000,000 Kina from mobs today`, ["auto", "check"]);
+  return ticked;
+}
+
+/** Runs ticks the game made for a character and says them: a toast, the status line with Ctrl+Z, the party for a finished list. */
+function tickedByGame(char: { id: string; name: string }, run: () => Task[]): Task[] {
+  const now = Date.now();
+  const wasAll = CADENCES.filter((c) => allDone(ui.data, char.id, c));
+  const ticked = run();
+  if (!ticked.length) return ticked;
   save();
   const s = ui.data.settings, mine = char.id === ui.charId, names = [...new Set(ticked.map((t) => t.name))].join(" · ");
   if (s.channels.auto?.on && !(s.mutedUntil > now)) toast(s, mine ? "Ticked by the game" : `Ticked by the game: ${char.name}`, names, ["auto", "check"]);
@@ -203,6 +231,7 @@ function autoTrack(evs: MeterEvent[], u: MeterUpdate) {
   const finished = CADENCES.filter((c) => !wasAll.includes(c) && allDone(ui.data, char.id, c));
   if (finished.length) celebrate(`${ticks}. Every ${finished.join(" and ")} task is done.`);
   else showStatus(ticks);
+  return ticked;
 }
 
 async function crowdBosses() {

@@ -206,7 +206,7 @@ fn amounts(body: &[u8]) -> BTreeMap<u32, u64> {
 
 /// Every item of a code `wanted` takes in a record: (stack id, code, pieces, where), the id the u32 before `00 <place u16> 00`
 /// (0 when the record starts too close to read it), where the byte after the amount.
-fn stacks(body: &[u8], wanted: impl Fn(u32) -> bool) -> Vec<(u32, u32, u64, u8)> {
+pub(crate) fn stacks(body: &[u8], wanted: impl Fn(u32) -> bool) -> Vec<(u32, u32, u64, u8)> {
     let mut out = Vec::new();
     for i in 4..body.len().saturating_sub(11) {
         let code = u32::from_le_bytes(body[i..i + 4].try_into().unwrap());

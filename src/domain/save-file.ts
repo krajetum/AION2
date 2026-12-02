@@ -12,6 +12,7 @@ import { cleanCollections } from "./pets.ts";
 import { cleanGenusAll } from "./genus.ts";
 import { cleanGathering, emptyGathering } from "./gathering.ts";
 import { cleanWallets } from "./wallet.ts";
+import { cleanDutyRewards, cleanMissionMarks } from "./missions.ts";
 import { patchTasks, SEED_VERSION, seedTasks } from "./seed.ts";
 import type { AppData, Channel, Settings } from "./types.ts";
 
@@ -39,6 +40,8 @@ export function defaultData(): AppData {
     genus: {},
     gathering: emptyGathering(),
     wallets: {},
+    dutyRewards: {},
+    missionMarks: {},
     crafting: emptyCrafting(),
     undo: [],
     install: crypto.randomUUID(),
@@ -135,6 +138,8 @@ export function normalize(raw: any): AppData {
     genus: cleanGenusAll(raw.genus),
     gathering: cleanGathering(raw.gathering),
     wallets: cleanWallets(raw.wallets),
+    dutyRewards: cleanDutyRewards(raw.dutyRewards),
+    missionMarks: cleanMissionMarks(raw.missionMarks),
     crafting: cleanCrafting(raw.crafting),
     undo: Array.isArray(raw.undo) ? raw.undo : [],
     install: typeof raw.install === "string" && raw.install ? raw.install : d.install,

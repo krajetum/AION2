@@ -5,6 +5,8 @@ type Row = [category: string, name: string, goals?: Goal[], extra?: Partial<Task
 
 const levels: Goal[] = [{ label: "Level", target: 50, step: 5 }];
 const vp = (v: number, p: number): Goal[] => [{ label: "Wins", target: v }, { label: "Entries", target: p }];
+// The Abyss Command Merchant's four rarities, 5 of each a week (the player, 2026-12-02).
+const COMMAND_RARITIES: Goal[] = ["Grey", "Green", "Blue", "Gold"].map((label) => ({ label, target: 5 }));
 
 const DAILY_DUNGEON_NOTE = "Entries shared: Daeva Bio-Research Base, Odylium Repository, Crobakhi's Secret Depository (Bound Kina by clear points, since 2026-11-25)";
 
@@ -45,8 +47,8 @@ const SEED: Record<Cadence, Row[]> = {
     ["Season Quests", "Elyos Kill Altgard", levels],
     ["Buy", "Odyle Energy (Wind Breeze Shop)", [{ target: 20 }]],
     ["Buy", "Soul Crystal (Wind Breeze Shop)", [{ target: 1000 }]],
-    ["Buy", "Abyss Command Stones (Abyss Command Merchant)"],
-    ["Buy", "Command Algard Quest Scroll (Command Merchant)"],
+    ["Buy", "Abyss Command Stones (Abyss Command Merchant)", COMMAND_RARITIES, { note: "Ticked when bought with the companion running" }],
+    ["Buy", "Command Algard Quest Scroll (Command Merchant)", [{ target: 12 }], { note: "Ticked when bought with the companion running" }],
     ["Buy", "Soul Codex (Nightmare Shop)", [{ target: 5 }]],
     ["Buy", "Soul Codex Reset (Nightmare Shop)", [{ target: 3 }]],
     ["Buy", "Potential Stone (Abyss Shop)", [{ target: 2 }]],
@@ -73,7 +75,7 @@ export function seedTasks(): Task[] {
 }
 
 /** Save-file version the seed matches: older saves get `patchTasks`. */
-export const SEED_VERSION = 4;
+export const SEED_VERSION = 5;
 
 /** Notes the patch of 2026-11-18 changed: the old seed text → the new one (a note the player edited stays). */
 const NOTES_V3: Record<string, string> = {
@@ -84,9 +86,11 @@ const NOTES_V3: Record<string, string> = {
 /** The seed's changes since a save's version, so saves made before them get them too (once: a task the
  *  player deleted stays deleted). 2: the Sanctuary came out (2026-11-04) and Chaotic Outer Reshanta was added.
  *  3: Ludra Easy and Bound Kina from field mobs (2026-11-18), two notes.
- *  4: the event Sanctuary Corroded Decontamination Facility and the shared daily dungeon entries (2026-11-25). */
+ *  4: the event Sanctuary Corroded Decontamination Facility and the shared daily dungeon entries (2026-11-25).
+ *  5: the command tasks' goals, ticked when bought (2026-12-02). */
 export function patchTasks(tasks: Task[], version: number): Task[] {
-  if (version >= 4) return tasks;
+  if (version >= 5) return tasks;
+  if (version >= 4) return commandGoals(tasks);
   const seed = (name: string) => seedTasks().find((t) => t.name === name)!;
   let out = tasks;
   if (version < 2) {
@@ -106,7 +110,17 @@ export function patchTasks(tasks: Task[], version: number): Task[] {
       ?? Math.max(-1, ...weekly.map((t) => t.order));
     out = [...out, { ...seed("Corroded Decontamination Facility"), id: "weekly-corroded-event", order: after + 0.25 }];
   }
-  return out;
+  return commandGoals(out);
+}
+
+/** v5: the two command tasks get their goals and note where the player gave them none (by name: older saves have
+ *  them under other ids, tasks added since took ids in the middle of the weekly list). */
+function commandGoals(tasks: Task[]): Task[] {
+  const seeded = seedTasks().filter((x) => x.cadence === "weekly" && x.name.includes("Command") && x.goals);
+  return tasks.map((t) => {
+    const s = t.cadence === "weekly" && !t.goals?.length ? seeded.find((x) => x.name === t.name) : undefined;
+    return s ? { ...t, goals: s.goals, note: t.note ?? s.note } : t;
+  });
 }
 
 /** Id of the seeded Cloud Merchant task (used for the hourly reminder). */

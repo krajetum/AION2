@@ -11,6 +11,11 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { Progress } from "$lib/components/ui/progress/index.js";
+  import Fold from "$lib/components/app/Fold.svelte";
+  import { RESET_CONFIG } from "../../config.ts";
+  import { DUTY_TASK, itemName, KINA_CAP, KINA_TASK, kinaToday } from "../../domain/missions.ts";
+  import { lastBoundary } from "../../domain/time.ts";
+  import { num } from "../format.ts";
 
   let { t, hint = "" }: { t: Task; hint?: string } = $props();
 
@@ -30,6 +35,12 @@
       if (checked) react(ui.data.settings);
     });
   }
+  // Ticked by the game (domain/missions.ts): today's mob Kina toward the cap, and what the redeemed duties gave by week.
+  const me = $derived(ui.data.characters.find((c) => c.id === ui.charId)?.name ?? "");
+  const kina = $derived(t.id === KINA_TASK ? kinaToday(ui.data.missionMarks[me], ui.now) : null);
+  const weeks = $derived(t.id === DUTY_TASK ? ui.data.dutyRewards[me] ?? [] : []);
+  const thisWeek = $derived(lastBoundary("weekly", ui.now, RESET_CONFIG));
+  const weekName = (ms: number) => ms >= thisWeek ? "This week" : `Week of ${new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
   const step = (i: number, dir: 1 | -1) => act(() => track(t.id, () => stepCount(ui.data, ui.charId, t.id, i, dir)));
 </script>
 
@@ -46,4 +57,14 @@
           onchange={(e) => commit(e, (x) => track(t.id, () => setCount(ui.data, ui.charId, t.id, i, +x)), () => count(i))}>
         <span class="pr-1 pl-1 tabular-nums">/ {g.target}</span>
         <Button variant="ghost" size="icon-sm" aria-label="Increase {name}" onclick={() => step(i, 1)}>+</Button></div>
-      <Progress value={Math.min(100, (v / g.target) * 100)} class="h-1 {v >= g.target ? '[&>[data-slot=progress-indicator]]:bg-hps' : ''}" /></div>{/each}</div>{/if}</div>
+      <Progress value={Math.min(100, (v / g.target) * 100)} class="h-1 {v >= g.target ? '[&>[data-slot=progress-indicator]]:bg-hps' : ''}" /></div>{/each}</div>{/if}
+  {#if kina != null}<div class="flex w-56 flex-col gap-1.5 text-xs {kina >= KINA_CAP ? 'text-hps' : 'text-muted-foreground'}" title="Bound Kina from mobs today, as the game counts it toward the daily cap (not the Abyss, not dungeons)">
+      <span class="tabular-nums"><span class="text-sm text-foreground">{num(kina)}</span> / {num(KINA_CAP)} Kina from mobs</span>
+      <Progress value={Math.min(100, (kina / KINA_CAP) * 100)} class="h-1.5 {kina >= KINA_CAP ? '[&>[data-slot=progress-indicator]]:bg-hps' : ''}" /></div>{/if}
+  {#if weeks.length}<div class="basis-full">
+      <Fold title="Rewards from duties and commands" note={weeks[0].weekMs >= thisWeek ? `this week: ${weeks[0].duties} duties · ${weeks[0].commands} commands` : "none this week"}>
+        {#each weeks as w (w.weekMs)}<div class="mt-2 first:mt-0">
+            <div class="text-xs font-medium text-muted-foreground">{weekName(w.weekMs)} · {w.duties} duties · {w.commands} commands</div>
+            <div class="mt-1 grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-4 text-sm">
+              {#each Object.entries(w.gains).sort((a, b) => b[1] - a[1]) as [code, n] (code)}<div class="flex justify-between gap-2 border-b border-border/40 py-0.5"><span class="truncate">{itemName(code)}</span><span class="tabular-nums">{num(n)}</span></div>{/each}</div></div>{/each}
+      </Fold></div>{/if}</div>
