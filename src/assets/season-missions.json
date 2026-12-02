@@ -20,6 +20,7 @@
    "tab": "Abyss",
    "cadence": "weekly",
    "name": "Purify Reshanta",
+   "task": "Defeat monsters",
    "confirmed": true,
    "steps": [
     { "target": 200, "trophies": 110, "coins": 200, "ap": 360 },
@@ -49,6 +50,7 @@
    "tab": "Abyss",
    "cadence": "weekly",
    "name": "Down to the Last One",
+   "task": "Win sieges",
    "confirmed": false,
    "steps": [
     { "target": 1, "trophies": 140, "coins": 260, "ap": 450 }
@@ -59,7 +61,7 @@
    "tab": "Abyss",
    "cadence": "weekly",
    "name": "Hometown of My Heart",
-   "task": "Spend {n} in the Abyss",
+   "task": "Spend time in the Abyss",
    "unit": "minutes",
    "confirmed": true,
    "steps": [
@@ -176,6 +178,7 @@
    "tab": "Abyss",
    "cadence": "season",
    "name": "Coins to Make Me Shine",
+   "task": "Earn Abyss Points",
    "confirmed": true,
    "steps": [
     { "target": 50000, "trophies": 300, "coins": 750, "ap": 1500 },
@@ -213,6 +216,7 @@
    "tab": "Arena",
    "cadence": "weekly",
    "name": "Me, Beyond Myself",
+   "task": "Win Arena matches",
    "confirmed": true,
    "steps": [
     { "target": 1, "trophies": 230, "coins": 510, "ap": 900 },
@@ -225,6 +229,7 @@
    "tab": "Arena",
    "cadence": "weekly",
    "name": "Steady Efforts",
+   "task": "Play Arena matches",
    "confirmed": true,
    "steps": [
     { "target": 3, "trophies": 140, "coins": 260, "ap": 450 },
@@ -237,6 +242,7 @@
    "tab": "Arena",
    "cadence": "season",
    "name": "Gambler's Path",
+   "task": "Play Arena matches",
    "confirmed": true,
    "steps": [
     { "target": 30, "trophies": 200, "coins": 500, "ap": 1000 },
@@ -249,6 +255,7 @@
    "tab": "Arena",
    "cadence": "season",
    "name": "Reaper of the Arena",
+   "task": "Win Arena matches",
    "confirmed": true,
    "steps": [
     { "target": 20, "trophies": 400, "coins": 1000, "ap": 2000 },
@@ -261,6 +268,7 @@
    "tab": "Arena",
    "cadence": "season",
    "name": "Piercing the Enemy's Heart",
+   "task": "Defeat enemies in the Arena",
    "confirmed": true,
    "steps": [
     { "target": 50, "trophies": 300, "coins": 840, "ap": 1500 },
@@ -274,6 +282,7 @@
    "tab": "Arena",
    "cadence": "season",
    "name": "Missed by a Hair",
+   "task": "Assist in Arena kills",
    "confirmed": true,
    "steps": [
     { "target": 10, "trophies": 250, "coins": 700, "ap": 1200 },
@@ -286,6 +295,7 @@
    "tab": "Arena",
    "cadence": "season",
    "name": "I Don't Fear Death",
+   "task": "Die in the Arena",
    "confirmed": true,
    "steps": [
     { "target": 20, "trophies": 150, "coins": 420, "ap": 760 }
@@ -296,6 +306,7 @@
    "tab": "Transcendence",
    "cadence": "weekly",
    "name": "Way of the Transcended",
+   "task": "Clear Transcendence",
    "confirmed": false,
    "steps": [
     { "target": 3, "trophies": 360, "coins": 1300, "ap": 0 },
@@ -330,6 +341,7 @@
    "tab": "Transcendence",
    "cadence": "weekly",
    "name": "Time to Go Home",
+   "task": "Defeat mini-bosses",
    "confirmed": false,
    "steps": [
     { "target": 10, "trophies": 270, "coins": 1000, "ap": 0 }
@@ -340,6 +352,7 @@
    "tab": "Transcendence",
    "cadence": "weekly",
    "name": "Toward Greater Power",
+   "task": "Extract and transmute arcana",
    "confirmed": false,
    "steps": [
     { "target": 10, "trophies": 90, "coins": 340, "ap": 0 },
@@ -351,6 +364,7 @@
    "tab": "Transcendence",
    "cadence": "season",
    "name": "Deus Research Base Stage 1",
+   "task": "Clear Deus Research Base stage 1",
    "confirmed": true,
    "steps": [
     { "target": 1, "trophies": 100, "coins": 250, "ap": 0 },
@@ -363,6 +377,7 @@
    "tab": "Transcendence",
    "cadence": "season",
    "name": "Deus Research Base Stage 2",
+   "task": "Clear Deus Research Base stage 2",
    "confirmed": true,
    "steps": [
     { "target": 1, "trophies": 200, "coins": 500, "ap": 0 },
@@ -375,6 +390,7 @@
    "tab": "Transcendence",
    "cadence": "season",
    "name": "Deus Research Base Stage 3",
+   "task": "Clear Deus Research Base stage 3",
    "confirmed": true,
    "steps": [
     { "target": 1, "trophies": 350, "coins": 880, "ap": 0 },
@@ -387,6 +403,7 @@
    "tab": "Transcendence",
    "cadence": "season",
    "name": "Deus Research Base Stage 4",
+   "task": "Clear Deus Research Base stage 4",
    "confirmed": true,
    "steps": [
     { "target": 1, "trophies": 500, "coins": 1200, "ap": 0 },
@@ -399,6 +416,7 @@
    "tab": "Transcendence",
    "cadence": "season",
    "name": "Shattered Arkanis Stage 1",
+   "task": "Clear Shattered Arkanis stage 1",
    "confirmed": true,
    "steps": [
     { "target": 1, "trophies": 100, "coins": 250, "ap": 0 },
@@ -411,6 +429,7 @@
    "tab": "Transcendence",
    "cadence": "season",
    "name": "Shattered Arkanis Stage 2",
+   "task": "Clear Shattered Arkanis stage 2",
    "confirmed": true,
    "steps": [
     { "target": 1, "trophies": 200, "coins": 500, "ap": 0 },
@@ -423,6 +442,7 @@
    "tab": "Transcendence",
    "cadence": "season",
    "name": "Shattered Arkanis Stage 3",
+   "task": "Clear Shattered Arkanis stage 3",
    "confirmed": true,
    "steps": [
     { "target": 1, "trophies": 350, "coins": 880, "ap": 0 },
@@ -435,6 +455,7 @@
    "tab": "Transcendence",
    "cadence": "season",
    "name": "Shattered Arkanis Stage 4",
+   "task": "Clear Shattered Arkanis stage 4",
    "confirmed": true,
    "steps": [
     { "target": 1, "trophies": 500, "coins": 1200, "ap": 0 },
@@ -458,6 +479,7 @@
    "tab": "Nightmare",
    "cadence": "weekly",
    "name": "Collecting Dream Shards",
+   "task": "Collect dream fragments",
    "confirmed": true,
    "steps": [
     { "target": 1000, "trophies": 90, "coins": 200, "ap": 0 },
@@ -639,7 +661,7 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Daeva of Enduring Deeds",
-   "task": "Gather {n} Odyle in Abyss",
+   "task": "Gather Odyle in the Abyss",
    "confirmed": true,
    "steps": [
     { "target": 10, "trophies": 140, "coins": 260, "ap": 2000 },
@@ -652,7 +674,7 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Shooting for the Officers",
-   "task": "Kill [1-5 Star Officer] {n} time{s}",
+   "task": "Kill 1-5 Star Officers",
    "confirmed": true,
    "steps": [
     { "target": 2, "trophies": 180, "coins": 400, "ap": 400 },
@@ -672,7 +694,7 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Daeva of Glorious Deeds",
-   "task": "Complete {n} Abyss commands",
+   "task": "Complete Abyss commands",
    "confirmed": true,
    "steps": [
     { "target": 3, "trophies": 140, "coins": 260, "ap": 2000 },
@@ -685,7 +707,7 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Daeva of Extraordinary Deeds",
-   "task": "Defeat {n} Abyss boss monster{s}",
+   "task": "Defeat Abyss boss monsters",
    "confirmed": false,
    "steps": [
     { "target": 1, "trophies": 140, "coins": 260, "ap": 2000 },
@@ -698,7 +720,7 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Daeva's Book",
-   "task": "Participate in Battlefield {n} time{s}",
+   "task": "Take part in the Battlefield",
    "confirmed": false,
    "steps": [
     { "target": 1, "trophies": 140, "coins": 260, "ap": 6000 },
@@ -711,7 +733,7 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Hatched Bird",
-   "task": "Clear Ascension Trial {n} time{s}",
+   "task": "Clear the Ascension Trial",
    "confirmed": true,
    "steps": [
     { "target": 1, "trophies": 140, "coins": 300, "ap": 0 },
@@ -724,7 +746,7 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Baptism of Fire",
-   "task": "Kill [First-Class to Ninth-Class …] {n} time{s}",
+   "task": "Kill First- to Ninth-Class soldiers",
    "confirmed": true,
    "steps": [
     { "target": 6, "trophies": 140, "coins": 300, "ap": 200 },
@@ -744,7 +766,7 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Pride of Asmodae",
-   "task": "Kill {n} Elyos players in Verteron",
+   "task": "Kill Elyos players in Verteron",
    "confirmed": false,
    "steps": [
     { "target": 5, "trophies": 160, "coins": 350, "ap": 2000 },
@@ -764,7 +786,7 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Marching Beneath",
-   "task": "Kill {n} Elyos players in Altgard",
+   "task": "Kill Elyos players in Altgard",
    "confirmed": false,
    "steps": [
     { "target": 5, "trophies": 160, "coins": 350, "ap": 2000 },
@@ -784,7 +806,7 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Festival-Loving Daeva",
-   "task": "Participate in Shugo Festival {n} time{s}",
+   "task": "Take part in the Shugo Festival",
    "confirmed": true,
    "steps": [
     { "target": 3, "trophies": 0, "coins": 100, "ap": 20000 },
@@ -821,6 +843,7 @@
    "tab": "Challenge",
    "cadence": "season",
    "name": "Tower of Trials",
+   "task": "Score in the Tower of Trials",
    "confirmed": true,
    "steps": [
     { "target": 1, "trophies": 100, "coins": 280, "ap": 0 },

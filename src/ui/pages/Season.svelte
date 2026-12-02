@@ -102,7 +102,7 @@
         <Table.Cell class="whitespace-normal"><span class="font-medium" title="Quest id {s.card.id}">{title(s)}</span>
           {#if s.ready}<Badge class="ml-1">Ready</Badge>{/if}
           {#if "confirmed" in s.card && !s.card.confirmed}<Badge variant="outline" class="ml-1 text-muted-foreground" title="Placed by the window's order: it moves to its card once the game counts it">to confirm</Badge>{/if}
-          {@const task = taskText(s.card, s.done)}{#if task || !steps}<small class="block text-xs text-muted-foreground">{task ?? ""}{#if !steps}not in the {SEASON.name} data: outside the totals{/if}</small>{/if}</Table.Cell>
+          {@const task = taskText(s.card)}{#if task || !steps}<small class="block text-xs text-muted-foreground">{task ?? ""}{#if !steps}not in the {SEASON.name} data: outside the totals{/if}</small>{/if}</Table.Cell>
         <Table.Cell class="tabular-nums">{progress(s)}</Table.Cell>
         <Table.Cell>{#if steps}<span class="inline-flex flex-wrap items-center gap-[3px]" aria-label="{s.done} of {steps.length} steps redeemed">
           {#each steps as st, k}<span class="size-3 rounded-sm border {k < s.done ? 'border-primary bg-primary' : k === s.done && s.ready ? 'border-primary bg-primary/30' : 'border-input'}" title="Step {k + 1}: {valueText(s.card, st.target)} · {rewards(st)}"></span>{/each}

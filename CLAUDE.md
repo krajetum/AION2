@@ -49,7 +49,7 @@ Layers, dependencies pointing inward: `domain` ← `app` ← `ui` / `infra`; `ma
     (`isSeasonId`: `24 T C 1NN 00`, T tab 0-4 Abyss / Arena / Transcendence / Nightmare / Challenge, C 1 season / 2 weekly; `TROPHY_COUNTER`
     220000100 = this week's trophies) kept per character name (`AppData.seasonMissions`, `SeasonKept`: id → [value, steps redeemed, game ms],
     `off` = cards not counted, `cleanSeasonMissions`); the season's data file `src/assets/season-missions.json` (Season 1: 35 season + 31 weekly
-    cards, name, steps = target / trophies / coins / AP, `task` = what the quest asks in the game's words (`{n}` / `{s}`, `taskText`: the next step's target; only the Challenge weeklies and Hometown so far, the rest show none), `confirmed: false` = id placed by the window's order, `exactTotals` = the old sheet's card
+    cards, name, steps = target / trophies / coins / AP, `task` = what the quest asks as one neutral line without the amount (`taskText`; 34 of 66 so far, from the player's screenshots, the rest show none), `confirmed: false` = id placed by the window's order, `exactTotals` = the old sheet's card
     totals where the window's "1.0K" rounds; transcribed from the player's screenshots, `.claude/plans/season1-rewards.md`; a new season = a new
     file, by hand) → `loadSeason` (shape checked), `fileFor` (only while `SEASON.name` matches and before `SEASON.end`), `cardsFor` (an id the
     file lacks = "Tab · Season · card n", outside the totals), `cardStates` (a weekly counter from before the weekly reset counts 0; `ready` =
