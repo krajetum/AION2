@@ -139,3 +139,16 @@ test("goal priority clamped 1-3 on load", () => {
   assert.deepEqual(goals.map((g) => g.priority), [3, undefined, undefined, 2]);
   assert.equal(goals.some((g) => "priority" in g && g.priority === undefined), false, "no empty key");
 });
+
+test("seed v7: the run and key tasks get their weekly goals where they have none; a player's stay", () => {
+  const goal = (tasks: Task[], n: string) => tasks.find((t) => t.cadence === "weekly" && t.name === n)!.goals;
+  const want = { "Daily Dungeon": [{ target: 14 }], "Nightmare Tickets": [{ label: "Runs", target: 14 }], "Shugo Keys": [{ target: 21 }], "Ascension Trial": [{ target: 3 }] };
+  for (const [n, g] of Object.entries(want)) assert.deepEqual(goal(seedTasks(), n), g, `fresh: ${n}`);
+  const v6 = seedTasks().map((t) => (t.name in want ? { ...t, goals: undefined } : t));
+  v6.find((t) => t.name === "Shugo Keys")!.goals = [{ target: 15 }]; // the player's
+  const out = patchTasks(v6, 6);
+  assert.deepEqual(goal(out, "Daily Dungeon"), [{ target: 14 }]);
+  assert.deepEqual(goal(out, "Shugo Keys"), [{ target: 15 }]);
+  assert.equal(out.find((t) => t.name === "Nightmare Tickets")!.note, "1x under 1 min", "notes stay");
+  assert.equal(SEED_VERSION, 7);
+});
