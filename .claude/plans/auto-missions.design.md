@@ -337,4 +337,11 @@ load"; `app/tasks.test.ts` "a goal's priority kept, and across a goals edit"; br
   only while they are the old seed's (Odyle 20, Soul Codex 5, Potential Stone 2, Morph Odyle none); goals the player changed keep
   theirs, with the seed's goal priorities by label (else place) where unset. Tasks matched by category + name (two "Odyle
   Energy": Buy and Morph).
+- 2026-12-02 (review): F5a's "the meter SHALL send the redeem (mission id, time), once" is met as ADR-7 has it: the redeem adds
+  its step in the meter (after its 1 s burst, and not when the game's own counter for that card came within it), no separate
+  redeem event. A login table no longer waits for the self record by itself: its counters get no owner for 2 s (a login's
+  `11 56` comes within them), so a table sent mid-session can't stop every owner until the next login. Kept counters are
+  written under the save's existing name in any case. Accepted as they are: the v6 Odyle goals turn a Wind Breeze task ticked
+  to 20 this week undone until the weekly reset (once); `fileFor` reads `SEASON.end` as UTC midnight (the reset time zone's
+  is an hour later in Berlin); whole ≠ done + left on cards with an exact total (ADR-10).
 

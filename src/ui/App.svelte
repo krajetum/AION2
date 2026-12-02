@@ -56,7 +56,6 @@
   import { winterNow } from "./winter.ts";
   import { doneHere, GROUPS, tabFromHash, ui, type Tab } from "./state.svelte.ts";
 
-
   const s = $derived(ui.data.settings);
   // The winter theme (1 December to 6 January): the palette in app.css follows `data-season` on <html>.
   const winter = $derived(s.winterTheme && winterActive(winterNow(ui.now)));
@@ -108,6 +107,9 @@
   const detected = $derived(playing ? ui.data.characters.find((c) => sameName(c.name, playing)) : undefined);
   // The selected character's currencies and Odyle energy as last seen (src/domain/wallet.ts).
   const selName = $derived(ui.data.characters.find((c) => c.id === ui.charId)?.name ?? "");
+  // The Season badge: coins still possible, worked out once a minute (the weeks left need Intl loops).
+  const seasonMinute = $derived(Math.floor(ui.now / 60_000));
+  const seasonLeft = $derived.by(() => { void seasonMinute; return seasonView(keptFor(ui.data, selName, ui.meter).kept, Date.now()).totals.all.left.coins; });
   const picked = $derived(pickWallet(ui.data.wallets, selName, playing));
   const wallet = $derived(picked?.wallet);
   // Abyss Points gained since the daily reset, by where they came from (click the row).
@@ -160,7 +162,7 @@
     if (t === "arena") return ui.data.arena.matches.length ? num(ui.data.arena.matches.length) : "";
     if (t === "plan") return plan ? `${Math.ceil(planLeft(plan, ui.now))}m` : "";
     if (t === "season") {
-      const left = seasonView(keptFor(ui.data, selName, ui.meter).kept, ui.now).totals.all.left.coins;
+      const left = seasonLeft;
       if (!left) return "";
       return left >= 10_000 ? Math.round(left / 1000) + "k" : num(left);
     }

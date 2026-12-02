@@ -3,7 +3,11 @@ import type { AppData } from "../domain/types.ts";
 import type { MeterSeason } from "../domain/missions.ts";
 import type { SeasonKept } from "../domain/season.ts";
 
-const keptOf = (data: AppData, name: string): SeasonKept => (data.seasonMissions[name] ??= { atMs: 0, counters: {}, off: [] });
+/** The character's kept counters: the save's entry for its name in any case (as the page reads it), else a new one. */
+function keptOf(data: AppData, name: string): SeasonKept {
+  const key = Object.keys(data.seasonMissions).find((k) => k.trim().toLowerCase() === name.trim().toLowerCase()) ?? name;
+  return (data.seasonMissions[key] ??= { atMs: 0, counters: {}, off: [] });
+}
 
 /** The game's season counters into the save, under the app's character `name` (the meter's owner in any case); another
  *  character's or an unowned table is left. True when something changed (then `atMs` = now). Never called on the demo meter. */

@@ -45,3 +45,13 @@ test("saved season missions cleaned on load", () => {
 test("the wallet shows the Season Oath Coins", () => {
   assert.equal(CURRENCIES.find((c) => c.code === 930_100_019)?.name, "Season Oath Coins");
 });
+
+test("review: counters and Counted go to the save's existing name in any case", () => {
+  const data = defaultData();
+  data.seasonMissions.kiizune = { atMs: 1, counters: {}, off: [] };
+  takeSeasonMissions(data, season("Kiizune", [[240111000, 5, 0, NOW]]), "Kiizune", NOW);
+  setCardCounted(data, "KIIZUNE", 240111000, false);
+  assert.deepEqual(Object.keys(data.seasonMissions), ["kiizune"]);
+  assert.deepEqual(data.seasonMissions.kiizune.counters[240111000], [5, 0, NOW]);
+  assert.deepEqual(data.seasonMissions.kiizune.off, ["240111000"]);
+});
