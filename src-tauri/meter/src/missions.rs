@@ -23,7 +23,7 @@
 //! not known too: 930100023 at 12:17). A redeem is handed on once its burst is over.
 //! `a6 ff` rose with each field kill's bound Kina (8,473 -> 8,776 like the bag's +303) and never in the Abyss.
 //! Season missions (recordings 13:55-16:06): the counters of ids `24 T C 1NN 00` (`is_season_id`, the cards) and this week's
-//! trophies (220000100), each with its game time; a redeem adds a step until the game's next counter for it says its own.
+//! trophies (220000100), each with its game time; a redeem adds a step after its burst unless the game's counter for it came then.
 //! What is read gets the character played when it is next taken (`latest`); entering the world (`11 56`) drops the board, the
 //! Kina counter and the season counters of the character before (not a login table read just before it: the new character's).
 
@@ -169,6 +169,10 @@ struct State {
     waiting_self: bool,
     /// When the last login table came (`83 56`, read just before `11 56`).
     table_ms: Option<i64>,
+    /// When each season counter last came live (`84 56`): a redeem with one within its burst is already in it.
+    counter_ms: BTreeMap<u32, i64>,
+    /// Season steps redeemed (`86 56`), waiting for the end of their burst.
+    season_redeems: Vec<(u32, i64)>,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -198,7 +202,9 @@ pub fn latest(profile: Option<&str>, now_ms: i64) -> Option<Missions> {
         }
         s.out.redeems.iter_mut().for_each(|r| own(&mut r.owner));
         s.out.purchases.iter_mut().for_each(|p| own(&mut p.owner));
-        if let Some(x) = s.out.season.as_mut() {
+        // A login table is the character entering's: no owner until its `11 56` (then the self record), or the moment passed.
+        let table_fresh = s.table_ms.is_some_and(|t| now_ms - t <= TABLE_BEFORE_ENTER_MS);
+        if let Some(x) = s.out.season.as_mut().filter(|_| !table_fresh) {
             own(&mut x.owner);
         }
     }
@@ -248,15 +254,12 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
                 }
                 s.out.season = Some(SeasonCounters { owner: None, at_ms: now_ms, counters: list });
                 s.table_ms = Some(now_ms);
-                s.waiting_self = true;
+                s.counter_ms.clear();
             }
         }
         [0x86, 0x56] => {
-            if let (Some(id), Some(x)) = (u32_at(body, 2), s.out.season.as_mut()) {
-                if let Some(c) = x.counters.iter_mut().find(|c| c.id == id && is_season_id(id)) {
-                    c.steps = c.steps.saturating_add(1);
-                    x.at_ms = now_ms;
-                }
+            if let Some(id) = u32_at(body, 2).filter(|id| is_season_id(*id)) {
+                s.season_redeems.push((id, now_ms));
             }
         }
         [0x1b, 0x56] => bag(s, body, now_ms),
@@ -299,6 +302,7 @@ fn set_season(s: &mut State, e: SeasonCounter, now_ms: i64) {
         return;
     }
     let x = s.out.season.get_or_insert_with(|| SeasonCounters { owner: None, at_ms: now_ms, counters: Vec::new() });
+    s.counter_ms.insert(e.id, now_ms);
     match x.counters.iter_mut().find(|c| c.id == e.id) {
         Some(c) => *c = e,
         None => x.counters.push(e),
@@ -380,6 +384,20 @@ fn push<T>(list: &mut Vec<T>, x: T) {
 
 /// Redeems whose burst is over: what they gave and whose they were.
 fn settle(s: &mut State, now_ms: i64) {
+    // A season step redeemed: +1 unless the game's own counter for it came within its burst (it says the steps itself).
+    let (ready, wait): (Vec<(u32, i64)>, Vec<(u32, i64)>) = std::mem::take(&mut s.season_redeems).into_iter().partition(|r| now_ms - r.1 > REDEEM_BURST_MS);
+    s.season_redeems = wait;
+    for (id, at) in ready {
+        if s.counter_ms.get(&id).is_some_and(|t| (t - at).abs() <= REDEEM_BURST_MS) {
+            continue;
+        }
+        if let Some(x) = s.out.season.as_mut() {
+            if let Some(c) = x.counters.iter_mut().find(|c| c.id == id) {
+                c.steps = c.steps.saturating_add(1);
+                x.at_ms = now_ms;
+            }
+        }
+    }
     // Purchases: those whose burst brought a scroll in the bag; the rest were not bought.
     let (ready, wait): (Vec<Purchase>, Vec<Purchase>) = std::mem::take(&mut s.buying).into_iter().partition(|p| now_ms - p.at_ms > REDEEM_BURST_MS);
     s.buying = wait;
@@ -587,14 +605,38 @@ mod tests {
     fn a_redeem_adds_a_step_once_and_a_later_counter_wins() {
         let mut s = State::default();
         feed(&mut s, "o", 163_672);
-        // `86 56 00 00 <id> 01` (the 13:55 recording's layout, written by hand): Collecting Dream Shards' first step.
+        // `86 56 00 00 <id> 01` (the 13:55 recording's layout, written by hand): Collecting Dream Shards' first step,
+        // counted once its burst is over and no counter for it came then.
         read(&mut s, &hex("0a86560000301a7f0e01"), 170_000);
+        assert_eq!(counter(&s, 243_210_800), Some((0, 0)), "not before its burst is over");
+        settle(&mut s, 171_100);
         assert_eq!(counter(&s, 243_210_800), Some((0, 1)));
         read(&mut s, &hex("0a865600009999999901"), 170_100); // an id that is no card: nothing
         assert_eq!(counter(&s, 243_210_800), Some((0, 1)));
         // The game's next counter for it says its own steps: it stands.
         read(&mut s, &hex("18845601301a7f0ee8030000000000000000000000"), 171_000);
         assert_eq!(counter(&s, 243_210_800), Some((1_000, 0)));
+    }
+
+    #[test]
+    fn a_redeem_whose_counter_came_with_it_is_not_counted_twice() {
+        // The game's counter with the new steps a moment before the redeem: it already says them.
+        let mut s = State::default();
+        feed(&mut s, "o", 163_672);
+        read(&mut s, &hex("18845601301a7f0ee8030000000000000000000001"), 170_000);
+        read(&mut s, &hex("0a86560000301a7f0e01"), 170_050);
+        settle(&mut s, 172_000);
+        assert_eq!(counter(&s, 243_210_800), Some((1_000, 1)));
+    }
+
+    #[test]
+    fn a_table_mid_session_gets_an_owner_once_the_moment_is_over() {
+        let _one = SHARED.lock();
+        *STATE.lock() = Some(State::default());
+        feed(STATE.lock().as_mut().unwrap(), "o", 163_672);
+        assert_eq!(latest(Some("Before"), 163_700).unwrap().season.unwrap().owner, None, "maybe a login: the profile is the one before");
+        assert_eq!(latest(Some("Randronirk"), 166_000).unwrap().season.unwrap().owner.as_deref(), Some("Randronirk"), "no world entry came");
+        *STATE.lock() = None;
     }
 
     #[test]
