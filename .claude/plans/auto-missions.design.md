@@ -265,7 +265,7 @@ counts 0, one resent counts", "counted off leaves leftCounted", "no kept data �
 `trophies.test.ts` "Oath keeper from the game's counters" (tiers up to the 35 season cards, the character's name looked up);
 `app/missions.test.ts` command tasks by name.
 - [x] **T5d.1** seed v6 removal + normalize + types + `characters.ts` + trophies + missions tests by name — npm
-- [ ] **T5d.2** delete `SEASONAL` / `WEEKLY` / `SeasonProgress` and the old hand-tick functions (`domain/season.ts`, `app/season.ts`) — tsc + check
+- [x] **T5d.2** delete `SEASONAL` / `WEEKLY` / `SeasonProgress` and the old hand-tick functions (`domain/season.ts`, `app/season.ts`) — tsc + check
 
 ### F7. Weekly priorities
 ```ts

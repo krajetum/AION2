@@ -94,17 +94,6 @@ export interface ActivePlan { charId: string; start: number; minutes: number; la
 /** Item from the official AION 2 Steam news feed. date = epoch seconds. */
 export interface NewsItem { gid: string; title: string; url: string; date: number; contents: string; read?: boolean }
 
-/** Season Oath Coin progress per character, keyed by mission name (src/season.ts). */
-export interface SeasonProgress {
-  coins: number;    // current coins
-  thisWeek: number; // still to claim this week
-  claimed: Record<string, number>;   // seasonal mission → coins already claimed
-  hardPvp: Record<string, boolean>;  // override of the mission's Hard PvP default
-  excluded: Record<string, boolean>; // weekly missions left out of the projection
-  steps?: Record<string, number>;     // seasonal mission → steps done (all steps = fully claimed)
-  weekSteps?: Record<string, number>; // weekly mission → steps done this week
-  weekOf?: number;                    // weekly reset (epoch ms) weekSteps belongs to; older = a new week, nothing done
-}
 
 export interface AppData {
   version: number; // seed.ts SEED_VERSION
