@@ -163,14 +163,8 @@ test("seasonWeeks: the weekly periods from the start to the end", () => {
   assert.equal(seasonWeeks("2026-12-02", "2026-12-16", C), 2, "from a reset day before its reset: that week counts");
 });
 
-test("a quest's task: the game's text with the next step's target", () => {
-  const card = { id: 244210800, tab: "Challenge" as const, cadence: "weekly" as const, name: "Hatched Bird", confirmed: true, task: "Clear Ascension Trial {n} time{s}",
-    steps: [1, 2, 3].map((target) => ({ target, trophies: 0, coins: 0, ap: 0 })) };
-  assert.equal(taskText(card, 0), "Clear Ascension Trial 1 time");
-  assert.equal(taskText(card, 1), "Clear Ascension Trial 2 times");
-  assert.equal(taskText(card, 3), "Clear Ascension Trial 3 times", "every step done: the last target");
-  assert.equal(taskText({ ...card, task: undefined }, 0), null);
-  const home = FILE!.cards.find((c) => c.name === "Hometown of My Heart")!;
-  assert.equal(taskText(home, 0), "Spend 1 h in the Abyss", "minutes as the window shows them");
-  assert.equal(taskText(FILE!.cards.find((c) => c.name === "Pride of Asmodae")!, 2), "Kill 15 Elyos players in Verteron");
+test("a quest's task: the data file's line, none in Season 1", () => {
+  const card = { ...FILE!.cards[0], task: "Spend time in the Abyss" };
+  assert.equal(taskText(card), "Spend time in the Abyss");
+  assert.ok(FILE!.cards.every((c) => taskText(c) === null));
 });

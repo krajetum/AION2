@@ -59,7 +59,6 @@
    "tab": "Abyss",
    "cadence": "weekly",
    "name": "Hometown of My Heart",
-   "task": "Spend {n} in the Abyss",
    "unit": "minutes",
    "confirmed": true,
    "steps": [
@@ -639,7 +638,6 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Daeva of Enduring Deeds",
-   "task": "Gather {n} Odyle in Abyss",
    "confirmed": true,
    "steps": [
     { "target": 10, "trophies": 140, "coins": 260, "ap": 2000 },
@@ -652,7 +650,6 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Shooting for the Officers",
-   "task": "Kill [1-5 Star Officer] {n} time{s}",
    "confirmed": true,
    "steps": [
     { "target": 2, "trophies": 180, "coins": 400, "ap": 400 },
@@ -672,7 +669,6 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Daeva of Glorious Deeds",
-   "task": "Complete {n} Abyss commands",
    "confirmed": true,
    "steps": [
     { "target": 3, "trophies": 140, "coins": 260, "ap": 2000 },
@@ -685,7 +681,6 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Daeva of Extraordinary Deeds",
-   "task": "Defeat {n} Abyss boss monster{s}",
    "confirmed": false,
    "steps": [
     { "target": 1, "trophies": 140, "coins": 260, "ap": 2000 },
@@ -698,7 +693,6 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Daeva's Book",
-   "task": "Participate in Battlefield {n} time{s}",
    "confirmed": false,
    "steps": [
     { "target": 1, "trophies": 140, "coins": 260, "ap": 6000 },
@@ -711,7 +705,6 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Hatched Bird",
-   "task": "Clear Ascension Trial {n} time{s}",
    "confirmed": true,
    "steps": [
     { "target": 1, "trophies": 140, "coins": 300, "ap": 0 },
@@ -724,7 +717,6 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Baptism of Fire",
-   "task": "Kill [First-Class to Ninth-Class …] {n} time{s}",
    "confirmed": true,
    "steps": [
     { "target": 6, "trophies": 140, "coins": 300, "ap": 200 },
@@ -744,7 +736,6 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Pride of Asmodae",
-   "task": "Kill {n} Elyos players in Verteron",
    "confirmed": false,
    "steps": [
     { "target": 5, "trophies": 160, "coins": 350, "ap": 2000 },
@@ -764,7 +755,6 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Marching Beneath",
-   "task": "Kill {n} Elyos players in Altgard",
    "confirmed": false,
    "steps": [
     { "target": 5, "trophies": 160, "coins": 350, "ap": 2000 },
@@ -784,7 +774,6 @@
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Festival-Loving Daeva",
-   "task": "Participate in Shugo Festival {n} time{s}",
    "confirmed": true,
    "steps": [
     { "target": 3, "trophies": 0, "coins": 100, "ap": 20000 },
