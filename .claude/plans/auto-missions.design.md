@@ -257,7 +257,7 @@ the Wiki (`wiki.ts` `seasonMissions`, `WikiDungeons.svelte`) matches cards by na
 counts 0, one resent counts", "counted off leaves leftCounted", "no kept data → empty states", "seasonWeeks"; `app/season.test.ts`
 "kept per character name, another owner ignored, demo never saved"; browser: the page with the demo season, kept-not-live time, no data.
 - [x] **T5c.1** `cardStates` / `seasonTotals` / `seasonWeeks` + `SEASON.start` — `domain/season.ts`, `config.ts` — npm
-- [ ] **T5c.2** `takeSeasonMissions` / `setCardCounted` + `main.ts` + save field + `cleanSeasonMissions` + wallet currency — npm
+- [x] **T5c.2** `takeSeasonMissions` / `setCardCounted` + `main.ts` + save field + `cleanSeasonMissions` + wallet currency — npm
 - [ ] **T5c.3** Season page rewrite + demo season (`infra/meter.ts`) + Home / sidebar / Wiki / `PAGE.season` — browser + check
 
 ### F5d. The old season tracking removed
@@ -321,3 +321,8 @@ load"; `app/tasks.test.ts` "a goal's priority kept, and across a goals edit"; br
   recordings weren't at hand): the 16:00 login table (67 counters: the 66 cards + this week's trophies), live counters (Hatched Bird,
   Festival-Loving Daeva, two Nightmare weekly cards, ids that are no card); the `86 56` redeem and the two-entry `84 56` written by
   hand from the recorded layouts. `MeterMissions.season` optional in TS (older meters send none).
+- 2026-12-02 (T5c.2): the meter's wallet reads the Season Oath Coins too (`currencies.rs` `SEASON_COINS`; Randronirk's 16:00 login
+  inventory: 10,620), so the wallet row is the game's amount. `takeSeasonMissions` takes the app's character `name` (as
+  `takeMissions` saves under it), runs inside `main.ts` `gameMissions` after its demo guard (so the demo is never saved: no
+  separate app test for it); `atMs` = when the game last changed a counter.
+

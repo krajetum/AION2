@@ -129,6 +129,7 @@ export interface AppData {
   genus: Record<string, GenusRead>; // character name → its Genus Insight lines as last read (src/domain/genus.ts)
   gathering: GatherData; // your gathering spots and the ones other players shared (src/domain/gathering.ts)
   dutyRewards: Record<string, import("./missions.ts").DutyWeek[]>; // character name → what redeemed duties and commands gave, by week (domain/missions.ts)
+  seasonMissions: Record<string, import("./season.ts").SeasonKept>; // character name → the game's season mission counters (domain/season.ts)
   missionMarks: Record<string, import("./missions.ts").MissionMark>; // character name → what the game's missions already ticked
   wallets: Record<string, Wallet>;     // character name → its currencies and Odyle energy as last seen (src/domain/wallet.ts)
   crafting: CraftData;                 // recipes, targets, pieces owned per character, market prices (src/domain/crafting.ts)

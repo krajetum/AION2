@@ -213,6 +213,21 @@ export function seasonWeeks(start: string, end: string, c: ResetConfig): number 
   return weeksLeft(s - 1, c, end) + (first - s >= 864e5 ? 1 : 0);
 }
 
+/** Saved season missions, kept as far as they make sense: counters of card ids (and this week's trophies) with three numbers. */
+export function cleanSeasonMissions(raw: any): Record<string, SeasonKept> {
+  const out: Record<string, SeasonKept> = {};
+  if (raw && typeof raw === "object") for (const [name, k] of Object.entries<any>(raw)) {
+    if (!name.trim() || !k || typeof k !== "object") continue;
+    const counters: SeasonKept["counters"] = {};
+    for (const [id, c] of Object.entries<any>(k.counters ?? {})) {
+      const n = Number(id);
+      if ((isSeasonId(n) || n === TROPHY_COUNTER) && Array.isArray(c) && c.length === 3 && c.every((x) => Number.isFinite(x))) counters[id] = [c[0], c[1], c[2]];
+    }
+    out[name] = { atMs: Number.isFinite(k.atMs) ? k.atMs : 0, counters, off: Array.isArray(k.off) ? k.off.filter((x: unknown) => typeof x === "string") : [] };
+  }
+  return out;
+}
+
 export const emptySeason = (): SeasonProgress => ({ coins: 0, thisWeek: 0, claimed: {}, hardPvp: {}, excluded: {} });
 export const isHardPvp = (m: SeasonalMission, s: SeasonProgress) => s.hardPvp[m.name] ?? !!m.hardPvp;
 export const isIncluded = (m: WeeklyMission, s: SeasonProgress) => !s.excluded[m.name];
