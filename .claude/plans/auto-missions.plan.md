@@ -32,6 +32,8 @@ where the game itself says it.
   Commands = Abyss and non-Abyss, bought from a merchant with a weekly purchase limit, never expire (can be stacked and done any
   time): what counts is the **purchase**, on the weekly tasks "Abyss Command Stones (Abyss Command Merchant)" / "Command Algard
   Quest Scroll (Command Merchant)" (`seed.ts:48-49`, to confirm). Next recording: 2 Abyss + 2 non-Abyss commands bought, then done.
+- **Kina bar (the player, 2026-12-02):** every map but Abyss / dungeons / PvP; at 1M a toast and the task ticked. Order: the
+  Abyss commands recording, then build F1-F4 and test them in beta; season missions after.
 - **Duty rewards (the player, 2026-12-02):** kept per character and week (this + the last 4), shown under the Duty task. At each
   redeem the game sends the bag's changed stacks with the `0f 8d` (`1b 56`, new amounts): 2nd redeem = +1,000 of 930100023 and
   +2,500 Abyss Points (AP not in the duty's reward list: a fixed reward); 1st = 503700033 ×1 and bound Kina. Gains = new − last
@@ -56,7 +58,12 @@ where the game itself says it.
 - [ ] **F2. Duty rewards per week** (M) — every redeem's gains (item code, amount) per character and week, this + the last 4,
   under the Duty task; names where known (currencies, recipes.json), else the code.
 - [ ] **F3. Commands bought** — after the commands recording.
-- [ ] **F4. Season missions** — after the season recording.
+- [ ] **F4. Open-world Kina bar** (M) — the daily task "Pet/Kina Farm": a bar of bound Kina farmed from mobs today, toward the
+  1,000,000 daily cap, per character; counted = bound Kina gains (930100001, `currencies.rs` like `ap_gains`, with the map) tied
+  to a kill of yours (as `takeApGains`' mobs), on every map except the Abyss (20, 23), dungeons (600000-699999) and PvP
+  (Battlefield 62, arenas); since the daily reset. At the cap: a toast "Kina cap reached" and the task ticks itself.
+  - Recording 12:30:49: kills gave +303, +106, +60, +254 bound Kina, each `1b 56` right after the kill.
+- [ ] **F5. Season missions** — after the season recording (not in this round: the player tests F1-F4 in beta first).
 
 ## Deferred
 - **D1. A duties panel** (today's board with progress and rewards) · Why later: the player wants the ×5 task only · Revisit when: a name table exists.
