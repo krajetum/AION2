@@ -344,3 +344,14 @@ test("review: keys used after a daily refill the companion didn't see still coun
   takeMissions(data, { ...none(), attempts: [{ ...att(1, 20, null), atMs: NOW + 1 }] }, charId, name, NOW + 1);
   assert.equal(count(data, charId, keysTask(data).id), 2, "capped at 21: 21 → 20");
 });
+
+// ── Morph Odyle (weekly-auto additions) ────────────────────────────────────────────────────────────────
+test("a Morph craft sets the Morph Odyle goals, not the Content task of the same name", () => {
+  const { data, charId, name } = setup();
+  const morph = data.tasks.find((t) => t.category === "Morph" && t.name === "Odyle Energy")!;
+  const content = data.tasks.find((t) => t.category === "Content" && t.name === "Odyle Energy")!;
+  const craft = (recipe: number, bought: number) => ({ owner: "Main", shop: 1, goods: recipe, bought, buys: [] as [number, number][], listMs: NOW, resetMs: 0, atMs: NOW });
+  takeMissions(data, { ...none(), shop: [craft(32_070_001, 2), craft(32_070_002, 2)] }, charId, name, NOW);
+  assert.deepEqual([0, 1].map((i) => count(data, charId, morph.id, i)), [2, 2]);
+  assert.equal(data.progress[charId][content.id], undefined);
+});

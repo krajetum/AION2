@@ -197,6 +197,6 @@ mark only · another character → its own mark.
   companion while you are in map 23 with the game running; leaving the map or the game closing stops it (the time left kept);
   the next time the game sends it, it starts from that.
 - [x] **T4.1** meter Morph totals — `missions.rs`, `missions_frames.hex` — cargo "a Morph craft's weekly totals"
-- [ ] **T4.2** `SHOP_GOODS` Morph + task by category — `domain/missions.ts`, `app/missions.ts` — npm
+- [x] **T4.2** `SHOP_GOODS` Morph + task by category — `domain/missions.ts`, `app/missions.ts` — npm
 - [ ] **T4.3** Chaotic countdown: `chaoticLeft` / `settleChaotic` + `main.ts` + TaskRow live — `domain/missions.ts`, `app/missions.ts`, `main.ts`, `TaskRow.svelte`, `ui/state.svelte.ts` — npm + browser
 

@@ -17,7 +17,10 @@ export function takeMissions(data: AppData, m: MeterMissions | null | undefined,
   const out: MissionsTaken = { ticked: [], changed: false, capReached: false };
   if (!m || !charId || !name?.trim()) return out;
   const mark: MissionMark = (data.missionMarks[name] ??= { refreshMs: 0, redeemed: 0, redeemMs: 0, buyMs: 0 });
-  const task = (key: string) => data.tasks.find((t) => t.id === key) ?? data.tasks.find((t) => t.cadence === "weekly" && t.name === key);
+  const task = (key: string) => {
+    const [cat, nm] = key.includes("|") ? key.split("|") : [null, key]; // "Category|Name" when two tasks share the name
+    return data.tasks.find((t) => t.id === key) ?? data.tasks.find((t) => t.cadence === "weekly" && t.name === nm && (cat === null || t.category === cat));
+  };
   // Adds n to a goal (clamped to its target), as one undo step; true if it moved.
   const add = (key: string, goal: number, n: number, at: number, to?: (before: number) => number) => {
     const t = task(key);

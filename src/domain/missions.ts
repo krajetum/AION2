@@ -53,9 +53,10 @@ export const COMMAND_GOODS: Record<number, { task: string; goal: number }> = {
 };
 
 /**
- * Shop goods → the Buy task and goal their weekly total goes to (recordings of 2026-12-02 15:49 and 15:53). Wind Breeze = shop 0
- * (goods 1210 rose to 12: Odyle's Server goal; 1209 = its Character goal, to confirm), the Abyss shop = merchant 990001, the
- * Nightmare shop = 990003. `spill`: the total fills the task's goals in order (Potential Stone: Must 2, then Extra).
+ * Shop goods → the Buy task and goal their weekly total goes to (recordings of 2026-12-02 15:49-18:42). Wind Breeze = shop 0
+ * (1210 = Odyle's Server goal, 13 → 14 of 16; 1209 = its Character goal, 1 of 4), the Abyss shop = merchant 990001, the Nightmare
+ * shop = 990003, Morph crafts = shop 1 by recipe. A task named "Category|Name" is looked up by both (two weekly tasks are named
+ * "Odyle Energy"). `spill`: the total fills the task's goals in order (Potential Stone: Must 2, then Extra).
  */
 export const SHOP_GOODS: Record<string, { task: string; goal: number; spill?: true }> = {
   "0:1210": { task: "Odyle Energy (Wind Breeze Shop)", goal: 0 },
@@ -65,6 +66,8 @@ export const SHOP_GOODS: Record<string, { task: string; goal: number; spill?: tr
   [`990001:${0x1ddce245}`]: { task: "Lesser Abyssal Manastone (Abyss Shop)", goal: 0 },
   [`990001:${0x1ddce244}`]: { task: "Lesser Abyssal Soulstone (Abyss Shop)", goal: 0 },
   [`990003:${0x1dec248f}`]: { task: "Soul Codex (Nightmare Shop)", goal: 0 },
+  "1:32070001": { task: "Morph|Odyle Energy", goal: 0 }, // Morph Odyle per server (16 a week)
+  "1:32070002": { task: "Morph|Odyle Energy", goal: 1 }, // per character (4)
 };
 
 /** This week's total of each known goods the character bought: Wind Breeze's while its week hasn't ended; a merchant's whole
