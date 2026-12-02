@@ -138,7 +138,7 @@ mark only · another character → its own mark.
 "the last key used (code gone from a read bag) counts", "no bag read: nothing"; browser: the "left" line with the demo wallet.
 **Tasks**
 - [x] **T3.1** `keysUsed` + `takeKeys` (called from `main.ts` `gameMissions`) + the two codes inside `infra/meter.ts` `meterItemCodes` — `domain/missions.ts`, `app/missions.ts`, `infra/meter.ts`, `main.ts` — npm
-- [ ] **T3.2** TaskRow "left" lines + demo wallet items — `TaskRow.svelte`, `infra/meter.ts` — browser
+- [x] **T3.2** TaskRow "left" lines + demo wallet items — `TaskRow.svelte`, `infra/meter.ts` — browser
 
 ## Risks
 - 09 8c may be the request, not the server's yes → the next opened list sets the total right (an over-count stays until the
