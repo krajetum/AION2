@@ -73,7 +73,7 @@ EARS → tests: redeemed in game → task counted (`missions.test.ts` "a higher 
 no double count ("the same board again changes nothing", "undo stays"); old cycle ignored ("a board past its refresh is ignored");
 meter off → nothing ("no board, no change"); character switch ("a board of another character is not taken"); cargo "the board's
 counts and refresh" (12:13 frames), "a board before entering the world is dropped".
-- [ ] **T1.1** `missions.rs` board + owner + tap + engine snapshot; types in `domain/meter.ts` — cargo test
+- [x] **T1.1** `missions.rs` board + owner + tap + engine snapshot; types in `domain/meter.ts` — cargo test
 - [ ] **T1.2** `domain/missions.ts` `boardCount`, `dutyStep`, cleaners; types/defaults/normalize — npm test
 - [ ] **T1.3** `app/missions.ts` `takeMissions` (duty) + `main.ts` call + notify via autoTrack's code — npm test
 
@@ -88,7 +88,7 @@ export function itemName(code: number): string; // CURRENCIES, else "Item #code"
 EARS → tests: each redeem's gains summed into its week once ("rewards summed per week, each redeem once"), 5 weeks kept ("older
 weeks dropped"); cargo "a redeem's currency gains and listed items; kind from 84 56" (12:17 and 12:33 frames), "exposed after its burst".
 UI: TaskRow on `daily-1`: `Fold` "Rewards this week" (items, duties / commands), the 4 weeks before.
-- [ ] **T2.1** `missions.rs` accepts (reward lists), redeem burst, kind — cargo · **T2.2** `takeRedeems` in `takeMissions` — npm
+- [x] **T2.1** `missions.rs` accepts (reward lists), redeem burst, kind — cargo · **T2.2** `takeRedeems` in `takeMissions` — npm
 - [ ] **T2.3** TaskRow fold — browser check (demo meter adds a redeem in `infra/meter.ts` demo, labelled)
 
 ### F3. Commands bought
@@ -101,7 +101,7 @@ export function purchaseSteps(purchases: MeterPurchase[], sinceMs: number): { ta
 ```
 EARS → tests: a command bought → its goal steps by the count ("a command purchase steps its goal"); other goods ignored; cargo
 "a merchant purchase of 1 and of 4 lines" (12:31, 12:54 frames).
-- [ ] **T3.1** `missions.rs` purchases — cargo · **T3.2** seed v5 + `purchaseSteps` in `takeMissions` — npm (incl. "v4 save gets the goals")
+- [x] **T3.1** `missions.rs` purchases — cargo · [ ] **T3.2** seed v5 + `purchaseSteps` in `takeMissions` — npm (incl. "v4 save gets the goals")
 
 ### F4. Open-world Kina bar
 ```rust
@@ -114,7 +114,7 @@ export function kinaToday(mark: MissionMark | undefined, refreshMs: number | und
 EARS → tests: the bar shows the game's count ("kina count from the counter, 0 after the refresh"); at 1M a toast and the task ticked
 once a day ("the cap ticks the task once"); cargo "a6 ff count" (12:32 frames).
 UI: TaskRow on `daily-2`: `Progress` + "8,776 / 1,000,000".
-- [ ] **T4.1** `missions.rs` a6 ff — cargo · **T4.2** `kinaToday` + cap tick in `takeMissions` — npm · **T4.3** TaskRow bar — browser check
+- [x] **T4.1** `missions.rs` a6 ff — cargo · [ ] **T4.2** `kinaToday` + cap tick in `takeMissions` — npm · **T4.3** TaskRow bar — browser check
 
 ## Risks
 - Rarity order guessed → one table line; said in the beta notes.

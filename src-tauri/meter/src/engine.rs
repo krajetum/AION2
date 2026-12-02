@@ -94,6 +94,8 @@ pub struct Update {
     pub genus: Option<crate::genus::Genus>,
     /// Your currencies, on the character they are of.
     pub wallet: Option<crate::currencies::Wallet>,
+    /// The duty board, duty and command redeems with what they gave, merchant purchases, today's mob Kina.
+    pub missions: Option<crate::missions::Missions>,
     /// Every soul point gain since the meter started (the collection counts these; `souls` only the placed ones).
     pub soul_gains: Vec<crate::souls::Gain>,
     /// Your loots since the meter started (the item and where the mob died), with the mob's name.
@@ -463,6 +465,7 @@ impl Engine {
             bosses: self.boss_timers(),
             odyle: self.storage.odyle_energy().map(|(basic, charged)| Odyle { basic, charged, owner: self.storage.odyle_owner() }),
             wallet: crate::currencies::latest(profile.as_ref().map(|p| p.name.as_str())),
+            missions: crate::missions::latest(profile.as_ref().map(|p| p.name.as_str()), crate::clock::now_ms()),
             profile,
             arena: self.arena_match(),
             position: {
