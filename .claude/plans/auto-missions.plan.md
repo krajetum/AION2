@@ -37,6 +37,13 @@ where the game itself says it.
   +2,500 Abyss Points (AP not in the duty's reward list: a fixed reward); 1st = 503700033 ×1 and bound Kina. Gains = new − last
   known amount, so the meter must know the amount before (login inventory `11 56`).
 
+- **Recording 2026-12-02 12:30:49 (`aion2-packets-1796211049.txt`), commands:** one purchase at 12:31:08: `03 8c` (merchant
+  buy, `fd99e30d` ×2) and the bag gains item 532360075 ×2 (the command scroll, `1b 56`; bound Kina paid); merchant windows `41 e2`
+  / `43 e2` (ids 33172 and 26771). Scroll used (`13 56`) → `11 8d` accept like a duty but with the scroll's code where a duty has 0
+  (instances 434, 435: one numbering with the duties); rerolls `14 8d` (count 1-3, a new command id each, bound Kina each);
+  progress `10 8d` 435: 1 → 25, state 3 at 12:33:19; redeem `0f 8d` at 12:33:24. With each redeem a `84 56` counter: 400100300
+  for duties (135 → 136), 400100400 for commands (161): a duty and a command can be told apart at the redeem too.
+
 ## Features to implement
 - [ ] **F1. Duties redeemed tick the daily task** (M) — meter: read `1c 8d` (redeemed today) and `0f 8d` / `10 8d`; app: the duty
   task's count = the game's redeemed-today count for the played character (never lower than the player's own ticks).
