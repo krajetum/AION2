@@ -25,6 +25,9 @@ shops), Morph crafts, Nightmare runs, Ascension Trial, Shugo Festival, Daily Dun
   "BossChallenge_MapEvent" (15:54:57 → 15:56:04, `13 56` a ticket used 15:55:51), Ascension Trial
   "Dungeon_Awaken_001_04_MapEvent" (15:59:30 → 16:01:25), Shugo Festival "SF_Masquerade_01_D_MapEvent" (16:03:01, end not
   recorded). Remaining tickets / keys: not found yet (item counts or a counter; the `44x` counters at login look like achievements).
+- **Daily Dungeon (recording 16:23:17 `1796224997`, two different runs, 14 a week):** "DungeonWave_0001_MapEvent" (+ its
+  "_Sub_") 16:23:59 → `2d 92` state 3 16:24:57, "Dungeon_Daily_0002_MapEvent" 16:25:39 → state 3 16:26:08: the variants have
+  two name families (`DungeonWave_`, `Dungeon_Daily_`); no `13 56` item use seen (entries, not tickets).
 - **Already in the app:** dungeon map ids (600000-699999) and Outer Reshanta (23) for Daily Dungeon / time spent; boss kills from the
   DPS meter for Ludra and Corroded (the player: "take them from the DPS meter when we kill it").
 
@@ -32,6 +35,5 @@ shops), Morph crafts, Nightmare runs, Ascension Trial, Shugo Festival, Daily Dun
 - Shugo Festival's end: another player's run (16:00:10 `1796223610`) starts "SF_TrapBoard_01_D_MapEvent" at 16:03:00 (a
   different board from the player's Masquerade) and goes back to the world with a login at 16:06:28, no `2d 92` state 3 seen: a run
   may count at its start (a key is used then), to confirm with the key count.
-- Daily Dungeon (14 a week, the player): a recording of runs (the file sent at 16:26 was the Shugo one again, same hash).
 - `8f 8d`, `8e 56`, `07 8c` lists: which field is this week's count (an opening with known counts).
 - Ticket / key counts left (Nightmare 14 a week carried over, 2 a day; Shugo keys 21, 3 a day; Ascension Trial).
