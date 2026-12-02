@@ -1,6 +1,6 @@
 # Duties, commands and the Kina cap ticked by the game: design
 
-Status: F1-F4 built; F5-F7 in review · Plan: auto-missions.plan.md · Designed: 2026-12-02
+Status: F1-F4 built; F5-F7 ready for implementation · Plan: auto-missions.plan.md · Designed: 2026-12-02
 
 ## Overview
 A new meter module `missions.rs` reads the duty board (`1c 8d`), accepts (`11 8d`), redeems (`0f 8d` with the `84 56` counter and
@@ -131,130 +131,173 @@ UI: TaskRow on `daily-2`: `Progress` + "8,776 / 1,000,000".
 # Part 2: season missions (F5a-d) and weekly priorities (F7)
 
 ## Overview (part 2)
-The meter keeps every season mission counter of the character (`83 56` at login, `84 56` live, `86 56` a redeem = one more step
-done) and sends them in the snapshot. A bundled data file names each counter id (card, steps with target, trophies, coins, AP). The
-app keeps the counters per character name; pure domain code turns them into cards and totals; the Season page is rebuilt on them.
-The old hand-ticked lists and the weekly "Season Quests" tasks go. F7 shows the planner's priority as Must / Recommended / Optional.
+The meter keeps the character's season mission counters (`83 56` at login, `84 56` live, `86 56` a redeem) with each one's game time
+and sends them in the snapshot. A bundled data file names each counter id (card, steps: target, trophies, coins, AP) for Season 1.
+The app keeps the counters per character name; pure domain code turns them into cards and totals; the Season page is rebuilt on
+them, and Home / the sidebar / the Wiki / the trophies move to it. The old hand-ticked lists and the weekly "Season Quests" tasks go.
+F7 shows the planner's priority as Must / Recommended / Optional, also per goal.
 
 ```mermaid
 flowchart LR
-  F[83 56 login table, 84 56 counter, 86 56 redeem] --> M[missions.rs season counters]
+  F[83 56 login table, 84 56 counters, 86 56 redeem] --> M[missions.rs season counters + id, value, steps, ms]
   M --> S[snapshot.missions.season]
-  S --> A[app/season.ts takeSeasonMissions]
+  S --> A[app/season.ts takeSeasonMissions, not from the demo]
   J[src/assets/season-missions.json] --> D[domain/season.ts cards, totals]
   A --> SV[AppData.seasonMissions by name]
-  SV --> D --> UI[pages/Season.svelte]
+  SV --> D --> UI[Season page, Home KPI, sidebar badge, Wiki, trophies]
 ```
 
 ## Decisions (part 2)
-### ADR-7. Steps done counted in the meter
-- Options: the meter adds a step on `86 56` · the app adds it from the redeem list.
-- Chosen: the meter: the login table already carries "steps done"; a redeem in the same session raises it by one, so the app takes one
-  plain map. The app never adds on its own: no double count on a resend.
-- Consequences: a redeem while the companion is closed shows at the next login (the table has it).
+### ADR-7. Steps done: the game's number first
+- The table's byte = steps redeemed (every card seen; the three Nightmare weeklies show 1 after their redeem at the 15:33 login).
+- Chosen: a value from `83 56` / `84 56` always overwrites; an `86 56` adds 1 to that id's steps only when no counter for it came after
+  the redeem (else the game's own number stands); the app clamps steps to the card's step count. No double count if the game later
+  resends the counter with the new steps.
+- Consequences: a redeem made while the companion was closed shows at the next login (the table has it).
 
-### ADR-8. Ids named by an explicit table (not by window order)
-- Found 2026-12-02 15:20: weekly cards are shown green (featured) first, so window order ≠ id order (Arena: Steady Efforts 2412108,
-  shown second). The data file lists each card's id. Ids seen moving or told apart by value are `confirmed`; the rest wait for the
-  player's login recording (Open questions).
-- Time missions count minutes (Peering 3,329 = 55 h 29 m, shown 55/60): `unit: "minutes"`, shown in hours.
+### ADR-8. Ids named by an explicit table, 9 digits
+- Ids are the full 9-digit numbers (`24 T C NN 00`, e.g. 241210800) in the meter, the data file and the save's keys. Weekly cards
+  are shown green (featured) first, so window order ≠ id order (Arena: Steady Efforts 241210800 shown second): every card lists its
+  id. Ids seen moving or told apart by value are `confirmed: true`; the rest ship in window order, `confirmed: false` ("to confirm"
+  on the card), fixed in the data file when they move.
+- Ids kept: `24 T C NN 00` with T 0-4, C 1-2 (an id in 240-249 million not matching is dropped) and 220,000,100 (this week's trophies).
+- Time missions count minutes (Peering 3,329 = 55 h 29 m, shown 55/60): `unit: "minutes"`, targets stored in minutes (Hometown 60).
 
-### ADR-9. Weekly counters across the reset
-- The game zeroes weekly cards at the weekly reset; a kept counter older than the last weekly boundary (`lastBoundary("weekly")`,
-  config.ts) counts as 0 value and 0 steps for weekly cards. Season cards are kept as they are.
+### ADR-9. Weekly counters across the reset: a time per counter
+- Each counter keeps its game time (`84 56` / `83 56` carry `ms u64`). A weekly card whose counter time is before the last weekly
+  boundary (`lastBoundary("weekly")`, config.ts; compared with `<`, never `===`) counts as value 0, steps 0. Season cards as kept.
 
-### ADR-10. Priorities = the planner's field (the player, 2026-12-02)
-- `Task.priority` 3 / 2 / 1 shown as Must / Recommended / Optional; `Goal.priority?` for goals (Abyss commands: Grey/Green Must, Blue
-  Recommended, Gold Optional). The Planner's labels become the same words.
+### ADR-10. The data file belongs to one season
+- `season-missions.json` has `season` ("Season 1") and `end` (= `SEASON.end` in config.ts, TO VERIFY). Past `end` (or a name that
+  differs from `SEASON.name`) the cards show by position and stay out of the totals until a new file ships.
+- Step values as the window shows them; where the sheet's exact card total differs (the "K" rounding), the file lists it in
+  `exactTotals` and the totals use it for "whole"; done / left use the steps (shown "≈" when the card has an exact total).
+
+### ADR-11. Priorities = the planner's field (the player)
+- `Task.priority` 3 / 2 / 1 shown as Must / Recommended / Optional (`format.ts` `PRIO` renamed to those words: the Planner too);
+  `Goal.priority?` per goal. A badge only where set (task or goal), in daily, weekly and monthly lists. The planner keeps using
+  `Task.priority` only (goals' priority is display only).
 
 ## Data model (part 2)
-- `AppData.seasonMissions: Record<string, SeasonKept>` (character name, as `wallets`): `{ atMs: number; counters: Record<string, [number,
-  number]> /* id → [value, steps done] */; off: string[] /* card ids not counted in "realistic" */ }` · `cleanSeasonMissions` · default `{}`.
-- `AppData.season` (old `SeasonProgress`) and `season.ts` SEASONAL / WEEKLY removed: `normalize` drops `season`; `characters.ts`
-  stops deleting it; `trophies.ts` "Oath keeper" counts season cards with every step done from `seasonMissions`.
-- Seed v6: the "Season Quests" category removed once; priorities set on the player's listed weekly tasks where unset.
-- `src/assets/season-missions.json`: `{ name, cards: { id, tab, cadence: "weekly" | "season", name, unit?: "minutes", confirmed:
-  boolean, steps: [target, trophies, coins, ap][] }[], exactTotals?: Record<id, { coins: number; ap: number }> }` (the sheet's exact
-  totals where "K" rounding differs; card totals then scaled to them).
+- `AppData.seasonMissions: Record<string, SeasonKept>` (character name, as `wallets`; `SeasonKept` in `domain/season.ts`):
+  `{ atMs: number; counters: Record<string, [number, number, number]> /* 9-digit id → [value, steps, game ms] */; off: string[] /* ids
+  not counted in "realistic" */ }` · `cleanSeasonMissions` (numbers only, ids matching the pattern) · default `{}`.
+- `AppData.season` / `SeasonProgress` removed: `normalize` destructures `season` out of `raw` (it spreads `...raw`), `defaultData`
+  and `types.ts` lose it, `characters.ts` drops its `delete data.season[id]`. Hand-ticked steps are lost (said in the release notes).
+- `CURRENCIES` gains 930,100,019 "Season Oath Coins" (the coins now, exact; replaces the old typed `coins`).
+- `config.ts` `SEASON` gains `start` (TO VERIFY) for the season's weeks; `seasonWeeks(start, end, c)` beside `weeksLeft`.
+- Seed v6 (`patchTasks`: the v6 step runs before the `>= 5` / `>= 4` returns): the "Season Quests" rows removed (tasks with that
+  category deleted once); priorities where unset, by name: Odyle Energy (Wind Breeze Shop) Must, goals Server 16 / Character 4;
+  Morph Odyle Energy Must, goals Server 16 / Character 4 (the player: Morph is the game's craft); Abyss Command Stones goals Grey /
+  Green Must, Blue Recommended, Gold Optional; Command Algard Quest Scroll Must; Soul Crystal (Wind Breeze Shop) Optional; Soul
+  Codex (Nightmare Shop) Optional, goal 3; Lesser Abyssal Manastone / Soulstone Optional; Potential Stone goals Must 2 (Must) +
+  Extra (Optional, target in Open questions); Merit Chests (Abyss Proof) Optional; Silver Medals Optional. Fresh installs' weekly
+  ids shift without the Season Quests rows: tests that use weekly-30/31 look the command tasks up by name.
+- `src/assets/season-missions.json`: `{ season, end, cards: { id, tab, cadence: "weekly" | "season", name, unit?, confirmed, steps:
+  [target, trophies, coins, ap][] }[], exactTotals?: Record<id, { coins: number; ap: number }> }`.
 
 ## Features (part 2)
 
 ### F5a. Season mission counters from the meter
 ```rust
 // missions.rs (companion code)
-pub struct SeasonCounters { pub owner: Option<String>, pub at_ms: i64, pub counters: Vec<(u32, u32, u8)>, pub redeems: Vec<(u32, i64)> }
-// Missions gains `pub season: Option<SeasonCounters>`; kept ids: 240_000_000..250_000_000 and 220_000_100.
+pub struct SeasonCounters { pub owner: Option<String>, pub at_ms: i64, pub counters: Vec<(u32, u32, u8, i64)> /* id, value, steps, game ms */ }
+// Missions gains `pub season: Option<SeasonCounters>`; `latest` returns Some when season is set too; `11 56` clears it.
+// `84 56`: one loop over the n × 17-byte entries feeds both the redeem counters (400100300 / 400100400) and the season ids.
 ```
 ```ts
-// domain/missions.ts
-export interface MeterSeason { owner: string | null; atMs: number; counters: { id: number; value: number; steps: number }[]; redeems: { id: number; atMs: number }[] }
-// MeterMissions gains `season: MeterSeason | null`
+export interface MeterSeason { owner: string | null; atMs: number; counters: { id: number; value: number; steps: number; ms: number }[] }
+// domain/missions.ts MeterMissions gains `season: MeterSeason | null`
 ```
-**Errors & edge cases:** a login table before the self record → no owner until `33 36` (as the board) · entering the world clears the
-counters (another character) · an `84 56` for an id never seen → added · a redeem for an unknown id → steps start at 1.
-**Tests:** cargo "the login table's season counters" (13:55 frames: 243111000 11/11 …), "a live counter" (13:58: 240211100 1 → 10),
-"a redeem adds a step once" (13:55 `86 56` 243210900), "other ids ignored".
-- [ ] **T5a.1** parse `83 56` / `84 56` / `86 56`, owner, snapshot — `missions.rs`, `engine.rs`, `domain/missions.ts` types — cargo
+**Errors & edge cases:** the table before the self record → no owner until `33 36` · another character → cleared on `11 56` · an id never
+seen → added · a redeem after which no counter came → steps + 1 · a later counter → overwrites · other ids in range → dropped.
+**Tests (cargo, frames as `tap.rs` delivers them):** "the login table's season counters" (15:33 `83 56`: 240211100 78/0, 243210900 1/1),
+"a live counter" (13:58: 240211100 1 → 10), "a redeem adds a step once, a later counter wins" (13:55 `86 56` 243210900), "the duty
+counter in second place still counts" (`84 56` n = 2), "other ids ignored", "season alone is sent".
+- [ ] **T5a.1** `84 56` loop + season parse + owner + clear + snapshot — `missions.rs`, `engine.rs`, `domain/missions.ts`, `domain/meter.ts` — cargo
 
 ### F5b. Season 1 data bundled
 ```ts
-// domain/season.ts (rewritten)
+// domain/season.ts (new types beside the old lists until T5d.2)
+export const SEASON_TABS = ["Abyss", "Arena", "Transcendence", "Nightmare", "Challenge"] as const;
+export type SeasonTab = (typeof SEASON_TABS)[number];
 export interface SeasonStep { target: number; trophies: number; coins: number; ap: number }
-export interface SeasonCard { id: number; tab: Tab; cadence: "weekly" | "season"; name: string; unit?: "minutes"; confirmed: boolean; steps: SeasonStep[] }
-export const TABS = ["Abyss", "Arena", "Transcendence", "Nightmare", "Challenge"] as const;
-export function loadSeason(json: unknown): SeasonCard[];                 // checks the file's shape
-export function cardsFor(cards: SeasonCard[], counterIds: number[]): (SeasonCard | Unknown)[]; // ids without a card by tab/cadence/position
+export interface SeasonCard { id: number; tab: SeasonTab; cadence: "weekly" | "season"; name: string; unit?: "minutes"; confirmed: boolean; steps: SeasonStep[] }
+export interface UnknownCard { id: number; tab: SeasonTab; cadence: "weekly" | "season"; position: number } // "Abyss · Season · card 3"
+export interface SeasonFile { season: string; end: string; cards: SeasonCard[]; exactTotals: Record<number, { coins: number; ap: number }> }
+export function loadSeason(json: unknown): SeasonFile | null;        // checks the shape
+export function cardsFor(file: SeasonFile | null, ids: number[], now: number, season: { name: string; end: string }): (SeasonCard | UnknownCard)[];
 ```
-**Tests:** `season.test.ts` "every card's id and steps from the data", "an unknown id shows by position", "minutes shown in hours".
-- [ ] **T5b.1** `season-missions.json` from `season1-rewards.md` + `loadSeason` / `cardsFor` — npm
+**Tests:** `season.test.ts` "every card's id and steps from the data" (35 season + 31 weekly cards, every id matches the pattern), "an
+unknown id shows by position and stays out of the totals", "past the season's end every card by position", "minutes shown in hours".
+- [ ] **T5b.1** `season-missions.json` from `season1-rewards.md` (ids: plan Analysis + design Open questions) + `loadSeason` / `cardsFor` — npm
 
 ### F5c. The Season page from the game
 ```ts
+export interface SeasonKept { atMs: number; counters: Record<string, [number, number, number]>; off: string[] }
 export interface Sum { trophies: number; coins: number; ap: number }
-export interface CardState { card: SeasonCard; value: number; done: number; ready: boolean; counted: boolean }
-export function cardStates(cards: SeasonCard[], kept: SeasonKept | undefined, weekStart: number): CardState[];
-export function seasonTotals(states: CardState[], weeksTotal: number, weeksAfterThis: number): {
+export interface CardState { card: SeasonCard | UnknownCard; value: number; done: number; ready: boolean; counted: boolean }
+export function cardStates(file: SeasonFile | null, kept: SeasonKept | undefined, weekStart: number, now: number): CardState[];
+export function seasonTotals(states: CardState[], file: SeasonFile | null, weeksTotal: number, weeksAfterThis: number): {
   weekly: { whole: Sum; done: Sum; left: Sum }; season: { whole: Sum; done: Sum; left: Sum }; all: { whole: Sum; done: Sum; left: Sum; leftCounted: Sum } };
-// app/season.ts
-export function takeSeasonMissions(data: AppData, m: MeterSeason | null | undefined, name: string, now: number): boolean;
+export function seasonWeeks(start: string, end: string, c: ResetConfig): number;
+// app/season.ts (rewritten)
+export function takeSeasonMissions(data: AppData, m: MeterSeason | null | undefined, name: string, now: number): boolean; // ignores another owner
 export function setCardCounted(data: AppData, name: string, id: number, on: boolean): void;
 ```
-Weekly whole = weekly sum × `weeksTotal` (season weeks: from `SEASON.start`/`end`, config.ts, TO VERIFY); weekly done = this week's
-redeemed steps only (past weeks are not known: shown as "this week"); weekly left = this week's unredeemed + weekly sum ×
-`weeksAfterThis` (`weeksLeft`, kept). UI: KPIs (trophies / coins / AP: still possible, done, whole), `UnderlineTabs` for the 5 tabs,
-`ToggleGroup` Weekly / Season, cards as rows (name, value / target, step n/m with pips, rewards of the current step, ready badge, Counted
-switch); the character = `ui.charId`'s name; "last seen in game <time>" when not live.
-**Errors & edge cases:** no data kept for the character → a hint "enter the game with the companion running"; a card not confirmed →
-a small "to confirm" mark; minutes ≥ target → ready.
-**Tests:** `season.test.ts` "totals: whole, done, left", "a redeem moves done and left", "after the weekly reset weekly cards start
-again and a week is gone", "counted off leaves leftCounted"; `app/season.test.ts` "kept per character name, another's ignored";
-browser check with a labelled demo season in `infra/meter.ts`.
-- [ ] **T5c.1** `cardStates` / `seasonTotals` — npm · [ ] **T5c.2** `takeSeasonMissions` + `main.ts` + save/clean — npm
-- [ ] **T5c.3** Season page rewrite + demo season — browser
+Weekly whole = weekly sum × `seasonWeeks`; weekly done = this week's redeemed steps (past weeks unknown: labelled "this week"); weekly
+left = this week's unredeemed + weekly sum × `weeksLeft`. `ready` = value ≥ the next step's target. Season done = redeemed steps.
+`main.ts` calls `takeSeasonMissions` for real updates only (`u.demo` skipped, as `gameMissions`); the page shows the demo meter's
+`season` live without saving it (labelled demo). UI: KPIs (trophies / coins / AP: still possible, done, whole; coins now from the wallet),
+`UnderlineTabs` for the 5 tabs, `ToggleGroup` Weekly / Season, cards as rows (name, value / target, step n/m pips, the next step's
+rewards, ready badge, "to confirm" mark, Counted switch), "last seen in game <time>" when not live, a hint when nothing is kept.
+Home's "Season coins left" KPI and the sidebar badge (`App.svelte`) use `all.left.coins`; `format.ts` `PAGE.season` text updated;
+the Wiki (`wiki.ts` `seasonMissions`, `WikiDungeons.svelte`) matches cards by name.
+**Tests:** `season.test.ts` "totals: whole, done, left", "a redeem moves done and left", "after the weekly reset a counter not resent
+counts 0, one resent counts", "counted off leaves leftCounted", "no kept data → empty states", "seasonWeeks"; `app/season.test.ts`
+"kept per character name, another owner ignored, demo never saved"; browser: the page with the demo season, kept-not-live time, no data.
+- [ ] **T5c.1** `cardStates` / `seasonTotals` / `seasonWeeks` + `SEASON.start` — `domain/season.ts`, `config.ts` — npm
+- [ ] **T5c.2** `takeSeasonMissions` / `setCardCounted` + `main.ts` + save field + `cleanSeasonMissions` + wallet currency — npm
+- [ ] **T5c.3** Season page rewrite + demo season (`infra/meter.ts`) + Home / sidebar / Wiki / `PAGE.season` — browser + check
 
 ### F5d. The old season tracking removed
 **Tests:** `save-file.test.ts` "seed v6 removes Season Quests, keeps the rest", "an old save's season field is dropped";
-`trophies.test.ts` "Oath keeper from the game's counters".
-- [ ] **T5d.1** seed v6 + normalize + `characters.ts` + trophies — npm · [ ] **T5d.2** remove `app/season.ts` hand ticks and old UI bits — tsc / check
+`trophies.test.ts` "Oath keeper from the game's counters" (tiers up to the 35 season cards, the character's name looked up);
+`app/missions.test.ts` command tasks by name.
+- [ ] **T5d.1** seed v6 removal + normalize + types + `characters.ts` + trophies + missions tests by name — npm
+- [ ] **T5d.2** delete `SEASONAL` / `WEEKLY` / `SeasonProgress` and the old hand-tick functions (`domain/season.ts`, `app/season.ts`) — tsc + check
 
 ### F7. Weekly priorities
 ```ts
-export const PRIORITY_LABEL = ["Optional", "Recommended", "Must"]; // priority 1 / 2 / 3 (format.ts PRIO)
-// Goal gains `priority?: number`
+export const PRIO = ["Optional", "Recommended", "Must"]; // format.ts, priority 1 / 2 / 3
+// types.ts Goal gains `priority?: number`; app/tasks.ts `setGoalPriority(data, taskId, goal, p)`; `setTaskGoals` keeps priorities by label, else index
 ```
-**Tests:** `seed.test.ts` / `save-file.test.ts` "seed v6 sets the listed priorities where unset, a player's choice stays"; browser check:
-TaskRow badge (Optional dimmed), Edit tasks select, Planner labels.
-- [ ] **T7.1** seed defaults + Goal.priority — npm · [ ] **T7.2** TaskRow badge + EditRow select — browser
+**Tests:** `save-file.test.ts` "seed v6 sets the listed priorities where unset, a player's choice stays", "goal priority clamped 1-3 on
+load"; `app/tasks.test.ts` "a goal's priority kept, and across a goals edit"; browser: badges (Optional dimmed), Edit tasks selects, Planner.
+- [ ] **T7.1** seed priorities + `Goal.priority` + normalize + `setGoalPriority` + `setTaskGoals` — `seed.ts`, `types.ts`, `save-file.ts`, `app/tasks.ts` — npm
+- [ ] **T7.2** badges + selects — `TaskRow.svelte`, `EditRow.svelte`, `format.ts`, `Planner.svelte` — browser
+
+## Deferred (part 2)
+- Morph Odyle Energy ticked by the game: needs a recording of a Morph craft (see Open questions).
 
 ## Open questions (part 2)
-- Weekly ids still at 0 on both characters recorded (login 15:33 `1796221983` + screenshots): Abyss weekly 2402109 = Hometown
-  (minutes: 9 → 0/1 h), 110 = Bare Minimum (1/5), 111 = Purify (78/200) confirmed; 112-117 (Guardian, Down, Watcher, Argo, Land,
-  Dominator) unknown. Transcendence weekly 2422109-113 all 0. Challenge weekly: {2442109, 113, 114} = {Daeva of Enduring 1/10,
-  Daeva of Glorious 1/3, Shooting for the… 1/2}, the other 7 at 0. Nightmare weekly 2432107 Friends (1/5), 108 Collecting (600),
-  109-111 3 Minutes / Buster / Eternal Rest (steps 1 = redeemed: the login table carries redeemed steps, ADR-7) confirmed. Arena
-  weekly 2412108 Steady Efforts (1/3), 109 Me, Beyond Myself confirmed. Ids not confirmed ship in window order, marked to confirm;
-  each is confirmed when it moves while the player watches the game's window. Totals per tab are right whatever the order within it.
-- `SEASON.start` (for the season's weeks) and `SEASON.end`: config.ts, TO VERIFY.
+- Weekly ids still at 0 on both characters recorded (login 15:33 `1796221983` + screenshots): Abyss weekly 240210900 = Hometown
+  (minutes: 9 → 0/1 h), 240211000 = Bare Minimum (1/5), 240211100 = Purify (78/200) confirmed; 240211200-240211700
+  (Guardian, Down, Watcher, Argo, Land, Dominator) in window order, to confirm. Transcendence weekly 242210900-242211300 all 0.
+  Challenge weekly: {244210900, 244211300, 244211400} = {Daeva of Enduring 1/10, Daeva of Glorious 1/3, Shooting for the… 1/2},
+  the other 7 at 0. Nightmare weekly 243210700 Friends (1/5), 243210800 Collecting (600), 243210900-243211100 3 Minutes / Buster /
+  Eternal Rest confirmed. Arena weekly 241210800 Steady Efforts, 241210900 Me, Beyond Myself confirmed. Season cards: id order =
+  window order (all five tabs; Transcendence season 242112700-242113400 = Deus 1-4, Arkanis 1-4, by order).
+- A step reached but not redeemed (e.g. Bare Minimum at 5/5): does the table's byte stay at the redeemed count? (ADR-7, `ready`.)
+- Potential Stone "Extra" goal's target (the player: "more optional").
+- `SEASON.start` and `SEASON.end`: config.ts, TO VERIFY.
+- Automating Morph Odyle (16 per server, 4 per character): a recording while crafting one Morph Odyle at the Morph station, with the
+  time, and the window showing the server / character counts before and after.
+
+## Plan changes (part 2)
+- 2026-12-02 (review, the player's yes): F5b ids by an explicit table instead of "+100 a card / by position"; the data file tied
+  to Season 1; Morph Odyle automation deferred (a recording needed); Soul Codex (Nightmare Shop) Optional with goal 3; Potential
+  Stone two goals.
 
 ## Build changes
 - 2026-12-02 (review): the weekly command tasks found by their seed name (older saves have them under other ids: weekly-28/29),
