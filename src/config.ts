@@ -55,5 +55,5 @@ export const CROWD_URL = "https://aion2-companion.krajetum.workers.dev";
 export const SENTRY_DSN = "https://0afd49e981b62ffdc003ce13d30dc2be@o4512380557328384.ingest.de.sentry.io/4512380746661968";
 
 /** Current season: its name (= `src/assets/season-missions.json` `season`), first day and end (00:00 in RESET_CONFIG.timeZone).
- *  End: the user's Oath Coin sheet (2026-10-20); start: a placeholder (the season's weeks, Season page totals). */
-export const SEASON = { name: "Season 1", start: "2026-10-15", end: "2026-12-16" }; // TO VERIFY in game (start, end)
+ *  Both from season guides (allthings.how, wikily.gg, read 2026-12-02); the start sets the season's weeks (Season page totals). */
+export const SEASON = { name: "Season 1", start: "2026-09-30", end: "2026-12-16" }; // allthings.how + wikily.gg (2026-12-02): 30 Sep (early access) to 16 Dec; TO VERIFY in game
