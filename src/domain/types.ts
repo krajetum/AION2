@@ -12,7 +12,8 @@ export type Cadence = "daily" | "weekly" | "monthly";
 export const CADENCES: Cadence[] = ["daily", "weekly", "monthly"];
 
 /** Numeric goal: "Abyss 2000 mob" → {target:2000}; levels 5..50 → {target:50, step:5}. */
-export interface Goal { label?: string; target: number; step?: number }
+/** `priority`: 3 Must · 2 Recommended · 1 Optional (shown only where set; the Planner uses the task's). */
+export interface Goal { label?: string; target: number; step?: number; priority?: number }
 
 export interface Task {
   id: string;
@@ -24,7 +25,7 @@ export interface Task {
   order: number;
   goals?: Goal[];
   minutes?: number;  // Planner estimate for the whole task, learned while a session runs
-  priority?: number; // Planner value: 1 low · 2 normal (default) · 3 high
+  priority?: number; // 3 Must · 2 Recommended · 1 Optional: a badge where set, and the Planner's value (unset = 2)
   triggers?: Trigger[]; // what the meter sees that ticks it (src/domain/triggers.ts)
 }
 

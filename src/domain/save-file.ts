@@ -15,7 +15,7 @@ import { cleanWallets } from "./wallet.ts";
 import { cleanDutyRewards, cleanMissionMarks } from "./missions.ts";
 import { cleanSeasonMissions } from "./season.ts";
 import { patchTasks, SEED_VERSION, seedTasks } from "./seed.ts";
-import type { AppData, Channel, Settings } from "./types.ts";
+import type { AppData, Channel, Settings, Task } from "./types.ts";
 
 export function defaultData(): AppData {
   return {
@@ -102,6 +102,15 @@ export function defaultData(): AppData {
 }
 
 /** Fills missing fields with defaults (old or imported data). */
+/** A goal's priority 1-3 or none (no empty key). */
+function cleanGoals(t: Task): Task {
+  if (!t.goals) return t;
+  return { ...t, goals: t.goals.map(({ priority, ...g }) => {
+    const p = typeof priority === "number" && priority >= 1 ? Math.min(3, Math.round(priority)) : undefined;
+    return p ? { ...g, priority: p } : g;
+  }) };
+}
+
 export function normalize(raw: any): AppData {
   if (!raw || !Array.isArray(raw.tasks) || !Array.isArray(raw.characters) || !raw.characters.length)
     throw new Error("Invalid file: tasks or characters are missing");
@@ -120,7 +129,7 @@ export function normalize(raw: any): AppData {
   return {
     ...d, ...rawKept,
     version: SEED_VERSION,
-    tasks: patchTasks(raw.tasks, Number.isInteger(raw.version) ? raw.version : 1),
+    tasks: patchTasks(raw.tasks, Number.isInteger(raw.version) ? raw.version : 1).map(cleanGoals),
     progress: raw.progress ?? {},
     lastReset: { ...d.lastReset, ...raw.lastReset },
     warned: { ...d.warned, ...raw.warned },

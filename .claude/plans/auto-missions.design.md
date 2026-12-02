@@ -274,7 +274,7 @@ export const PRIO = ["Optional", "Recommended", "Must"]; // format.ts, priority 
 ```
 **Tests:** `save-file.test.ts` "seed v6 sets the listed priorities where unset, a player's choice stays", "goal priority clamped 1-3 on
 load"; `app/tasks.test.ts` "a goal's priority kept, and across a goals edit"; browser: badges (Optional dimmed), Edit tasks selects, Planner.
-- [ ] **T7.1** seed priorities + `Goal.priority` + normalize + `setGoalPriority` + `setTaskGoals` — `seed.ts`, `types.ts`, `save-file.ts`, `app/tasks.ts` — npm
+- [x] **T7.1** seed priorities + `Goal.priority` + normalize + `setGoalPriority` + `setTaskGoals` — `seed.ts`, `types.ts`, `save-file.ts`, `app/tasks.ts` — npm
 - [ ] **T7.2** badges + selects — `TaskRow.svelte`, `EditRow.svelte`, `format.ts`, `Planner.svelte` — browser
 
 ## Deferred (part 2)
@@ -333,4 +333,8 @@ load"; `app/tasks.test.ts` "a goal's priority kept, and across a goals edit"; br
   now); `trophies()` takes the season file (`SEASON_FILE` from the UI; null = no Oath keeper progress), its last tier = the file's
   season cards (35). The v6 step drops "Season Quests" before the `>= 5` return, so a player's own Season Quests task added
   later stays.
+- 2026-12-02 (T7.1): Potential Stone's "Extra" goal = target 1 (the player: no number, a tick). The v6 goals replace a task's goals
+  only while they are the old seed's (Odyle 20, Soul Codex 5, Potential Stone 2, Morph Odyle none); goals the player changed keep
+  theirs, with the seed's goal priorities by label (else place) where unset. Tasks matched by category + name (two "Odyle
+  Energy": Buy and Morph).
 
