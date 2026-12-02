@@ -120,6 +120,15 @@
   const apDays = $derived(wallet ? apByDay(wallet, hour) : []);
   const kinaDays = $derived((picked ? ui.data.history.kina[picked.name] : undefined)?.map((p) => p[1]) ?? []);
   const offer = $derived(playing && playing !== dismissed && detected?.id !== ui.charId ? playing : "");
+  // With "Auto-switch character" ticked the view follows the character played, once each time it changes (so picking another
+  // character by hand while playing stays); one not in the list is still only offered (Add), never added silently.
+  let followed = "";
+  $effect(() => {
+    if (!ui.data.settings.followPlaying) { followed = ""; return; }
+    if (!detected || playing === followed) return;
+    followed = playing;
+    if (detected.id !== ui.charId) { ui.charId = detected.id; doneHere.clear(); }
+  });
   function switchTo() {
     if (detected) { ui.charId = detected.id; doneHere.clear(); }
     else act(() => { addCharacter(ui.data, playing); ui.charId = ui.data.characters.at(-1)!.id; doneHere.clear(); });
@@ -241,6 +250,8 @@
   <aside class="inspector" aria-label="Timers">
     <label class="char"><span class="label">Character</span><NativeSelect class="w-full" id="char" value={ui.charId} onchange={(e) => { ui.charId = e.currentTarget.value; doneHere.clear(); }}>
       {#each ui.data.characters as c (c.id)}<NativeSelectOption value={c.id}>{c.name}</NativeSelectOption>{/each}</NativeSelect></label>
+    <label class="toggle-line" title="Show the character the game says you play, each time you enter the game or change character"><Checkbox checked={s.followPlaying}
+      onCheckedChange={(on) => act(() => { ui.data.settings.followPlaying = on; })} /> Auto-switch character</label>
     {#if offer}<span class="chip"><span class="grow">Playing <b>{offer}</b></span><Button variant="secondary" size="xs" onclick={switchTo}>{detected ? "Switch" : "Add"}</Button>
       <Button variant="ghost" size="icon-xs" aria-label="Dismiss" title="Dismiss" onclick={() => { dismissed = offer; }}><ICON.close /></Button></span>{/if}
     {#if s.mutedUntil > ui.now}<span class="chip">Muted until {hm(s.mutedUntil)}<Button variant="secondary" size="xs" onclick={() => act(() => unmute(ui.data))}>Unmute</Button></span>{/if}
