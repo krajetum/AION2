@@ -131,3 +131,45 @@ test("the saved rewards and marks are cleaned", () => {
   assert.deepEqual(cleanMissionMarks({ Main: { refreshMs: 1, redeemed: 2, redeemMs: 3, buyMs: 4, kina: { amount: "x" } }, Bad: { refreshMs: 1 } }),
     { Main: { refreshMs: 1, redeemed: 2, redeemMs: 3, buyMs: 4 } });
 });
+
+test("review: a duty ticked by hand isn't counted again; the game's count is the floor", () => {
+  const { data, charId, name } = setup();
+  data.progress[charId] = { "daily-1": { done: false, counts: [2] } };
+  takeMissions(data, { ...none(), board: board(2) }, charId, name, NOW);
+  assert.equal(count(data, charId, "daily-1"), 2);
+  takeMissions(data, { ...none(), board: board(3) }, charId, name, NOW + 100);
+  assert.equal(count(data, charId, "daily-1"), 3);
+});
+
+test("review: the command tasks are found by name in an older save's ids", () => {
+  const { data, charId, name } = setup();
+  // A save from before 2026-11-04: the command tasks at weekly-28 / weekly-29, other tasks at weekly-30 / -31.
+  data.tasks = data.tasks.map((t) => t.id === "weekly-30" ? { ...t, id: "weekly-28" } : t.id === "weekly-31" ? { ...t, id: "weekly-29" } : t);
+  data.tasks.push({ id: "weekly-30", cadence: "weekly", category: "Buy", name: "Soul Codex (Nightmare Shop)", enabled: true, order: 99, goals: [{ target: 3 }] });
+  takeMissions(data, { ...none(), purchases: [{ owner: "Main", merchant: 26771, goods: 0x0de399fd, count: 2, atMs: NOW }] }, charId, name, NOW + 100);
+  assert.equal(count(data, charId, "weekly-29"), 2);
+  assert.equal(count(data, charId, "weekly-30"), 0);
+});
+
+test("review: one purchase of four rarities is one undo step", () => {
+  const { data, charId, name } = setup();
+  const purchases = [0xbd, 0xbe, 0xbf, 0xc0].map((x) => ({ owner: "Main", merchant: 19321, goods: 0x0e4e6900 + x, count: 1, atMs: NOW }));
+  takeMissions(data, { ...none(), purchases }, charId, name, NOW + 100);
+  popUndo(data, charId);
+  assert.deepEqual([0, 1, 2, 3].map((i) => count(data, charId, "weekly-30", i)), [0, 0, 0, 0]);
+});
+
+test("review: yesterday's Kina count read after the refresh isn't today's", () => {
+  const { data, charId, name } = setup();
+  const before = Date.UTC(2026, 11, 3, 6, 30), after = Date.UTC(2026, 11, 3, 7, 5);
+  const r = takeMissions(data, { ...none(), board: board(0, "Main", Date.UTC(2026, 11, 4, 7)), kina: { owner: "Main", amount: KINA_CAP, gameMs: before, atMs: before } }, charId, name, after);
+  assert.equal(r.capReached, false);
+  assert.equal(data.progress[charId]?.["daily-2"]?.done ?? false, false);
+});
+
+test("review: seed v5 finds the command tasks by name in an older save", () => {
+  const old = seedTasks().map((t) => (t.name.includes("Command") ? { ...t, goals: undefined, id: t.id === "weekly-30" ? "old-abyss" : "old-algard" } : t));
+  const patched = patchTasks(old, 1);
+  assert.equal(patched.find((t) => t.id === "old-abyss")!.goals!.length, 4);
+  assert.equal(patched.find((t) => t.id === "old-algard")!.goals![0].target, 12);
+});

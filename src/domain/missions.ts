@@ -13,8 +13,10 @@ export interface DutyWeek { weekMs: number; duties: number; commands: number; ga
 /** What was already taken for a character: the board's cycle and count applied, the last redeem and purchase, today's Kina. */
 export interface MissionMark { refreshMs: number; redeemed: number; redeemMs: number; buyMs: number; kina?: { amount: number; refreshMs: number; capped?: boolean } }
 
-/** Seed ids of the tasks the game ticks (seed.ts): a renamed task keeps them; a deleted one is left alone. */
-export const DUTY_TASK = "daily-1", KINA_TASK = "daily-2", ABYSS_COMMANDS = "weekly-30", COMMANDS = "weekly-31";
+/** The tasks the game ticks (seed.ts): the daily ones by seed id (never moved), the weekly command ones by their seed name
+ *  (older saves have them under other ids: tasks added later took ids in the middle of the list). A deleted one is left alone. */
+export const DUTY_TASK = "daily-1", KINA_TASK = "daily-2";
+export const ABYSS_COMMANDS = "Abyss Command Stones (Abyss Command Merchant)", COMMANDS = "Command Algard Quest Scroll (Command Merchant)";
 export const KEEP_WEEKS = 5;
 export const KINA_CAP = 1_000_000;
 const DAY = 86_400_000;
@@ -39,12 +41,15 @@ export function boardCount(b: MeterBoard | null | undefined, name: string, now: 
   return b.refreshMs > now && b.refreshMs - now <= DAY + 3_600_000 ? { refreshMs: b.refreshMs, redeemed: b.redeemed } : null;
 }
 
-/** How many duties to add to the task: the game's count above the one already applied in this cycle (a cycle is matched
+/** Whether the game's count went up since the one already applied in this cycle (> 0) (a cycle is matched
  *  within a minute: the game's times are not compared exactly). */
 export function dutyStep(mark: MissionMark | undefined, b: { refreshMs: number; redeemed: number }): number {
   const same = !!mark && Math.abs(mark.refreshMs - b.refreshMs) < 60_000;
   return Math.max(0, b.redeemed - (same ? mark!.redeemed : 0));
 }
+
+/** The duty task's new count when the game's went up: its number, never below what the player ticked himself. */
+export const dutyCountAfter = (own: number, redeemed: number) => Math.max(own, redeemed);
 
 /** The character's redeems after `sinceMs` added to their weeks (`weekOf` = the week's start), the last KEEP_WEEKS kept. */
 export function takeRedeems(weeks: DutyWeek[], redeems: MeterRedeem[], name: string, sinceMs: number, weekOf: (t: number) => number): { weeks: DutyWeek[]; lastMs: number } {
@@ -72,14 +77,6 @@ export function purchaseSteps(purchases: MeterPurchase[], name: string, sinceMs:
 /** Today's mob Kina as kept: 0 once the board's refresh it was counted toward has passed. */
 export function kinaToday(mark: MissionMark | undefined, now: number): number {
   return mark?.kina && mark.kina.refreshMs > now ? mark.kina.amount : 0;
-}
-
-/** The refresh the game's Kina count belongs to: the board's next one, else the next 07:00 UTC (the board's, 2026-12-02). */
-export function nextRefresh(board: MeterBoard | null | undefined, now: number): number {
-  if (board && board.refreshMs > now && board.refreshMs - now <= DAY + 3_600_000) return board.refreshMs;
-  const d = new Date(now);
-  const at = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 7);
-  return at > now ? at : at + DAY;
 }
 
 /** An item's name for the rewards list: the currencies by name, else its code. */

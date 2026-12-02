@@ -2,9 +2,9 @@
 // on the weekly command tasks, the Kina cap on "Pet/Kina Farm"; what each redeem gave into the character's week. Each tick is
 // normal undoable progress; marks per character keep a resend, a restart or an undo from counting it again.
 import { RESET_CONFIG } from "../config.ts";
-import { boardCount, dutyStep, KINA_CAP, KINA_TASK, DUTY_TASK, nextRefresh, purchaseSteps, takeRedeems, type MeterMissions, type MissionMark } from "../domain/missions.ts";
+import { boardCount, dutyCountAfter, dutyStep, KINA_CAP, KINA_TASK, DUTY_TASK, purchaseSteps, takeRedeems, type MeterMissions, type MissionMark } from "../domain/missions.ts";
 import { isDone } from "../domain/tasks.ts";
-import { lastBoundary } from "../domain/time.ts";
+import { lastBoundary, nextBoundary } from "../domain/time.ts";
 import type { AppData, Task } from "../domain/types.ts";
 import { progressOf, setCount, setDone, trackProgress } from "./progress.ts";
 
@@ -17,23 +17,24 @@ export function takeMissions(data: AppData, m: MeterMissions | null | undefined,
   const out: MissionsTaken = { ticked: [], changed: false, capReached: false };
   if (!m || !charId || !name?.trim()) return out;
   const mark: MissionMark = (data.missionMarks[name] ??= { refreshMs: 0, redeemed: 0, redeemMs: 0, buyMs: 0 });
-  const task = (id: string) => data.tasks.find((t) => t.id === id);
+  const task = (key: string) => data.tasks.find((t) => t.id === key) ?? data.tasks.find((t) => t.cadence === "weekly" && t.name === key);
   // Adds n to a goal (clamped to its target), as one undo step; true if it moved.
-  const add = (id: string, goal: number, n: number, at: number) => {
-    const t = task(id);
+  const add = (key: string, goal: number, n: number, at: number, to?: (before: number) => number) => {
+    const t = task(key);
     if (!t?.goals?.[goal] || n <= 0) return false;
-    const before = progressOf(data, charId, id).counts?.[goal] ?? 0;
-    if (before >= t.goals[goal].target) return false;
-    trackProgress(data, charId, id, at, () => setCount(data, charId, id, goal, before + n));
+    const id = t.id, before = progressOf(data, charId, id).counts?.[goal] ?? 0;
+    const after = to ? to(before) : before + n;
+    if (before >= t.goals[goal].target || after <= before) return false;
+    trackProgress(data, charId, id, at, () => setCount(data, charId, id, goal, after));
     if (!out.ticked.includes(t)) out.ticked.push(t);
     return true;
   };
 
-  // Duties: the game's count above the one already applied in this cycle.
+  // Duties: when the game's count goes up in this cycle, the task takes it (never below the player's own ticks).
   const b = boardCount(m.board, name, now);
   if (b) {
     const n = dutyStep(mark, b);
-    if (n > 0) add(DUTY_TASK, 0, n, now);
+    if (n > 0) add(DUTY_TASK, 0, n, now, (own) => dutyCountAfter(own, b.redeemed));
     if (n > 0 || Math.abs(mark.refreshMs - b.refreshMs) >= 60_000) {
       mark.refreshMs = b.refreshMs;
       mark.redeemed = b.redeemed;
@@ -59,7 +60,8 @@ export function takeMissions(data: AppData, m: MeterMissions | null | undefined,
   // Today's mob Kina; at the cap the task ticks once per cycle.
   const k = m.kina;
   if (k && sameName(k.owner, name)) {
-    const refreshMs = nextRefresh(m.board, k.atMs);
+    // The cycle it belongs to: the daily reset after the game's time of the count (config.ts, 07:00 UTC as the board said).
+    const refreshMs = nextBoundary("daily", k.gameMs || k.atMs, RESET_CONFIG);
     const sameCycle = !!mark.kina && Math.abs(mark.kina.refreshMs - refreshMs) < 60_000; // game times: never exactly
     if (mark.kina?.amount !== k.amount || !sameCycle) {
       const capped = sameCycle && mark.kina!.capped;

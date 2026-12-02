@@ -8,6 +8,7 @@ import { CADENCES } from "./domain/types.ts";
 import { charFor, eventsFrom, SUGGEST_MS, type MeterEvent } from "./domain/triggers.ts";
 import { autoTick } from "./app/auto.ts";
 import { takeMissions } from "./app/missions.ts";
+import { KINA_TASK } from "./domain/missions.ts";
 import type { Task } from "./domain/types.ts";
 import { RESET_CONFIG as C } from "./config.ts";
 import { checkNotifications, type Toast } from "./app/notifications.ts";
@@ -204,13 +205,14 @@ function gameMissions(u: MeterUpdate) {
   const char = charFor(ui.data.characters, u.profile?.name);
   let cap = false;
   const ticked = char ? tickedByGame(char, () => {
-    const got = takeMissions(ui.data, u.missions, char.id, u.profile?.name, Date.now());
+    const got = takeMissions(ui.data, u.missions, char.id, char.name, Date.now()); // saved under the app's name (any case)
     cap = got.capReached;
     if (got.changed && !got.ticked.length) save();
     return got.ticked;
   }) : [];
   const s = ui.data.settings;
-  if (cap && s.channels.auto?.on && !(s.mutedUntil > Date.now()))
+  // Said once: the "Ticked by the game" toast names the Kina task when it ticked it.
+  if (cap && !ticked.some((t) => t.id === KINA_TASK) && s.channels.auto?.on && !(s.mutedUntil > Date.now()))
     toast(s, "Kina cap reached", `${u.profile?.name}: 1,000,000 Kina from mobs today`, ["auto", "check"]);
   return ticked;
 }

@@ -35,6 +35,11 @@ pub const COMMAND_COUNTER: u32 = 400_100_400;
 pub const REDEEM_BURST_MS: i64 = 1_000;
 const MAX_KEPT: usize = 50;
 
+/// Command scrolls (532330033 … 532360077, recordings of 12:31 and 12:54): a purchase counts once one comes in the bag.
+const fn is_scroll(code: u32) -> bool {
+    code >= 532_300_000 && code < 532_400_000
+}
+
 const fn is_currency(code: u32) -> bool {
     code >= 930_100_000 && code < 930_101_000
 }
@@ -114,6 +119,13 @@ struct State {
     /// Recent redeem counters: (time, counter).
     counters: Vec<(i64, u32)>,
     pending: Vec<Pending>,
+    /// Every redeem's time of the last bursts: a change or counter goes to the nearest one only (redeems a second apart).
+    redeem_times: Vec<i64>,
+    /// Purchases waiting for the scroll they bought to come in the bag (a refused buy gives none).
+    buying: Vec<Purchase>,
+    /// Entered the world (`11 56`) and the game hasn't said who you are yet (`33 36`): nothing gets an owner meanwhile,
+    /// the profile is still the character before.
+    waiting_self: bool,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -129,7 +141,7 @@ pub fn latest(profile: Option<&str>, now_ms: i64) -> Option<Missions> {
     let mut guard = STATE.lock();
     let s = guard.as_mut()?;
     settle(s, now_ms);
-    if let Some(name) = profile.map(str::trim).filter(|n| !n.is_empty()) {
+    if let Some(name) = profile.map(str::trim).filter(|n| !n.is_empty() && !s.waiting_self) {
         let own = |o: &mut Option<String>| {
             if o.is_none() {
                 *o = Some(name.to_string());
@@ -163,6 +175,7 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
         [0x0f, 0x8d] => {
             if let Some(instance) = u32_at(body, 2) {
                 s.pending.push(Pending { instance, at_ms: now_ms });
+                s.redeem_times.push(now_ms);
             }
         }
         [0x84, 0x56] => {
@@ -178,7 +191,9 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
             }
             s.out.board = None;
             s.out.kina = None;
+            s.waiting_self = true;
         }
+        [0x33, 0x36] => s.waiting_self = false,
         [0x03, 0x8c] => purchase(s, body, now_ms),
         [0xa6, 0xff] => {
             if let (Some(amount), Some(game)) = (u64_at(body, 0), u64_at(body, 8)) {
@@ -190,6 +205,7 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
     let old = now_ms - 2 * REDEEM_BURST_MS;
     s.changes.retain(|c| c.0 >= old);
     s.counters.retain(|c| c.0 >= old);
+    s.redeem_times.retain(|t| *t >= old);
 }
 
 fn u32_at(b: &[u8], i: usize) -> Option<u32> {
@@ -243,7 +259,7 @@ fn accept(s: &mut State, b: &[u8], skip: usize) {
 
 fn bag(s: &mut State, b: &[u8], now_ms: i64) {
     let rewarded: Vec<u32> = s.rewards.values().flat_map(|(_, l)| l.iter().map(|r| r.0)).collect();
-    for (_, code, n, _) in crate::currencies::stacks(b, |c| is_currency(c) || rewarded.contains(&c)) {
+    for (_, code, n, _) in crate::currencies::stacks(b, |c| is_currency(c) || is_scroll(c) || rewarded.contains(&c)) {
         let before = if is_currency(code) { s.values.insert(code, n) } else { None };
         s.changes.push((now_ms, code, before, n));
     }
@@ -253,7 +269,7 @@ fn purchase(s: &mut State, b: &[u8], now_ms: i64) {
     let (Some(merchant), Some(&n)) = (u32_at(b, 2), b.get(6)) else { return };
     for k in 0..n as usize {
         let (Some(goods), Some(count)) = (u32_at(b, 7 + 8 * k), u32_at(b, 11 + 8 * k)) else { return };
-        push(&mut s.out.purchases, Purchase { owner: None, merchant, goods, count, at_ms: now_ms });
+        s.buying.push(Purchase { owner: None, merchant, goods, count, at_ms: now_ms });
     }
 }
 
@@ -266,13 +282,26 @@ fn push<T>(list: &mut Vec<T>, x: T) {
 
 /// Redeems whose burst is over: what they gave and whose they were.
 fn settle(s: &mut State, now_ms: i64) {
+    // Purchases: those whose burst brought a scroll in the bag; the rest were not bought.
+    let (ready, wait): (Vec<Purchase>, Vec<Purchase>) = std::mem::take(&mut s.buying).into_iter().partition(|p| now_ms - p.at_ms > REDEEM_BURST_MS);
+    s.buying = wait;
+    for p in ready {
+        if s.changes.iter().any(|c| is_scroll(c.1) && (c.0 - p.at_ms).abs() <= REDEEM_BURST_MS) {
+            push(&mut s.out.purchases, p);
+        }
+    }
     let done: Vec<Pending> = {
         let (done, wait) = std::mem::take(&mut s.pending).into_iter().partition(|p| now_ms - p.at_ms > REDEEM_BURST_MS);
         s.pending = wait;
         done
     };
     for p in done {
-        let near = |t: i64| (t - p.at_ms).abs() <= REDEEM_BURST_MS;
+        // Within the burst, and nearer to this redeem than to any other (a tie goes to the first).
+        let times = s.redeem_times.clone();
+        let near = |t: i64| {
+            let d = (t - p.at_ms).abs();
+            d <= REDEEM_BURST_MS && times.iter().all(|&o| o == p.at_ms || (t - o).abs() > d || ((t - o).abs() == d && o > p.at_ms))
+        };
         let (scroll, list) = s.rewards.get(&p.instance).cloned().unwrap_or_default();
         let kind = match s.counters.iter().rev().find(|c| near(c.0)).map(|c| c.1) {
             Some(DUTY_COUNTER) => "duty",
@@ -374,8 +403,31 @@ mod tests {
         let mut s = State::default();
         feed(&mut s, "c", 20_000);
         feed(&mut s, "a", 40_000);
+        settle(&mut s, 40_000);
         let p: Vec<_> = s.out.purchases.iter().map(|p| (p.merchant, p.goods, p.count)).collect();
         assert_eq!(p, [(26_771, 0x0de3_99fd, 2), (19_321, 0x0e4e_69bd, 1), (19_321, 0x0e4e_69be, 1), (19_321, 0x0e4e_69bf, 1), (19_321, 0x0e4e_69c0, 1)]);
+    }
+
+    #[test]
+    fn a_purchase_without_its_scroll_in_the_bag_is_not_counted() {
+        let mut s = State::default();
+        read(&mut s, &hex("15038c00069368000001fd99e30d02000000"), 1_000); // the 12:31 purchase, no bag change after it
+        settle(&mut s, 5_000);
+        assert!(s.out.purchases.is_empty());
+    }
+
+    #[test]
+    fn two_redeems_a_moment_apart_keep_their_own_gains() {
+        let mut s = State::default();
+        // The 12:17 burst twice, 400 ms apart: each redeem gets the bag change nearest to it.
+        read(&mut s, &hex("2f1b56010100d1a8030000110000213370378a0b0c000000000000010100000000000000000000000000000b0000"), 0); // bound Kina 789,386: known
+        read(&mut s, &hex("150f8d0000ad010000020000000001000000"), 10_000);
+        read(&mut s, &hex("2f1b56010100d1a803000011000021337037dace0c000000000000010100000000000000000000000000000b0000"), 10_050); // +50,000
+        read(&mut s, &hex("150f8d0000b1010000020000000001000000"), 10_400);
+        read(&mut s, &hex("2f1b56010100d1a8030000110000213370372a920d000000000000010100000000000000000000000000000b0000"), 10_450); // +50,000
+        settle(&mut s, 20_000);
+        let g: Vec<_> = s.out.redeems.iter().map(|r| (r.instance, r.gains.iter().map(|g| g.amount).sum::<u64>())).collect();
+        assert_eq!(g, [(429, 50_000), (433, 50_000)]);
     }
 
     #[test]
@@ -395,6 +447,13 @@ mod tests {
         drop(guard);
         assert_eq!(latest(Some("Main"), 99_000).unwrap().kina.unwrap().owner.as_deref(), Some("Main"));
         assert_eq!(latest(Some("Alt"), 99_100).unwrap().kina.unwrap().owner.as_deref(), Some("Main"), "kept once set");
+        // Nothing gets an owner between entering the world and the self record: the profile is still the one before.
+        *STATE.lock() = Some(State::default());
+        read(STATE.lock().as_mut().unwrap(), &hex("0c115600"), 1);
+        feed(STATE.lock().as_mut().unwrap(), "c", 98_000);
+        assert_eq!(latest(Some("Before"), 99_000).unwrap().kina.unwrap().owner, None);
+        read(STATE.lock().as_mut().unwrap(), &hex("063336000000"), 99_100);
+        assert_eq!(latest(Some("After"), 99_200).unwrap().kina.unwrap().owner.as_deref(), Some("After"));
         *STATE.lock() = None;
     }
 }

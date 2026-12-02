@@ -1,6 +1,6 @@
 # Duties, commands and the Kina cap ticked by the game: design
 
-Status: building · Plan: auto-missions.plan.md · Designed: 2026-12-02
+Status: built · Plan: auto-missions.plan.md · Designed: 2026-12-02
 
 ## Overview
 A new meter module `missions.rs` reads the duty board (`1c 8d`), accepts (`11 8d`), redeems (`0f 8d` with the `84 56` counter and
@@ -127,3 +127,12 @@ UI: TaskRow on `daily-2`: `Progress` + "8,776 / 1,000,000".
 
 ## Open questions
 - The Abyss goods' rarity order (to confirm in game).
+
+## Build changes
+- 2026-12-02 (review): the weekly command tasks found by their seed name (older saves have them under other ids: weekly-28/29),
+  also in the v5 patch; the duty task takes the game's count (never below the player's own ticks) instead of adding to it; the
+  Kina cycle = the daily reset after the count's game time (`nextBoundary`, config.ts) instead of the board's or a hardcoded 07:00;
+  the meter assigns no owner between `11 56` and `33 36`, gives each bag change and counter to the nearest redeem, and counts a
+  purchase only when a command scroll came in the bag; saved under the app's character name; the Kina cap said once.
+  Command redeems don't count in the board's "redeemed today" (12:54 board: still 2 after the 12:33 command redeem).
+  T2.3 checked in the browser with saved sample data (the demo meter ticks nothing).

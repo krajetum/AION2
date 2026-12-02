@@ -113,11 +113,12 @@ export function patchTasks(tasks: Task[], version: number): Task[] {
   return commandGoals(out);
 }
 
-/** v5: the two command tasks get their goals and note where the player gave them none. */
+/** v5: the two command tasks get their goals and note where the player gave them none (by name: older saves have
+ *  them under other ids, tasks added since took ids in the middle of the weekly list). */
 function commandGoals(tasks: Task[]): Task[] {
-  const seeded = seedTasks();
+  const seeded = seedTasks().filter((x) => x.cadence === "weekly" && x.name.includes("Command") && x.goals);
   return tasks.map((t) => {
-    const s = (t.id === "weekly-30" || t.id === "weekly-31") && !t.goals?.length ? seeded.find((x) => x.id === t.id) : undefined;
+    const s = t.cadence === "weekly" && !t.goals?.length ? seeded.find((x) => x.name === t.name) : undefined;
     return s ? { ...t, goals: s.goals, note: t.note ?? s.note } : t;
   });
 }
