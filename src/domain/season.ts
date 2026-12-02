@@ -7,8 +7,9 @@ export const SEASON_TABS = ["Abyss", "Arena", "Transcendence", "Nightmare", "Cha
 export type SeasonTab = (typeof SEASON_TABS)[number];
 export type Cadence = "weekly" | "season";
 export interface SeasonStep { target: number; trophies: number; coins: number; ap: number }
-/** `unit: "minutes"`: the game counts minutes, the window shows hours. `confirmed: false` = id placed by window order. */
-export interface SeasonCard { id: number; tab: SeasonTab; cadence: Cadence; name: string; unit?: "minutes"; confirmed: boolean; steps: SeasonStep[] }
+/** `unit: "minutes"`: the game counts minutes, the window shows hours. `confirmed: false` = id placed by window order.
+ *  `task`: what the quest asks, the game's text with `{n}` = the step's target and `{s}` = "s" unless it is 1 (`taskText`). */
+export interface SeasonCard { id: number; tab: SeasonTab; cadence: Cadence; name: string; unit?: "minutes"; task?: string; confirmed: boolean; steps: SeasonStep[] }
 /** A counter the data file doesn't name: "Abyss · Season · card 3". */
 export interface UnknownCard { id: number; tab: SeasonTab; cadence: Cadence; position: number }
 export interface SeasonFile { season: string; end: string; cards: SeasonCard[]; exactTotals: Record<number, { coins: number; ap: number }> }
@@ -40,7 +41,7 @@ export function loadSeason(json: unknown): SeasonFile | null {
     if (!steps.length || steps.some((s) => !s)) return null;
     cards.push({
       id: c.id, tab: tabOf(c.id), cadence: cadenceOf(c.id), name: c.name, confirmed: c.confirmed !== false,
-      ...(c.unit === "minutes" ? { unit: "minutes" as const } : {}), steps: steps as SeasonStep[],
+      ...(c.unit === "minutes" ? { unit: "minutes" as const } : {}), ...(typeof c.task === "string" && c.task ? { task: c.task } : {}), steps: steps as SeasonStep[],
     });
   }
   const exactTotals: SeasonFile["exactTotals"] = {};
@@ -70,6 +71,13 @@ export function cardsFor(file: SeasonFile | null, ids: number[], now: number, se
 export function valueText(card: SeasonCard | UnknownCard, v: number): string {
   if (!("unit" in card && card.unit === "minutes")) return v.toLocaleString("en-US");
   return v < 60 ? `${v} min` : `${Math.floor(v / 60)} h`;
+}
+
+/** What a quest asks for its next step (the last one once every step is redeemed), as the game words it; null when the data has no text. */
+export function taskText(card: SeasonCard | UnknownCard, done: number): string | null {
+  if (!("task" in card) || !card.task) return null;
+  const target = card.steps[Math.min(done, card.steps.length - 1)].target;
+  return card.task.replaceAll("{n}", valueText(card, target)).replaceAll("{s}", target === 1 ? "" : "s");
 }
 
 /** What the companion keeps per character name (`AppData.seasonMissions`): the game's counters (id → [value, steps redeemed,
