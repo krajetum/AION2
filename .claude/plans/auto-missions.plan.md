@@ -28,6 +28,14 @@ where the game itself says it.
   (`charFor`); a tick = normal undoable progress (`autoTick`); times from the game never compared with `===`.
 - **Decisions (2026-12-02):** the duty task counts a duty when it is **redeemed** (state 4); shown as today: the daily task with its
   ×5 (no separate panel); season missions in the same plan, after a recording of them.
+- **Duty vs commands (the player, 2026-12-02):** both show purple in game. Duties = at most 5 redeemed a day (the recording's board).
+  Commands = Abyss and non-Abyss, bought from a merchant with a weekly purchase limit, never expire (can be stacked and done any
+  time): what counts is the **purchase**, on the weekly tasks "Abyss Command Stones (Abyss Command Merchant)" / "Command Algard
+  Quest Scroll (Command Merchant)" (`seed.ts:48-49`, to confirm). Next recording: 2 Abyss + 2 non-Abyss commands bought, then done.
+- **Duty rewards (the player, 2026-12-02):** kept per character and week (this + the last 4), shown under the Duty task. At each
+  redeem the game sends the bag's changed stacks with the `0f 8d` (`1b 56`, new amounts): 2nd redeem = +1,000 of 930100023 and
+  +2,500 Abyss Points (AP not in the duty's reward list: a fixed reward); 1st = 503700033 ×1 and bound Kina. Gains = new − last
+  known amount, so the meter must know the amount before (login inventory `11 56`).
 
 ## Features to implement
 - [ ] **F1. Duties redeemed tick the daily task** (M) — meter: read `1c 8d` (redeemed today) and `0f 8d` / `10 8d`; app: the duty
@@ -38,11 +46,15 @@ where the game itself says it.
     - IF the meter is off or the board is never sent THEN the task SHALL stay as the player ticks it.
   - Tests: `cargo test` on this recording's frames; `npm test` on the count → task rule.
   - Depends on: none
-- [ ] **F2. Season missions** — after the recording (Open questions).
+- [ ] **F2. Duty rewards per week** (M) — every redeem's gains (item code, amount) per character and week, this + the last 4,
+  under the Duty task; names where known (currencies, recipes.json), else the code.
+- [ ] **F3. Commands bought** — after the commands recording.
+- [ ] **F4. Season missions** — after the season recording.
 
 ## Deferred
 - **D1. A duties panel** (today's board with progress and rewards) · Why later: the player wants the ×5 task only · Revisit when: a name table exists.
 
 ## Open questions
+- Commands: how a purchase shows (a merchant buy, an item, a board like the duties'), the weekly limit per kind.
 - Season missions: a recording advancing a weekly and a seasonal mission step and redeeming one in the Season window, with times.
 - When the game sends `1c 8d` without opening the board (login?) — not needed for F1 (redeems always resend it).
