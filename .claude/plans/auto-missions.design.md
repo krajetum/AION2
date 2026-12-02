@@ -258,7 +258,7 @@ counts 0, one resent counts", "counted off leaves leftCounted", "no kept data �
 "kept per character name, another owner ignored, demo never saved"; browser: the page with the demo season, kept-not-live time, no data.
 - [x] **T5c.1** `cardStates` / `seasonTotals` / `seasonWeeks` + `SEASON.start` — `domain/season.ts`, `config.ts` — npm
 - [x] **T5c.2** `takeSeasonMissions` / `setCardCounted` + `main.ts` + save field + `cleanSeasonMissions` + wallet currency — npm
-- [ ] **T5c.3** Season page rewrite + demo season (`infra/meter.ts`) + Home / sidebar / Wiki / `PAGE.season` — browser + check
+- [x] **T5c.3** Season page rewrite + demo season (`infra/meter.ts`) + Home / sidebar / Wiki / `PAGE.season` — browser + check
 
 ### F5d. The old season tracking removed
 **Tests:** `save-file.test.ts` "seed v6 removes Season Quests, keeps the rest", "an old save's season field is dropped";
@@ -325,4 +325,8 @@ load"; `app/tasks.test.ts` "a goal's priority kept, and across a goals edit"; br
   inventory: 10,620), so the wallet row is the game's amount. `takeSeasonMissions` takes the app's character `name` (as
   `takeMissions` saves under it), runs inside `main.ts` `gameMissions` after its demo guard (so the demo is never saved: no
   separate app test for it); `atMs` = when the game last changed a counter.
+- 2026-12-02 (T5c.3): `ui/season.ts` (`SEASON_FILE`, `keptFor`, `seasonView`) shared by the page, Home's KPI and the sidebar badge;
+  the browser's demo meter sends a labelled season (Randronirk's 16:00 counters + one id the file lacks) and the demo wallet the
+  coins. `valueText`: a minutes card under an hour in minutes ("24 min", Hometown), else whole hours. The page's empty-state hint
+  ("nothing from the game yet") can't show in the browser (the demo meter always sends counters): left for `tauri dev`.
 

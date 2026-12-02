@@ -127,6 +127,7 @@ test("minutes shown in hours", () => {
   const peering = FILE!.cards.find((c) => c.id === 240111000)!;
   assert.equal(valueText(peering, 3329), "55 h");
   assert.equal(valueText(peering, peering.steps[2].target), "60 h");
+  assert.equal(valueText(peering, 24), "24 min");
   const wraith = FILE!.cards.find((c) => c.id === 240111200)!;
   assert.equal(valueText(wraith, 4894), "4,894");
 });

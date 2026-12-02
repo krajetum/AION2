@@ -3,6 +3,7 @@
   import * as Table from "$lib/components/ui/table/index.js";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
   import Panel from "$lib/components/app/Panel.svelte";
+  import { SEASON_FILE } from "../season.ts";
   import { DUNGEONS, VERIFIED, doubt, itemLevelRange, seasonMissions, val, type Kind, type Val } from "../../domain/wiki.ts";
   import { num } from "../format.ts";
   import Kpi from "../parts/Kpi.svelte";
@@ -22,7 +23,7 @@
 
   const range = (xs: string[]) => { const n = [...new Set(xs)]; return n.length > 1 ? `${n[0]}–${n.at(-1)}` : n[0]; };
   const hard = $derived(d.modes.find((m) => m.frenzy));
-  const missions = $derived(seasonMissions(d.name));
+  const missions = $derived(seasonMissions(d.name, SEASON_FILE));
   const finalBoss = $derived(d.bosses.find((b) => b.role === "final"));
   const TYPE: Partial<Record<Kind, string>> = { transcendence: "Transcendence", sanctuary: "Sanctuary" };
   const ROLE = { mini: "Mini-boss", gate: "Required", final: "Final boss" };
@@ -73,7 +74,7 @@
   {#if missions.length}<Panel title="Season Oath Coin missions" count={num(missions.reduce((s, m) => s + m.coins, 0))}><Table.Root>
     <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head>Mission</Table.Head><Table.Head class="text-right">Steps</Table.Head><Table.Head class="text-right">Coins</Table.Head></Table.Row></Table.Header>
     <Table.Body>{#each missions as m (m.name)}<Table.Row><Table.Cell class="whitespace-normal">{m.name}{#if m.weekly} <Badge variant="secondary">Weekly</Badge>{/if}</Table.Cell><Table.Cell class="text-right">{m.steps}</Table.Cell><Table.Cell class="text-right">{num(m.coins)}</Table.Cell></Table.Row>{/each}</Table.Body></Table.Root>
-    <p class="hint">Tick them on the Season Coins page.</p></Panel>{/if}
+    <p class="hint">The Season page follows them from the game.</p></Panel>{/if}
 </div></div>
 
 <Panel title="Sources" count="checked {VERIFIED}"><ul class="m-0 list-disc space-y-1 pl-5 text-sm">

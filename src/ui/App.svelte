@@ -5,7 +5,6 @@
   import { NativeSelect, NativeSelectOption } from "$lib/components/ui/native-select/index.js";
   import { EVENTS, RESET_CONFIG as C } from "../config.ts";
   import { activePlan, planLeft } from "../app/planner.ts";
-  import { seasonOf } from "../app/season.ts";
   import { addCharacter } from "../app/characters.ts";
   import { addTrigger } from "../app/tasks.ts";
   import { triggerLabel, type Trigger } from "../domain/triggers.ts";
@@ -15,7 +14,7 @@
   import { classColor, sameName } from "../domain/meter.ts";
   import { apByDay, apSince, pickWallet, walletRows } from "../domain/wallet.ts";
   import { isImportant } from "../domain/news.ts";
-  import { emptySeason, seasonSummary } from "../domain/season.ts";
+  import { keptFor, seasonView } from "./season.ts";
   import { isDone } from "../domain/tasks.ts";
   import { formatCountdown, lastBoundary, nextBoundary, nextEvent } from "../domain/time.ts";
   import { CADENCES } from "../domain/types.ts";
@@ -57,8 +56,6 @@
   import { winterNow } from "./winter.ts";
   import { doneHere, GROUPS, tabFromHash, ui, type Tab } from "./state.svelte.ts";
 
-  // Every character always has a season entry once shown (the save file has always had it).
-  $effect.pre(() => { seasonOf(ui.data, ui.charId); });
 
   const s = $derived(ui.data.settings);
   // The winter theme (1 December to 6 January): the palette in app.css follows `data-season` on <html>.
@@ -163,7 +160,8 @@
     if (t === "arena") return ui.data.arena.matches.length ? num(ui.data.arena.matches.length) : "";
     if (t === "plan") return plan ? `${Math.ceil(planLeft(plan, ui.now))}m` : "";
     if (t === "season") {
-      const left = seasonSummary(ui.data.season[ui.charId] ?? emptySeason(), 0).seasonalRemaining;
+      const left = seasonView(keptFor(ui.data, selName, ui.meter).kept, ui.now).totals.all.left.coins;
+      if (!left) return "";
       return left >= 10_000 ? Math.round(left / 1000) + "k" : num(left);
     }
     const tasks = ui.data.tasks.filter((x) => x.enabled && x.cadence === t);

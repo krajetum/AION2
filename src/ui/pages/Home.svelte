@@ -4,7 +4,7 @@
   import { matchTotals } from "../../domain/arena.ts";
   import { bossLabel, bossState } from "../../domain/bosses.ts";
   import { clock, short } from "../../domain/meter.ts";
-  import { emptySeason, seasonSummary } from "../../domain/season.ts";
+  import { keptFor, seasonView } from "../season.ts";
   import { isDone } from "../../domain/tasks.ts";
   import { formatCountdown, lastBoundary } from "../../domain/time.ts";
   import { streak, strip } from "../../domain/history.ts";
@@ -33,7 +33,7 @@
     const all = sortedTasks(ui.data, c).filter((t) => t.enabled);
     return { c, all, left: all.filter((t) => !isDone(t, prog?.[t.id])) };
   }));
-  const season = $derived(seasonSummary(ui.data.season[ui.charId] ?? emptySeason(), 0));
+  const season = $derived(seasonView(keptFor(ui.data, ui.data.characters.find((c) => c.id === ui.charId)?.name, ui.meter).kept, ui.now).totals.all.left);
   // Bosses with a bell (Field Bosses page): up first, then the next respawns.
   const order = { up: 0, due: 1, passed: 2, unknown: 3 };
   const tracked = $derived(ui.data.bosses.filter((b) => ui.data.bossAlerts[b.bossId])
@@ -57,7 +57,7 @@
 
 <div class="mb-3 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
   {#each cads as x}<Kpi label={LABEL[x.c]} value="{x.all.length - x.left.length}/{x.all.length}" sub={x.left.length ? `${x.left.length} left` : "all done"} cls={x.c === "daily" ? "hero" : ""} />{/each}
-  <Kpi label="Season coins left" value={num(season.seasonalRemaining)} sub="seasonal missions" />
+  <Kpi label="Season coins left" value={num(season.coins)} sub="still possible, weekly and season" />
 </div>
 
 <div class="grid grid-cols-[repeat(auto-fit,minmax(380px,1fr))] items-start gap-x-3">

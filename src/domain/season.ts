@@ -142,9 +142,10 @@ export function cardsFor(file: SeasonFile | null, ids: number[], now: number, se
   });
 }
 
-/** A card's value as the window shows it (minutes in whole hours). */
+/** A card's value as the window shows it (minutes in whole hours; under an hour in minutes). */
 export function valueText(card: SeasonCard | UnknownCard, v: number): string {
-  return "unit" in card && card.unit === "minutes" ? `${Math.floor(v / 60)} h` : v.toLocaleString("en-US");
+  if (!("unit" in card && card.unit === "minutes")) return v.toLocaleString("en-US");
+  return v < 60 ? `${v} min` : `${Math.floor(v / 60)} h`;
 }
 
 /** What the companion keeps per character name (`AppData.seasonMissions`): the game's counters (id → [value, steps redeemed,

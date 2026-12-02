@@ -1,6 +1,8 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { loadSeason } from "./season.ts";
 import { DUNGEONS, doubt, itemLevelRange, seasonMissions, val } from "./wiki.ts";
 
 test("wiki: unique ids, every dungeon has modes, a final boss and sources", () => {
@@ -15,9 +17,12 @@ test("wiki: unique ids, every dungeon has modes, a final boss and sources", () =
   }
 });
 
-test("wiki: season missions found by dungeon name (fails if season.ts names drift)", () => {
-  assert.deepEqual(seasonMissions("Deus Research Base").filter((m) => !m.weekly).map((m) => m.name),
-    [1, 2, 3, 4].map((n) => `Deus Research Base Stage ${n}`));
+test("wiki: season missions found by dungeon name (fails if the data file's names drift)", () => {
+  const file = loadSeason(JSON.parse(readFileSync(new URL("../assets/season-missions.json", import.meta.url), "utf8")));
+  const deus = seasonMissions("Deus Research Base", file).filter((m) => !m.weekly);
+  assert.deepEqual(deus.map((m) => m.name), [1, 2, 3, 4].map((n) => `Deus Research Base Stage ${n}`));
+  assert.deepEqual(deus.map((m) => m.coins), [1460, 2510, 4080, 5660], "the sheet's exact totals where the window rounds");
+  assert.deepEqual(seasonMissions("Deus Research Base", null), []);
 });
 
 test("wiki: values and item level range", () => {
