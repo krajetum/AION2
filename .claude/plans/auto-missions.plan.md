@@ -1,6 +1,6 @@
 # Duties and season missions ticked by the game
 
-Status: F1-F4 built; F5-F7 designed (F6 built separately, PR #211) · Design: auto-missions.design.md · Type: feature · Planned: 2026-12-02
+Status: built (F6 separately, PR #211) · Design: auto-missions.design.md · Type: feature · Planned: 2026-12-02
 
 ## Problem
 The player wants the companion to tick the daily duties and the season (weekly / seasonal) missions by itself when they are

@@ -1,6 +1,6 @@
 # Duties, commands and the Kina cap ticked by the game: design
 
-Status: F1-F4 built; F5-F7 building · Plan: auto-missions.plan.md · Designed: 2026-12-02
+Status: built · Plan: auto-missions.plan.md · Designed: 2026-12-02
 
 ## Overview
 A new meter module `missions.rs` reads the duty board (`1c 8d`), accepts (`11 8d`), redeems (`0f 8d` with the `84 56` counter and
