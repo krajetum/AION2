@@ -32,6 +32,6 @@ shops), Morph crafts, Nightmare runs, Ascension Trial, Shugo Festival, Daily Dun
 - Shugo Festival's end: another player's run (16:00:10 `1796223610`) starts "SF_TrapBoard_01_D_MapEvent" at 16:03:00 (a
   different board from the player's Masquerade) and goes back to the world with a login at 16:06:28, no `2d 92` state 3 seen: a run
   may count at its start (a key is used then), to confirm with the key count.
-- Daily Dungeon: a recording of one run.
+- Daily Dungeon (14 a week, the player): a recording of runs (the file sent at 16:26 was the Shugo one again, same hash).
 - `8f 8d`, `8e 56`, `07 8c` lists: which field is this week's count (an opening with known counts).
 - Ticket / key counts left (Nightmare 14 a week carried over, 2 a day; Shugo keys 21, 3 a day; Ascension Trial).
