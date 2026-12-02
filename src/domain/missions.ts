@@ -17,7 +17,11 @@ export interface MeterMissions { board: MeterBoard | null; redeems: MeterRedeem[
 /** A character's week of redeems: how many of each and what they gave (item code → amount). */
 export interface DutyWeek { weekMs: number; duties: number; commands: number; gains: Record<string, number> }
 /** What was already taken for a character: the board's cycle and count applied, the last redeem and purchase, today's Kina. */
-export interface MissionMark { refreshMs: number; redeemed: number; redeemMs: number; buyMs: number; kina?: { amount: number; refreshMs: number; capped?: boolean } }
+export interface MissionMark {
+  refreshMs: number; redeemed: number; redeemMs: number; buyMs: number; kina?: { amount: number; refreshMs: number; capped?: boolean };
+  /** The shops' totals already applied this week (`weekMs` = its start), by `${shop}:${goods}`. */
+  shop?: { weekMs: number; totals: Record<string, number> };
+}
 
 /** The tasks the game ticks (seed.ts): the daily ones by seed id (never moved), the weekly command ones by their seed name
  *  (older saves have them under other ids: tasks added later took ids in the middle of the list). A deleted one is left alone. */
@@ -38,6 +42,41 @@ export const COMMAND_GOODS: Record<number, { task: string; goal: number }> = {
   0x0e4e69c0: { task: ABYSS_COMMANDS, goal: 3 }, // Gold
   0x0de399fd: { task: COMMANDS, goal: 0 },
 };
+
+/**
+ * Shop goods → the Buy task and goal their weekly total goes to (recordings of 2026-12-02 15:49 and 15:53). Wind Breeze = shop 0
+ * (goods 1210 rose to 12: Odyle's Server goal; 1209 = its Character goal, to confirm), the Abyss shop = merchant 990001, the
+ * Nightmare shop = 990003. `spill`: the total fills the task's goals in order (Potential Stone: Must 2, then Extra).
+ */
+export const SHOP_GOODS: Record<string, { task: string; goal: number; spill?: true }> = {
+  "0:1210": { task: "Odyle Energy (Wind Breeze Shop)", goal: 0 },
+  "0:1209": { task: "Odyle Energy (Wind Breeze Shop)", goal: 1 },
+  "0:1172": { task: "Soul Crystal (Wind Breeze Shop)", goal: 0 },
+  [`990001:${0x1ddce259}`]: { task: "Potential Stone (Abyss Shop)", goal: 0, spill: true },
+  [`990001:${0x1ddce245}`]: { task: "Lesser Abyssal Manastone (Abyss Shop)", goal: 0 },
+  [`990001:${0x1ddce244}`]: { task: "Lesser Abyssal Soulstone (Abyss Shop)", goal: 0 },
+  [`990003:${0x1dec248f}`]: { task: "Soul Codex (Nightmare Shop)", goal: 0 },
+};
+
+/** This week's total of each known goods the character bought: Wind Breeze's while its week hasn't ended; a merchant's whole
+ *  count when its list was read this week, else only what was bought since the list (when that was this week). */
+export function shopTargets(counts: MeterShop[], name: string, weekStart: number, now: number): { key: string; task: string; goal: number; spill: boolean; total: number; atMs: number }[] {
+  const out: { key: string; task: string; goal: number; spill: boolean; total: number; atMs: number }[] = [];
+  for (const c of counts) {
+    const key = `${c.shop}:${c.goods}`, to = SHOP_GOODS[key];
+    if (!to || !sameName(c.owner, name)) continue;
+    const total = c.shop === 0 ? (c.resetMs > now ? c.bought : null)
+      : c.listMs >= weekStart ? c.bought : c.atMs >= weekStart ? c.sinceList : null;
+    if (total != null && total > 0) out.push({ key, task: to.task, goal: to.goal, spill: !!to.spill, total, atMs: c.atMs });
+  }
+  return out;
+}
+
+/** A total is applied when it is above the one already applied this week (so an undo, or a count lowered by hand, stays). */
+export function shopStep(mark: MissionMark | undefined, key: string, total: number, weekStart: number): boolean {
+  const last = mark?.shop && mark.shop.weekMs >= weekStart ? mark.shop.totals[key] ?? 0 : 0;
+  return total > last;
+}
 
 const sameName = (a: string | null | undefined, b: string) => !!a && a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -119,7 +158,9 @@ export function cleanMissionMarks(raw: any): Record<string, MissionMark> {
   const out: Record<string, MissionMark> = {};
   if (raw && typeof raw === "object") for (const [name, m] of Object.entries<any>(raw)) {
     if (!name.trim() || !m || ![m.refreshMs, m.redeemed, m.redeemMs, m.buyMs].every(ok)) continue;
-    out[name] = { refreshMs: m.refreshMs, redeemed: m.redeemed, redeemMs: m.redeemMs, buyMs: m.buyMs,
+    const shop = m.shop && ok(m.shop.weekMs) && m.shop.totals && typeof m.shop.totals === "object"
+      ? { weekMs: m.shop.weekMs, totals: Object.fromEntries(Object.entries<any>(m.shop.totals).filter(([, v]) => ok(v))) } : undefined;
+    out[name] = { refreshMs: m.refreshMs, redeemed: m.redeemed, redeemMs: m.redeemMs, buyMs: m.buyMs, ...(shop && { shop }),
       ...(m.kina && ok(m.kina.amount) && ok(m.kina.refreshMs) && { kina: { amount: m.kina.amount, refreshMs: m.kina.refreshMs, ...(m.kina.capped === true && { capped: true }) } }) };
   }
   return out;

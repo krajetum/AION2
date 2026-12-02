@@ -175,3 +175,73 @@ test("review: seed v5 finds the command tasks by name in an older save", () => {
   assert.equal(patched.find((t) => t.id === "old-abyss")!.goals!.length, 4);
   assert.equal(patched.find((t) => t.id === "old-algard")!.goals![0].target, 12);
 });
+
+// ── Weekly shops (weekly-auto F1) ──────────────────────────────────────────────────────────────────────
+const RESET = Date.UTC(2026, 11, 9, 7); // the Wind Breeze shop's "week ends" (2026-12-09 07:00 UTC)
+const WEEK = Date.UTC(2026, 11, 2, 7);  // this week's start (config: Wednesday 07:00 UTC)
+const seeded = (name: string) => seedTasks().find((t) => t.name === name)!.id;
+const wind = (goods: number, bought: number, atMs = NOW, resetMs = RESET) =>
+  ({ owner: "Main", shop: 0, goods, bought, sinceList: 0, listMs: atMs, resetMs, atMs });
+const merchant = (goods: number, bought: number, sinceList: number, listMs: number, atMs = NOW) =>
+  ({ owner: "Main", shop: 990_001, goods, bought, sinceList, listMs, resetMs: 0, atMs });
+
+test("a Wind Breeze total sets its goal; a list catches up; the same total again changes nothing", () => {
+  const { data, charId, name } = setup();
+  const odyle = seeded("Odyle Energy (Wind Breeze Shop)");
+  const r = takeMissions(data, { ...none(), shop: [wind(1210, 12), wind(1209, 1)] }, charId, name, NOW);
+  assert.deepEqual(r.ticked.map((t) => t.id), [odyle]);
+  assert.deepEqual([0, 1].map((i) => count(data, charId, odyle, i)), [12, 1]);
+  assert.equal(takeMissions(data, { ...none(), shop: [wind(1210, 12), wind(1209, 1)] }, charId, name, NOW + 200).ticked.length, 0);
+  // Soul Crystal bought while the companion was off: the shop's list on opening says 5.
+  takeMissions(data, { ...none(), shop: [wind(1172, 5)] }, charId, name, NOW + 400);
+  assert.equal(count(data, charId, seeded("Soul Crystal (Wind Breeze Shop)")), 5);
+});
+
+test("an undo stays: the game's same total doesn't count again", () => {
+  const { data, charId, name } = setup();
+  const odyle = seeded("Odyle Energy (Wind Breeze Shop)");
+  takeMissions(data, { ...none(), shop: [wind(1210, 3)] }, charId, name, NOW);
+  popUndo(data, charId);
+  assert.equal(count(data, charId, odyle), 0);
+  takeMissions(data, { ...none(), shop: [wind(1210, 3)] }, charId, name, NOW + 200);
+  assert.equal(count(data, charId, odyle), 0, "undone stays undone");
+  takeMissions(data, { ...none(), shop: [wind(1210, 4)] }, charId, name, NOW + 400);
+  assert.equal(count(data, charId, odyle), 4, "a new purchase: the game's total");
+});
+
+test("never below the player's own count", () => {
+  const { data, charId, name } = setup();
+  const soul = seeded("Soul Crystal (Wind Breeze Shop)");
+  data.progress[charId] = { [soul]: { done: false, counts: [8] } };
+  takeMissions(data, { ...none(), shop: [wind(1172, 5)] }, charId, name, NOW);
+  assert.equal(count(data, charId, soul), 8);
+});
+
+test("last week's totals are ignored", () => {
+  const { data, charId, name } = setup();
+  takeMissions(data, { ...none(), shop: [wind(1172, 5, WEEK - 3_600_000, WEEK), merchant(0x1ddce245, 9, 0, WEEK - 3_600_000, WEEK - 3_600_000)] }, charId, name, NOW);
+  assert.equal(count(data, charId, seeded("Soul Crystal (Wind Breeze Shop)")), 0);
+  assert.equal(count(data, charId, seeded("Lesser Abyssal Manastone (Abyss Shop)")), 0);
+  // A purchase this week on top of last week's list: only what was bought since the list.
+  takeMissions(data, { ...none(), shop: [merchant(0x1ddce245, 11, 2, WEEK - 3_600_000, NOW)] }, charId, name, NOW);
+  assert.equal(count(data, charId, seeded("Lesser Abyssal Manastone (Abyss Shop)")), 2);
+});
+
+test("Potential Stone fills Must, then Extra; unknown goods ignored", () => {
+  const { data, charId, name } = setup();
+  const stone = seeded("Potential Stone (Abyss Shop)");
+  takeMissions(data, { ...none(), shop: [merchant(0x1ddce259, 3, 0, NOW), merchant(0x12345678, 4, 0, NOW)] }, charId, name, NOW);
+  assert.deepEqual([0, 1].map((i) => count(data, charId, stone, i)), [2, 1]);
+  assert.deepEqual(Object.keys(data.progress[charId]), [stone]);
+});
+
+test("a restart counts nothing twice: the marks are in the save", () => {
+  const { data, charId, name } = setup();
+  takeMissions(data, { ...none(), shop: [wind(1210, 2)] }, charId, name, NOW);
+  const saved = cleanMissionMarks(JSON.parse(JSON.stringify(data.missionMarks)));
+  assert.deepEqual(saved.Main.shop, { weekMs: WEEK, totals: { "0:1210": 2 } });
+  popUndo(data, charId);
+  data.missionMarks = saved;
+  takeMissions(data, { ...none(), shop: [wind(1210, 2)] }, charId, name, NOW + 60_000);
+  assert.equal(count(data, charId, seeded("Odyle Energy (Wind Breeze Shop)")), 0);
+});

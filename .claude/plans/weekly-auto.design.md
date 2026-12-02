@@ -96,7 +96,7 @@ then Extra.
 
 **Tasks**
 - [x] **T1.1** meter shop counts + snapshot + TS types — files: `missions.rs`, `missions_frames.hex`, `domain/missions.ts` — proves: cargo tests
-- [ ] **T1.2** `SHOP_GOODS`, `shopTargets` + `takeMissions` (max with own) — files: `domain/missions.ts`, `app/missions.ts` — proves: npm tests
+- [x] **T1.2** `SHOP_GOODS`, `shopTargets` + `takeMissions` (max with own) — files: `domain/missions.ts`, `app/missions.ts` — proves: npm tests
 
 ### F2. Runs counted
 **Interfaces**

@@ -2,7 +2,7 @@
 // on the weekly command tasks, the Kina cap on "Pet/Kina Farm"; what each redeem gave into the character's week. Each tick is
 // normal undoable progress; marks per character keep a resend, a restart or an undo from counting it again.
 import { RESET_CONFIG } from "../config.ts";
-import { boardCount, dutyCountAfter, dutyStep, KINA_CAP, KINA_TASK, DUTY_TASK, purchaseSteps, takeRedeems, type MeterMissions, type MissionMark } from "../domain/missions.ts";
+import { boardCount, dutyCountAfter, dutyStep, KINA_CAP, KINA_TASK, DUTY_TASK, purchaseSteps, shopStep, shopTargets, takeRedeems, type MeterMissions, type MissionMark } from "../domain/missions.ts";
 import { isDone } from "../domain/tasks.ts";
 import { lastBoundary, nextBoundary } from "../domain/time.ts";
 import type { AppData, Task } from "../domain/types.ts";
@@ -54,6 +54,20 @@ export function takeMissions(data: AppData, m: MeterMissions | null | undefined,
   for (const s of purchaseSteps(m.purchases, name, mark.buyMs)) {
     add(s.task, s.goal, s.n, s.atMs);
     mark.buyMs = Math.max(mark.buyMs, s.atMs);
+    out.changed = true;
+  }
+
+  // Shop goods bought this week: the game's total, above the one already applied (max with the player's own count).
+  const weekStart = lastBoundary("weekly", now, RESET_CONFIG);
+  for (const s of shopTargets(m.shop ?? [], name, weekStart, now)) {
+    if (!shopStep(mark, s.key, s.total, weekStart)) continue;
+    const t = task(s.task);
+    if (s.spill && t?.goals) {
+      let left = s.total; // Must first, then Extra
+      t.goals.forEach((g, i) => { const n = Math.min(left, g.target); left -= n; add(s.task, i, 1, s.atMs, (own) => Math.max(own, n)); });
+    } else add(s.task, s.goal, 1, s.atMs, (own) => Math.max(own, s.total));
+    if (!mark.shop || mark.shop.weekMs < weekStart) mark.shop = { weekMs: weekStart, totals: {} };
+    mark.shop.totals[s.key] = s.total;
     out.changed = true;
   }
 
