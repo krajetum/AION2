@@ -3,7 +3,7 @@
 Source: the player's screenshots of 2026-12-02 (14:00-15:12), every card and step of the five tabs, read at full size (a redeemed
 step's rewards stay readable behind the check mark). Only trophies (season points), Season Oath Coins and Abyss Points: items left
 out (the player: not important). Per step: `target → trophies / coins / AP` (AP "–" = none). "K" values are rounded by the window
-(1.0K was 1,080 on Watcher Kaira: the sheet's totals). Card order = id order (`24 T C NN 00`, plan: Analysis).
+(1.0K was 1,080 on Watcher Kaira: the sheet's totals). Card order = the window's; ids per card in the design (ADR-8: weekly cards are not in id order).
 
 ## Abyss · Weekly (9 cards)
 | Card | Steps |

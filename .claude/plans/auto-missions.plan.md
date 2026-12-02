@@ -1,6 +1,6 @@
 # Duties and season missions ticked by the game
 
-Status: F1-F4 built; F5-F7 ready for design (F6 built separately, PR #211) · Design: auto-missions.design.md · Type: feature · Planned: 2026-12-02
+Status: F1-F4 built; F5-F7 designed (F6 built separately, PR #211) · Design: auto-missions.design.md · Type: feature · Planned: 2026-12-02
 
 ## Problem
 The player wants the companion to tick the daily duties and the season (weekly / seasonal) missions by itself when they are
@@ -111,8 +111,8 @@ where the game itself says it.
   - Tests: cargo on the recorded frames (13:55 login table, 13:58 10-mob counters, 13:55 redeems, 14:16 arena counter).
   - Depends on: none
 - [ ] **F5b. Season 1 data bundled** (S) — `src/assets/season-missions.json` from `season1-rewards.md`: per tab (Abyss, Arena,
-  Transcendence, Nightmare, Challenge) × Weekly / Season × card in window order: name, steps (target, trophies, coins, AP); the season's
-  id base per tab/cadence (first id, +100 a card); "K" values as shown, the sheet's exact totals where they differ (the file says which).
+  Transcendence, Nightmare, Challenge) × Weekly / Season × card in window order: name, steps (target, trophies, coins, AP); each card's own 9-digit id (design ADR-8: weekly cards are not
+  in id order); "K" values as shown, the sheet's exact totals where they differ (the file says which).
   - Acceptance (EARS): THE app SHALL map each counter id to its card by tab, cadence and position; IF an id has no card in the data
     THEN THE card SHALL show by position ("Abyss · Season · card 3") with the game's value and steps, outside the totals.
   - Tests: npm test "every card's id and steps from the data", "an unknown id by position".
