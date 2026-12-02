@@ -135,3 +135,78 @@ test("a malformed data file is refused", () => {
   assert.equal(loadSeason({ season: "Season 1", end: "2026-12-16", cards: [{ id: "x" }] }), null);
   assert.equal(loadSeason(null), null);
 });
+
+import { cardStates, seasonTotals, seasonWeeks, type SeasonFile, type SeasonKept } from "./season.ts";
+
+// A small season: one season card (3 steps, one with an exact total) and two weekly cards.
+const MINI: SeasonFile = {
+  season: "Season 1", end: "2026-12-16", exactTotals: { 240111000: { coins: 300, ap: 0 } },
+  cards: [
+    { id: 240111000, tab: "Abyss", cadence: "season", name: "Long", confirmed: true,
+      steps: [{ target: 1, trophies: 10, coins: 100, ap: 0 }, { target: 2, trophies: 20, coins: 90, ap: 0 }, { target: 3, trophies: 30, coins: 90, ap: 0 }] },
+    { id: 240211000, tab: "Abyss", cadence: "weekly", name: "Weekly A", confirmed: true,
+      steps: [{ target: 5, trophies: 1, coins: 10, ap: 100 }, { target: 10, trophies: 2, coins: 20, ap: 200 }] },
+    { id: 241210800, tab: "Arena", cadence: "weekly", name: "Weekly B", confirmed: false, steps: [{ target: 3, trophies: 5, coins: 50, ap: 0 }] },
+  ],
+};
+const WEEK = Date.parse("2026-12-02T07:00:00Z"), T = Date.parse("2026-12-02T15:00:00Z");
+const kept = (counters: Record<string, [number, number, number]>, off: string[] = []): SeasonKept => ({ atMs: T, counters, off });
+const sum = (trophies: number, coins: number, ap: number) => ({ trophies, coins, ap });
+
+test("no kept data → empty states", () => {
+  assert.deepEqual(cardStates(MINI, undefined, WEEK, T), []);
+});
+
+test("states: value, steps redeemed, ready; an id the file lacks by position", () => {
+  const st = cardStates(MINI, kept({ 240111000: [2, 1, T], 240211000: [6, 0, T], 244210900: [4, 2, T] }), WEEK, T);
+  const by = (id: number) => st.find((s) => s.card.id === id)!;
+  assert.deepEqual([by(240111000).value, by(240111000).done, by(240111000).ready], [2, 1, true]);
+  assert.deepEqual([by(240211000).value, by(240211000).done, by(240211000).ready], [6, 0, true]);
+  assert.deepEqual([by(241210800).value, by(241210800).done, by(241210800).ready], [0, 0, false], "no counter yet: 0");
+  assert.deepEqual(by(244210900).card, { id: 244210900, tab: "Challenge", cadence: "weekly", position: 1 });
+  assert.equal(by(244210900).counted, false, "outside the totals");
+});
+
+test("totals: whole, done, left", () => {
+  const st = cardStates(MINI, kept({ 240111000: [2, 1, T], 240211000: [6, 1, T] }), WEEK, T);
+  const t = seasonTotals(st, MINI, 9, 2);
+  assert.deepEqual(t.season.whole, sum(60, 300, 0), "the exact total for the card's coins");
+  assert.deepEqual(t.season.done, sum(10, 100, 0));
+  assert.deepEqual(t.season.left, sum(50, 180, 0));
+  // Weekly sum = 8 trophies, 80 coins, 300 AP a week.
+  assert.deepEqual(t.weekly.whole, sum(72, 720, 2700));
+  assert.deepEqual(t.weekly.done, sum(1, 10, 100), "this week's redeemed steps");
+  assert.deepEqual(t.weekly.left, sum(7 + 16, 70 + 160, 200 + 600), "this week's still to redeem + 2 more weeks");
+  assert.deepEqual(t.all.left, sum(50 + 23, 180 + 230, 800));
+  assert.deepEqual(t.all.leftCounted, t.all.left);
+});
+
+test("a redeem moves done and left", () => {
+  const before = seasonTotals(cardStates(MINI, kept({ 240111000: [2, 1, T] }), WEEK, T), MINI, 9, 2);
+  const after = seasonTotals(cardStates(MINI, kept({ 240111000: [2, 2, T] }), WEEK, T), MINI, 9, 2);
+  assert.equal(after.season.done.coins - before.season.done.coins, 90);
+  assert.equal(before.season.left.coins - after.season.left.coins, 90);
+  assert.equal(after.all.done.trophies - before.all.done.trophies, 20);
+});
+
+test("after the weekly reset a counter not resent counts 0, one resent counts", () => {
+  const next = WEEK + 7 * 864e5;
+  const st = cardStates(MINI, kept({ 240211000: [10, 2, T], 241210800: [3, 1, next + 1000], 240111000: [3, 3, T] }), next, next + 5000);
+  const by = (id: number) => st.find((s) => s.card.id === id)!;
+  assert.deepEqual([by(240211000).value, by(240211000).done], [0, 0], "last week's");
+  assert.deepEqual([by(241210800).value, by(241210800).done], [3, 1], "this week's");
+  assert.deepEqual([by(240111000).value, by(240111000).done], [3, 3], "season cards stay");
+});
+
+test("counted off leaves leftCounted", () => {
+  const st = cardStates(MINI, kept({}, ["240111000"]), WEEK, T);
+  const t = seasonTotals(st, MINI, 9, 2);
+  assert.equal(st.find((s) => s.card.id === 240111000)!.counted, false);
+  assert.deepEqual(t.all.leftCounted, { trophies: t.all.left.trophies - 60, coins: t.all.left.coins - 280, ap: t.all.left.ap });
+});
+
+test("seasonWeeks: the weekly periods from the start to the end", () => {
+  // Weekly reset Wednesday 07:00 UTC: 2026-10-15 → 2026-12-16 00:00 crosses 8 resets: 9 weeks.
+  assert.equal(seasonWeeks("2026-10-15", "2026-12-16", C), 9);
+  assert.equal(seasonWeeks("2026-12-02", "2026-12-16", C), 2, "from a reset day before its reset: that week counts");
+});

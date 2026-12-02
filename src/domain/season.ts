@@ -147,6 +147,72 @@ export function valueText(card: SeasonCard | UnknownCard, v: number): string {
   return "unit" in card && card.unit === "minutes" ? `${Math.floor(v / 60)} h` : v.toLocaleString("en-US");
 }
 
+/** What the companion keeps per character name (`AppData.seasonMissions`): the game's counters (id → [value, steps redeemed,
+ *  game time]) and the cards the player leaves out of "realistic" (`off`). */
+export interface SeasonKept { atMs: number; counters: Record<string, [number, number, number]>; off: string[] }
+export interface Sum { trophies: number; coins: number; ap: number }
+/** A card now: its value, steps redeemed (`done`), the next step reached but not redeemed (`ready`), counted in "realistic". */
+export interface CardState { card: SeasonCard | UnknownCard; value: number; done: number; ready: boolean; counted: boolean }
+
+const ZERO = (): Sum => ({ trophies: 0, coins: 0, ap: 0 });
+const add = (a: Sum, b: Sum) => { a.trophies += b.trophies; a.coins += b.coins; a.ap += b.ap; return a; };
+const times = (a: Sum, n: number): Sum => ({ trophies: a.trophies * n, coins: a.coins * n, ap: a.ap * n });
+const stepsSum = (steps: SeasonStep[]) => steps.reduce((a, s) => add(a, s), ZERO());
+/** A whole card: its steps, with the sheet's exact coins / AP where the window's "K" rounding hides them. */
+function wholeOf(card: SeasonCard, file: SeasonFile | null): Sum {
+  const s = stepsSum(card.steps), exact = file?.exactTotals[card.id];
+  return exact ? { trophies: s.trophies, coins: exact.coins, ap: exact.ap } : s;
+}
+
+/** Every card of the file (`fileFor`'s: the season running) and every counter it doesn't name, as the game last said.
+ *  A weekly card whose counter is from before this week's reset (`weekStart`) counts 0. Nothing kept: nothing to show. */
+export function cardStates(file: SeasonFile | null, kept: SeasonKept | undefined, weekStart: number, now: number): CardState[] {
+  if (!kept) return [];
+  const ids = [...new Set([...(file?.cards ?? []).map((c) => c.id), ...Object.keys(kept.counters).map(Number)])];
+  const cards = cardsFor(file, ids, now, { name: file?.season ?? "", end: "9999-12-31" });
+  return cards.map((card) => {
+    const c = kept.counters[card.id];
+    const fresh = c && !(card.cadence === "weekly" && c[2] < weekStart);
+    const value = fresh ? c[0] : 0;
+    const steps = "steps" in card ? card.steps : null;
+    const done = fresh ? (steps ? Math.min(c[1], steps.length) : c[1]) : 0;
+    const ready = !!steps && done < steps.length && value >= steps[done].target;
+    return { card, value, done, ready, counted: !!steps && !kept.off.includes(String(card.id)) };
+  });
+}
+
+/** Trophies, coins and AP: the whole season, what was redeemed and what is still possible, weekly and season apart and together.
+ *  Weekly: whole = the weekly cards × the season's weeks; done = this week's redeemed steps (past weeks aren't known);
+ *  left = this week's steps not redeemed + the weekly cards × the weeks after this one. Cards the file doesn't name stay out. */
+export function seasonTotals(states: CardState[], file: SeasonFile | null, weeksTotal: number, weeksAfterThis: number) {
+  const part = (cadence: Cadence, onlyCounted: boolean) => {
+    const whole = ZERO(), done = ZERO(), left = ZERO(), perWeek = ZERO();
+    for (const s of states) {
+      if (!("steps" in s.card) || s.card.cadence !== cadence || (onlyCounted && !s.counted)) continue;
+      add(done, stepsSum(s.card.steps.slice(0, s.done)));
+      add(left, stepsSum(s.card.steps.slice(s.done)));
+      add(cadence === "weekly" ? perWeek : whole, wholeOf(s.card, file));
+    }
+    if (cadence === "weekly") { add(whole, times(perWeek, weeksTotal)); add(left, times(perWeek, weeksAfterThis)); }
+    return { whole, done, left };
+  };
+  const weekly = part("weekly", false), season = part("season", false);
+  const all = {
+    whole: add(add(ZERO(), weekly.whole), season.whole),
+    done: add(add(ZERO(), weekly.done), season.done),
+    left: add(add(ZERO(), weekly.left), season.left),
+    leftCounted: add(add(ZERO(), part("weekly", true).left), part("season", true).left),
+  };
+  return { weekly, season, all };
+}
+
+/** Weekly periods of the season: the resets from its first day to its end, plus the first week when it doesn't start on a reset day. */
+export function seasonWeeks(start: string, end: string, c: ResetConfig): number {
+  const [y, m, d] = start.split("-").map(Number);
+  const s = zonedToUtc(y, m - 1, d, 0, 0, c.timeZone), first = nextBoundary("weekly", s - 1, c);
+  return weeksLeft(s - 1, c, end) + (first - s >= 864e5 ? 1 : 0);
+}
+
 export const emptySeason = (): SeasonProgress => ({ coins: 0, thisWeek: 0, claimed: {}, hardPvp: {}, excluded: {} });
 export const isHardPvp = (m: SeasonalMission, s: SeasonProgress) => s.hardPvp[m.name] ?? !!m.hardPvp;
 export const isIncluded = (m: WeeklyMission, s: SeasonProgress) => !s.excluded[m.name];

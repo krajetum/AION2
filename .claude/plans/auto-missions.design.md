@@ -256,7 +256,7 @@ the Wiki (`wiki.ts` `seasonMissions`, `WikiDungeons.svelte`) matches cards by na
 **Tests:** `season.test.ts` "totals: whole, done, left", "a redeem moves done and left", "after the weekly reset a counter not resent
 counts 0, one resent counts", "counted off leaves leftCounted", "no kept data → empty states", "seasonWeeks"; `app/season.test.ts`
 "kept per character name, another owner ignored, demo never saved"; browser: the page with the demo season, kept-not-live time, no data.
-- [ ] **T5c.1** `cardStates` / `seasonTotals` / `seasonWeeks` + `SEASON.start` — `domain/season.ts`, `config.ts` — npm
+- [x] **T5c.1** `cardStates` / `seasonTotals` / `seasonWeeks` + `SEASON.start` — `domain/season.ts`, `config.ts` — npm
 - [ ] **T5c.2** `takeSeasonMissions` / `setCardCounted` + `main.ts` + save field + `cleanSeasonMissions` + wallet currency — npm
 - [ ] **T5c.3** Season page rewrite + demo season (`infra/meter.ts`) + Home / sidebar / Wiki / `PAGE.season` — browser + check
 
