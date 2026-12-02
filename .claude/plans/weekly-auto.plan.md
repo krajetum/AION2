@@ -18,8 +18,8 @@ shops), Morph crafts, Nightmare runs, Ascension Trial, Shugo Festival, Daily Dun
   week's total: 1 then 12 after a batch of 11); `8e 56` on opening the shop: every goods with this week's total. Goods 1210 / 1209 =
   Odyle Energy (the player: 1 per server, 1 per character, then the full batch), 1172 = Soul Crystal (5).
 - **Abyss / Nightmare shops:** `09 8c` a purchase `00 06 <merchant u32> <n> (<goods u32> <count u32>)×n`: merchant 989,489
-  (0x0f1b31) goods 0x1ddce259 = Potential Stone (15:53:33), 0x1ddce245 / 0x1ddce244 = Lesser Abyssal Manastone / Soulstone (15:54:04,
-  15:54:06; which is which to confirm); merchant 989,491 (0x0f1b33) goods 0x1dec248f = Soul Codex (15:57:22). `07 8c` on opening:
+  (0x0f1b31) goods 0x1ddce259 = Potential Stone (15:53:33), 0x1ddce245 = Lesser Abyssal Manastone (15:54:04, the player: bought first),
+  0x1ddce244 = Soulstone (15:54:06); merchant 989,491 (0x0f1b33) goods 0x1dec248f = Soul Codex (15:57:22). `07 8c` on opening:
   the merchant's goods with counts (to decode: this week's total?). The command merchants used `03 8c` (part 1).
 - **Instanced content:** each run starts with `2e 92` naming its map event and ends with `2d 92` state 3: Nightmare
   "BossChallenge_MapEvent" (15:54:57 → 15:56:04, `13 56` a ticket used 15:55:51), Ascension Trial
@@ -29,7 +29,9 @@ shops), Morph crafts, Nightmare runs, Ascension Trial, Shugo Festival, Daily Dun
   DPS meter for Ludra and Corroded (the player: "take them from the DPS meter when we kill it").
 
 ## Open questions
-- Shugo Festival's end and reward choice (a second recording from another player).
+- Shugo Festival's end: another player's run (16:00:10 `1796223610`) starts "SF_TrapBoard_01_D_MapEvent" at 16:03:00 (a
+  different board from the player's Masquerade) and goes back to the world with a login at 16:06:28, no `2d 92` state 3 seen: a run
+  may count at its start (a key is used then), to confirm with the key count.
 - Daily Dungeon: a recording of one run.
 - `8f 8d`, `8e 56`, `07 8c` lists: which field is this week's count (an opening with known counts).
 - Ticket / key counts left (Nightmare 14 a week carried over, 2 a day; Shugo keys 21, 3 a day; Ascension Trial).
