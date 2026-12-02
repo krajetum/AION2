@@ -1,0 +1,138 @@
+# Weekly tasks ticked by the game: design
+
+Status: in review · Plan: weekly-auto.plan.md · Designed: 2026-12-02
+
+## Overview
+The meter keeps, per character played, this week's purchase totals of the shops it sees (`8e 56` / `8f 56` / `07 8c` / `09 8c`)
+and the instanced runs that ended (`2e 92` names the event, `2d 92` state 3 ends it). The app sets the Buy tasks' goals to the
+game's weekly totals (never below the player's own count), counts each finished run once on its Content task, and shows the
+Nightmare tickets and Shugo keys left from the bag (two more item codes the app asks the meter to keep, as for Crafting), counting
+a Shugo key used each time that stack drops. Morph, Chaotic and the Ascension tickets wait for their recordings (plan Deferred).
+
+```mermaid
+flowchart LR
+  F[8e 56 · 8f 56 · 07 8c · 09 8c · 2e 92 · 2d 92] --> M[missions.rs: shop totals, finished runs]
+  B[11 56 · 1b 56 + item codes from the app] --> C[currencies.rs Wallet.items]
+  M --> S[snapshot.missions.shop / runs]
+  S --> A[app/missions.ts takeMissions: shopSteps, runSteps]
+  C --> W[AppData.wallets items] --> K[app/missions.ts takeKeys: Shugo keys used]
+  A --> P[progress: setCount, undoable] --> N[main.ts tickedByGame toast]
+  W --> UI[TaskRow: N tickets / keys left]
+```
+
+## Decisions
+### ADR-1. Shop counts: the game's weekly total, never below the player's
+- Options: add each purchase (+count, a mark to skip resends) · set the goal to the game's total (max with the player's count)
+- Chosen: the total — idempotent (a resend, a restart, an opened list change nothing), and the lists catch up purchases made with
+  the companion off. Wind Breeze carries its total and the next reset (`8f 56`, `8e 56`: 2026-12-09 07:00 UTC); the Abyss /
+  Nightmare list `07 8c` carries the goods bought this week, a purchase `09 8c` adds its count to what the meter knows (a lower
+  bound until the shop is opened again).
+- Consequences: a total from before the weekly reset is ignored (its reset time passed, or, without one, it was read before the
+  last weekly boundary).
+
+### ADR-2. Runs: counted at their end, once
+- The meter keeps the event names from `2e 92` and hands on a finished run when `2d 92` for that event says state 3 (body byte 4:
+  2 = running, 3 = ended; 15:53 Nightmare, 15:59 Ascension, 16:23 Daily Dungeon). `_Sub_` / `_Prepare_` events are not runs.
+- The app counts runs after `MissionMark.runMs` (like `buyMs`): +1 on the task's first goal.
+- Shugo runs are not counted on a task: the run moves the season quest (Season page); the "Shugo Keys" task counts the keys used to
+  redeem a run's rewards (the player: 3 a day, at most 21 held, carried over) — ADR-3.
+
+### ADR-3. Tickets and keys from the bag
+- Nightmare tickets = item 530716060 (10 left after the 15:55 run), Shugo keys = 530116010 (Randronirk's 21 = the player's keys;
+  no use recorded yet: to confirm). The app adds both codes to the item codes it sends the meter (`meter_item_codes`, today the
+  Crafting items), so `currencies.rs` keeps them in `Wallet.items` per character: no Rust change.
+- A Shugo key used = that stack dropping between two readings of the same character's bag (the daily +3 and a carry-over only
+  raise it): +drop on "Shugo Keys", once per reading (`MissionMark.keys` = the amount last taken).
+
+## Data model
+- `MissionMark` gains `runMs?: number` (last finished run taken) and `keys?: number` (Shugo keys last seen); `cleanMissionMarks`
+  keeps them when numbers. No new `AppData` field.
+- Seed v7 (`patchTasks`, before the `>= 6` return): goals where a task has none — Daily Dungeon 14, Nightmare Tickets "Runs" 14,
+  Shugo Keys 21, Ascension Trial 3 (the player, 2026-12-02); notes "Ticked by the game" on the tasks the game ticks.
+- Snapshot: `Missions.shop: Vec<ShopCount>`, `Missions.runs: Vec<RunDone>` (≤ 50 kept, like purchases).
+
+## Features
+
+### F1. Shop purchases tick the Buy tasks
+**Interfaces**
+```rust
+// missions.rs (companion code)
+pub struct ShopCount { pub owner: Option<String>, pub shop: u32 /* 0 = Wind Breeze, else the merchant */, pub goods: u32,
+  pub bought: u32 /* this week, as far as seen */, pub reset_ms: i64 /* the week's end the game sent, 0 = none */, pub at_ms: i64 }
+// 8e 56: 00 00 <n u8> n × (<goods u32> <bought u32> <reset ms u64>) · 8f 56: <goods u32> <bought u32> <reset ms u64>
+// 07 8c: 00 00 <merchant u32> <n u8> n × (<goods u32> <bought u32>) <ms u64>: the merchant's goods not listed = 0
+// 09 8c: 00 06 <merchant u32> <n u8> n × (<goods u32> <count u32>): bought += count · 11 56 drops them (another character)
+```
+```ts
+// domain/missions.ts
+export interface MeterShop { owner: string | null; shop: number; goods: number; bought: number; resetMs: number; atMs: number }
+export const SHOP_GOODS: Record<string, { task: string; goal: number }>; // key `${shop}:${goods}`
+export function shopTargets(counts: MeterShop[], name: string, weekStart: number, now: number): { task: string; goal: number; total: number; atMs: number }[];
+```
+Table: Wind Breeze 1210 → Odyle Energy (Wind Breeze Shop) Server, 1209 → Character (to confirm), 1172 → Soul Crystal (Wind Breeze
+Shop); merchant 989489: 0x1ddce259 Potential Stone (Must goal first, then Extra), 0x1ddce245 Lesser Abyssal Manastone, 0x1ddce244
+Lesser Abyssal Soulstone; merchant 989491: 0x1dec248f Soul Codex (Nightmare Shop). Potential Stone: total split Must (up to 2)
+then Extra.
+**Errors & edge cases:** an unknown goods → ignored · a total under the player's count → no change · `resetMs` ≤ now, or no
+`resetMs` and `atMs` < `weekStart` → ignored · no owner (between `11 56` and `33 36`) → not taken · demo meter → never.
+**Tests:**
+- cargo `missions.rs` "Wind Breeze purchases and list" (15:49 frames: 1210 → 1 → 12, 1172 → 5, reset 2026-12-09 07:00 UTC),
+  "a merchant list and purchases" (15:53: 07 8c list of 4, Potential Stone bought → listed 1; 09 8c adds), "another character drops them".
+- npm `app/missions.test.ts` "a Wind Breeze total sets its goal", "a list catches up", "never below the player's count",
+  "last week's total ignored", "Potential Stone fills Must then Extra", "unknown goods ignored".
+
+**Tasks**
+- [ ] **T1.1** meter shop counts + snapshot + TS types — files: `missions.rs`, `missions_frames.hex`, `domain/missions.ts` — proves: cargo tests
+- [ ] **T1.2** `SHOP_GOODS`, `shopTargets` + `takeMissions` (max with own) — files: `domain/missions.ts`, `app/missions.ts` — proves: npm tests
+
+### F2. Runs counted
+**Interfaces**
+```rust
+pub struct RunDone { pub owner: Option<String>, pub event: u32, pub name: String, pub at_ms: i64 }
+// 2e 92 <event u32> <len u8> <name> …: remembered · 2d 92 <event u32> <state u8> …: state 3 → RunDone once per event
+```
+```ts
+export interface MeterRun { owner: string | null; event: number; name: string; atMs: number }
+export function runTask(name: string): string | null; // BossChallenge_ → "Nightmare Tickets", Dungeon_Awaken_ → "Ascension Trial",
+//   DungeonWave_ / Dungeon_Daily_ → "Daily Dungeon"; _Sub_ / _Prepare_ / SF_ / others → null
+export function runSteps(runs: MeterRun[], name: string, sinceMs: number): { task: string; atMs: number }[];
+```
+**Errors & edge cases:** the same end resent (two `2d 92` state 3 at 162657) → one run · a run left before its end → none · Sub
+event ends with the main one → not counted · a run's start before the meter started → its end has no name: not counted.
+**Tests:** cargo "runs end once, Sub ignored" (15:53 Nightmare, 15:59 Ascension, 16:23 Daily Dungeon); npm "each kind counts
+its task once", "Sub / Prepare / Shugo ignored", "seed v7 goals where none, a player's stay".
+**Tasks**
+- [ ] **T2.1** meter runs + snapshot + types — `missions.rs`, `missions_frames.hex`, `domain/missions.ts` — cargo
+- [ ] **T2.2** `runTask`, `runSteps`, `MissionMark.runMs`, `takeMissions` — `domain/missions.ts`, `app/missions.ts` — npm
+- [ ] **T2.3** seed v7 goals + notes — `seed.ts` — npm (`save-file.test.ts`)
+
+### F3. Tickets and keys left
+**Interfaces**
+```ts
+export const NIGHTMARE_TICKET = 530_716_060, SHUGO_KEY = 530_116_010; // domain/missions.ts
+export function keysUsed(mark: MissionMark | undefined, now: number | undefined): number; // the drop since the last reading (≥ 0)
+// infra/meter.ts: the item codes sent = Crafting's + [NIGHTMARE_TICKET, SHUGO_KEY]
+// app/missions.ts takeKeys(data, wallet, charId, name, now): Task[] — "Shugo Keys" +drop
+```
+UI: `TaskRow` on "Nightmare Tickets" / "Shugo Keys": "N left" (the selected character's wallet items; "seen <time>" out of game).
+**Errors & edge cases:** no whole inventory read yet → nothing shown, nothing counted · first reading → mark only · a rise →
+mark only · another character → its own mark.
+**Tests:** npm "a drop counts keys used, a rise doesn't", "first reading only marks"; browser: the "left" line with the demo wallet.
+**Tasks**
+- [ ] **T3.1** item codes sent + `keysUsed` + `takeKeys` in `main.ts` — `domain/missions.ts`, `app/missions.ts`, `infra/meter.ts`, `main.ts` — npm
+- [ ] **T3.2** TaskRow "left" lines + demo wallet items — `TaskRow.svelte`, `infra/meter.ts` — browser
+
+## Risks
+- 09 8c may be the request, not the server's yes → the next opened list sets the total right (max only raises: an over-count
+  stays until the week ends; the player can lower it by hand).
+- 530116010 not the Shugo key → nothing moves; confirmed or fixed with one recording of a key used.
+- A patch renumbers opcodes → cargo tests on recorded frames fail.
+
+## Plan changes
+- 2026-12-02 (the player): Shugo Keys counts the keys used to redeem (3 a day, at most 21, carried over), not the runs (the run
+  moves the season quest); its keys left join F3 (out of D3, which keeps the Ascension tickets). Goals: Daily Dungeon 14,
+  Nightmare 14, Shugo 21, Ascension 3.
+
+## Open questions
+- Wind Breeze 1209 = Odyle's Character goal (T1.2) · 530116010 = the Shugo key (T3.1) · `07 8c` = the week's total (T1.1) ·
+  Soul Codex Reset's goods id (not in the table until seen).

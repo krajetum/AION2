@@ -1,6 +1,6 @@
 # Weekly tasks ticked by the game
 
-Status: ready for implementation · Type: feature · Planned: 2026-12-02
+Status: designed · Design: weekly-auto.design.md · Type: feature · Planned: 2026-12-02
 
 ## Problem
 Only the command purchases tick a weekly task by themselves today. The player wants the shops (Wind Breeze, Abyss, Nightmare),
@@ -44,6 +44,8 @@ too, like the duties and the Season page; Morph crafts and the Chaotic Outer Res
   - Order: shops and runs first (+ Nightmare tickets left); Morph and Chaotic after their recordings.
   - Chaotic: the 3 h sent at entry is the time left (the player saw 3 h).
   - Purchases made while the companion was off: caught up when the shop is opened (its list holds the week's totals).
+  - Shugo (the player, design round): a run moves the season quest; then a key (3 a day, at most 21 held, carried over, no expiry)
+    redeems its rewards: "Shugo Keys" counts the keys used, not the runs. Goals: Daily Dungeon 14, Nightmare 14, Shugo 21, Ascension 3.
 
 ## Features to implement
 Ordered: implement top to bottom.
@@ -61,8 +63,9 @@ Ordered: implement top to bottom.
     the goal to the week's total", "the shop list catches up", "not below the player's count", "unknown goods ignored".
   - Depends on: none
 - [ ] **F2. Runs counted** (M) — a run's end (`2d 92` state 3 for an event its `2e 92` named) counts on its weekly task: Nightmare
-  → "Nightmare Tickets", `Dungeon_Awaken_` → "Ascension Trial", `SF_` → "Shugo Keys", `DungeonWave_` / `Dungeon_Daily_` →
-  "Daily Dungeon"; `_Sub_` / `_Prepare_` events never count; seed v7 gives Daily Dungeon a goal of 14 (where it has none).
+  → "Nightmare Tickets", `Dungeon_Awaken_` → "Ascension Trial", `DungeonWave_` / `Dungeon_Daily_` → "Daily Dungeon"
+  (Shugo runs: the season quest, not a task); `_Sub_` / `_Prepare_` events never count; seed v7 goals where none: Daily Dungeon
+  14, Nightmare Tickets 14, Shugo Keys 21, Ascension Trial 3.
   - Acceptance (EARS):
     - WHEN a run of those kinds ends THE matching task SHALL count one run for the character played, once, undoable.
     - IF a run is left before its end THEN nothing SHALL be counted.
@@ -71,8 +74,8 @@ Ordered: implement top to bottom.
   - Tests: cargo "a run's start and end" (15:53 Nightmare, 15:59 Ascension, 16:00 Shugo, 16:23 Daily Dungeon frames); npm "each
     kind counts its task once", "Sub / Prepare events ignored", "a resent end counts once".
   - Depends on: none
-- [ ] **F3. Nightmare tickets left** (S) — the bag's 530716060 (`11 56` at login, `1b 56` changes) shown on "Nightmare Tickets"
-  as "N left" (kept per character name, last seen time out of game).
+- [ ] **F3. Tickets and keys left** (S) — the bag's 530716060 (Nightmare tickets) and 530116010 (Shugo keys, to confirm) shown
+  as "N left" on their tasks; a drop of the keys' stack = keys used, counted on "Shugo Keys".
   - Acceptance (EARS): WHILE the meter has read the character's bag THE task SHALL show the tickets left; WHEN one is used THE
     number SHALL drop within one update; IF none was read THEN nothing SHALL be shown.
   - Where: `currencies.rs` (code kept) or `missions.rs`, `domain/missions.ts`, `TaskRow.svelte`.
@@ -85,8 +88,8 @@ Ordered: implement top to bottom.
   reopened between them), with the counts the window shows.
 - **D2. Chaotic Outer Reshanta time left** — "N h M m left" on its task from `0c 61` · Why later: one entry only (3 h, the
   week's first) · Revisit when: a recording entering map 23 again after some time spent there, with the time the game shows.
-- **D3. Shugo keys and Ascension Trial tickets left** · Why later: no item seen consumed by those runs · Revisit when: a
-  recording of one run each with the keys / tickets the game shows before and after.
+- **D3. Ascension Trial tickets left** · Why later: no item seen consumed by the run · Revisit when: a recording of one run
+  with the tickets the game shows before and after.
 
 ## Open questions
 - Wind Breeze goods 1209 = the Character goal of Odyle Energy (1210 = Server): confirm in game.
