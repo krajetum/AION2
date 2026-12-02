@@ -79,9 +79,19 @@ export function kinaToday(mark: MissionMark | undefined, now: number): number {
   return mark?.kina && mark.kina.refreshMs > now ? mark.kina.amount : 0;
 }
 
-/** An item's name for the rewards list: the currencies by name, else its code. */
+/** Rewards seen in the duty and command lists, named by aion2.gaming.tools (its item pages use the game's codes; 2026-12-02:
+ *  930100023's page read, the others by their search titles). Codes not found stay numbers (503700036, 210140097). */
+export const ITEM_NAMES: Record<number, string> = {
+  930100023: "Enhance Stone",
+  503700033: "Unknown Fissure Challenge Ticket (Bound)",
+  610650014: "Fine Asvata Log",
+  531900005: "Fera Soul Crystal (Bound)",
+  630900003: "Key: Hidden Cube (Engraved)",
+};
+
+/** An item's name for the rewards list: the currencies by name, then ITEM_NAMES, else its code. */
 export function itemName(code: number | string): string {
-  return CURRENCIES.find((c) => c.code === Number(code))?.name ?? `Item #${code}`;
+  return CURRENCIES.find((c) => c.code === Number(code))?.name ?? ITEM_NAMES[Number(code)] ?? `Item #${code}`;
 }
 
 const ok = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
