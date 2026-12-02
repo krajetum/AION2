@@ -46,6 +46,23 @@ where the game itself says it.
   progress `10 8d` 435: 1 → 25, state 3 at 12:33:19; redeem `0f 8d` at 12:33:24. With each redeem a `84 56` counter: 400100300
   for duties (135 → 136), 400100400 for commands (161): a duty and a command can be told apart at the redeem too.
 
+- **Season missions (recordings 2026-12-02 13:55:23 `1796216123` Nightmare run + 4 redeems, 13:58:54 `1796216334` 10 Abyss mobs,
+  with before/after screenshots):**
+  - `84 56` a counter: `<n u8>` then n × (`id u32`, `value u32` absolute, `ms u64`, `steps done u8`). 10 mobs: 240211100 (weekly
+    Purify Reshanta) 1 → 10 (screen 0/200 → 10/200), 240111200 (season Wandering Wraith) 4,885 → 4,894 steps done 1 (screen
+    Step 2/3), 240111500 (Coins to Make Me Shine) 301,530 steps done 2 (screen 301,530, Step 3/4). Other counters ride along
+    (411…, 820…, 920…: not missions).
+  - `83 56` at login: the whole table, `<count varint>` (c0 12) then 17-byte entries as above (~2,370, ids 100…3615 million).
+  - `86 56` a redeem: `00 00 <mission id u32> 01`; with it `84 56` 220000100 = the week's season trophies (90 → 280 → 610 → 810, the
+    window's bar) and the coin item 930100019 in `1b 56`.
+  - Ids `24 T C NN 00`: T tab (0 Abyss, 1 Arena, 2 Transcendence, 3 Nightmare, 4 Challenge), C 1 season / 2 weekly, NN = the card's
+    order in the window (Abyss season 2401110-1117 = Peering … Artifact Assault; Nightmare weekly 2432108 Collecting Dream (600),
+    2432109 3 Minutes, 2432110 Buster, 2432111 Eternal Rest; Nightmare season 2431108-1114). Arena / Challenge to confirm.
+  - No names, targets or rewards in the traffic; none found online. Whether the next season reuses the ids: unknown.
+- **Decisions (2026-12-02, season):** cards named by tab + position ("Abyss · Season · card 3"), value and steps from the game,
+  nothing to type (a name only if the player adds one); shown on the Season page (weekly / season like the game); one more
+  recording advancing an Arena or Challenge mission before planning F5.
+
 ## Features to implement
 - [ ] **F1. Duties redeemed tick the daily task** (M) — meter: read `1c 8d` (redeemed today) and `0f 8d` / `10 8d`; app: the duty
   task's count = the game's redeemed-today count for the played character (never lower than the player's own ticks).
