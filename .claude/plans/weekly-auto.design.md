@@ -1,6 +1,6 @@
 # Weekly tasks ticked by the game: design
 
-Status: ready for implementation · Plan: weekly-auto.plan.md · Designed: 2026-12-02
+Status: building · Plan: weekly-auto.plan.md · Designed: 2026-12-02
 
 ## Overview
 The meter keeps, per character played, this week's purchase totals of the shops it sees (`8e 56` / `8f 56` / `07 8c` / `09 8c`)
@@ -95,7 +95,7 @@ then Extra.
   "last week's total ignored", "Potential Stone fills Must then Extra", "unknown goods ignored".
 
 **Tasks**
-- [ ] **T1.1** meter shop counts + snapshot + TS types — files: `missions.rs`, `missions_frames.hex`, `domain/missions.ts` — proves: cargo tests
+- [x] **T1.1** meter shop counts + snapshot + TS types — files: `missions.rs`, `missions_frames.hex`, `domain/missions.ts` — proves: cargo tests
 - [ ] **T1.2** `SHOP_GOODS`, `shopTargets` + `takeMissions` (max with own) — files: `domain/missions.ts`, `app/missions.ts` — proves: npm tests
 
 ### F2. Runs counted
@@ -159,3 +159,9 @@ mark only · another character → its own mark.
 ## Open questions
 - Wind Breeze 1209 = Odyle's Character goal (T1.2) · 530116010 = the Shugo key (T3.1) · `07 8c` = the week's total (T1.1) ·
   Soul Codex Reset's goods id (not in the table until seen).
+
+## Build changes
+- 2026-12-02 (T1.1): the meter doesn't know the weekly reset, so it can't drop a merchant's list from before it; each count
+  carries `since_list` (purchases since the merchant's list) and `list_ms` instead, and the app takes `bought` when the list was
+  read this week, else `since_list` when the purchase was (T1.2). `ShopCount` gains both fields.
+

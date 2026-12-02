@@ -8,7 +8,11 @@ export interface MeterPurchase { owner: string | null; merchant: number; goods: 
 export interface MeterKina { owner: string | null; amount: number; gameMs: number; atMs: number }
 /** Season mission counters (`missions.rs`): id (9 digits, `24 T C 1NN 00`, or 220000100 = this week's trophies), value, steps redeemed, game time. */
 export interface MeterSeason { owner: string | null; atMs: number; counters: { id: number; value: number; steps: number; ms: number }[] }
-export interface MeterMissions { board: MeterBoard | null; redeems: MeterRedeem[]; purchases: MeterPurchase[]; kina: MeterKina | null; season?: MeterSeason | null }
+/** A shop's goods bought this week as the meter saw it (`missions.rs` `ShopCount`): shop 0 = Wind Breeze, else the merchant;
+ *  `bought` = the game's total (+ a merchant's purchases since its list, `sinceList`), `listMs` = when the list (or Wind Breeze's
+ *  total) was read, `resetMs` = the week's end the game sent (Wind Breeze only, else 0). */
+export interface MeterShop { owner: string | null; shop: number; goods: number; bought: number; sinceList: number; listMs: number; resetMs: number; atMs: number }
+export interface MeterMissions { board: MeterBoard | null; redeems: MeterRedeem[]; purchases: MeterPurchase[]; kina: MeterKina | null; season?: MeterSeason | null; shop?: MeterShop[] }
 
 /** A character's week of redeems: how many of each and what they gave (item code → amount). */
 export interface DutyWeek { weekMs: number; duties: number; commands: number; gains: Record<string, number> }

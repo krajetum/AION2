@@ -11,6 +11,10 @@
 //! 84 56 01 <counter u32> <value u32> ...                                        the redeem's counter: 400100300 duties, 400100400 commands
 //! 03 8c 00 06 <merchant u32> <n u8> n x (<goods u32> <count u32>)              bought at a merchant
 //! a6 ff <kina u64> <ms u64>                                                     today's Kina from mobs (toward the daily cap)
+//! 8f 56 <goods u32> <bought this week u32> <reset ms u64>                       a Wind Breeze purchase: the week's total
+//! 8e 56 00 00 <n u8> n x (<goods u32> <bought this week u32> <reset ms u64>)    the Wind Breeze shop opened
+//! 07 8c 00 00 <merchant u32> <n u8> n x (<goods u32> <bought u32>) <ms u64>     a merchant opened: only the goods bought this week
+//! 09 8c 00 06 <merchant u32> <n u8> n x (<goods u32> <count u32>)               bought at that merchant (Abyss 990001, Nightmare 990003)
 //! 84 56 <n u8> n x (<counter u32> <value u32> <ms u64> <steps redeemed u8>)       counters: the redeems' above, season missions
 //! 83 56 <n varint> n x (the same 17 bytes) ...                                  every counter, at login (just before `11 56`)
 //! 86 56 00 00 <mission u32> 01                                                  a season mission's step redeemed
@@ -39,6 +43,8 @@ pub const COMMAND_COUNTER: u32 = 400_100_400;
 /// A redeem's bag changes and counter come within this of its `0f 8d` (before or after it: both seen).
 pub const REDEEM_BURST_MS: i64 = 1_000;
 const MAX_KEPT: usize = 50;
+/// `ShopCount::shop` of the Wind Breeze shop (it names no merchant).
+pub const WIND_BREEZE: u32 = 0;
 /// This week's season trophies (the window's bar).
 pub const TROPHY_COUNTER: u32 = 220_000_100;
 /// A login table this close before `11 56` is the character entering's (113 ms in the 16:00 recordings).
@@ -132,6 +138,25 @@ pub struct SeasonCounters {
     pub counters: Vec<SeasonCounter>,
 }
 
+/// A shop's goods bought this week, as far as the meter saw (recordings of 15:49 and 15:53).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShopCount {
+    pub owner: Option<String>,
+    /// `WIND_BREEZE`, else the merchant.
+    pub shop: u32,
+    pub goods: u32,
+    /// The week's total: the game's (Wind Breeze, a merchant's list) plus a merchant's purchases since its list.
+    pub bought: u32,
+    /// A merchant's purchases since its list was read (all of `bought` when none was).
+    pub since_list: u32,
+    /// When the merchant's list was read (0 = none); Wind Breeze: when its total came.
+    pub list_ms: i64,
+    /// The week's end the game sent (Wind Breeze), else 0.
+    pub reset_ms: i64,
+    pub at_ms: i64,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Missions {
@@ -140,6 +165,7 @@ pub struct Missions {
     pub purchases: Vec<Purchase>,
     pub kina: Option<KinaCount>,
     pub season: Option<SeasonCounters>,
+    pub shop: Vec<ShopCount>,
 }
 
 /// A redeem waiting for the end of its burst.
@@ -202,6 +228,7 @@ pub fn latest(profile: Option<&str>, now_ms: i64) -> Option<Missions> {
         }
         s.out.redeems.iter_mut().for_each(|r| own(&mut r.owner));
         s.out.purchases.iter_mut().for_each(|p| own(&mut p.owner));
+        s.out.shop.iter_mut().for_each(|c| own(&mut c.owner));
         // A login table is the character entering's: no owner until its `11 56` (then the self record), or the moment passed.
         let table_fresh = s.table_ms.is_some_and(|t| now_ms - t <= TABLE_BEFORE_ENTER_MS);
         if let Some(x) = s.out.season.as_mut().filter(|_| !table_fresh) {
@@ -209,7 +236,7 @@ pub fn latest(profile: Option<&str>, now_ms: i64) -> Option<Missions> {
         }
     }
     let m = &s.out;
-    (m.board.is_some() || m.kina.is_some() || m.season.is_some() || !m.redeems.is_empty() || !m.purchases.is_empty()).then(|| m.clone())
+    (m.board.is_some() || m.kina.is_some() || m.season.is_some() || !m.redeems.is_empty() || !m.purchases.is_empty() || !m.shop.is_empty()).then(|| m.clone())
 }
 
 fn read(s: &mut State, frame: &[u8], now_ms: i64) {
@@ -270,6 +297,7 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
             }
             s.out.board = None;
             s.out.kina = None;
+            s.out.shop.clear();
             if !s.table_ms.is_some_and(|t| now_ms - t <= TABLE_BEFORE_ENTER_MS) {
                 s.out.season = None;
             }
@@ -278,6 +306,39 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
         }
         [0x33, 0x36] => s.waiting_self = false,
         [0x03, 0x8c] => purchase(s, body, now_ms),
+        [0x8f, 0x56] => {
+            if let (Some(goods), Some(n), Some(reset)) = (u32_at(body, 0), u32_at(body, 4), u64_at(body, 8)) {
+                wind_breeze(s, goods, n, reset as i64, now_ms);
+            }
+        }
+        [0x8e, 0x56] => {
+            let n = body.get(2).copied().unwrap_or(0) as usize;
+            for k in 0..n {
+                let i = 3 + 16 * k;
+                let (Some(goods), Some(c), Some(reset)) = (u32_at(body, i), u32_at(body, i + 4), u64_at(body, i + 8)) else { break };
+                wind_breeze(s, goods, c, reset as i64, now_ms);
+            }
+        }
+        [0x07, 0x8c] => {
+            let (Some(merchant), Some(&n)) = (u32_at(body, 2), body.get(6)) else { return };
+            let listed: Vec<(u32, u32)> = (0..n as usize).map_while(|k| Some((u32_at(body, 7 + 8 * k)?, u32_at(body, 11 + 8 * k)?))).collect();
+            // Goods kept for this merchant but not listed: none bought this week.
+            for c in s.out.shop.iter_mut().filter(|c| c.shop == merchant) {
+                *c = ShopCount { bought: 0, since_list: 0, list_ms: now_ms, at_ms: now_ms, ..c.clone() };
+            }
+            for (goods, bought) in listed {
+                shop_set(s, ShopCount { owner: None, shop: merchant, goods, bought, since_list: 0, list_ms: now_ms, reset_ms: 0, at_ms: now_ms });
+            }
+        }
+        [0x09, 0x8c] => {
+            let (Some(merchant), Some(&n)) = (u32_at(body, 2), body.get(6)) else { return };
+            for k in 0..n as usize {
+                let (Some(goods), Some(count)) = (u32_at(body, 7 + 8 * k), u32_at(body, 11 + 8 * k)) else { break };
+                let was = s.out.shop.iter().find(|c| c.shop == merchant && c.goods == goods).cloned();
+                let (bought, since, list_ms) = was.map(|c| (c.bought, c.since_list, c.list_ms)).unwrap_or((0, 0, 0));
+                shop_set(s, ShopCount { owner: None, shop: merchant, goods, bought: bought + count, since_list: since + count, list_ms, reset_ms: 0, at_ms: now_ms });
+            }
+        }
         [0xa6, 0xff] => {
             if let (Some(amount), Some(game)) = (u64_at(body, 0), u64_at(body, 8)) {
                 s.out.kina = Some(KinaCount { owner: None, amount, game_ms: game as i64, at_ms: now_ms });
@@ -308,6 +369,16 @@ fn set_season(s: &mut State, e: SeasonCounter, now_ms: i64) {
         None => x.counters.push(e),
     }
     x.at_ms = now_ms;
+}
+
+fn wind_breeze(s: &mut State, goods: u32, bought: u32, reset_ms: i64, now_ms: i64) {
+    shop_set(s, ShopCount { owner: None, shop: WIND_BREEZE, goods, bought, since_list: 0, list_ms: now_ms, reset_ms, at_ms: now_ms });
+}
+
+/// Replaces a goods' count (a new owner is given when taken).
+fn shop_set(s: &mut State, c: ShopCount) {
+    s.out.shop.retain(|x| !(x.shop == c.shop && x.goods == c.goods));
+    s.out.shop.push(c);
 }
 
 fn u32_at(b: &[u8], i: usize) -> Option<u32> {
@@ -463,12 +534,15 @@ mod tests {
     }
 
     fn feed_from(s: &mut State, rec: &str, from: i64, until: i64) {
-        for l in FRAMES.lines().filter(|l| !l.starts_with('#')) {
+        // In time order: a recording's frames were added to the fixture in batches.
+        let mut lines: Vec<(i64, &str)> = FRAMES.lines().filter(|l| !l.starts_with('#')).filter_map(|l| {
             let p: Vec<&str> = l.split(' ').collect();
             let t: i64 = p[1].parse().unwrap();
-            if p[0] == rec && t > from && t <= until {
-                read(s, &hex(p[2]), t);
-            }
+            (p[0] == rec && t > from && t <= until).then_some((t, p[2]))
+        }).collect();
+        lines.sort_by_key(|x| x.0);
+        for (t, h) in lines {
+            read(s, &hex(h), t);
         }
     }
 
@@ -662,6 +736,37 @@ mod tests {
         assert!(m.board.is_none() && m.kina.is_none());
         assert_eq!(m.season.unwrap().owner.as_deref(), Some("Kiizune"));
         *STATE.lock() = None;
+    }
+
+    fn shop(s: &State, shop: u32, goods: u32) -> Option<(u32, u32, i64)> {
+        s.out.shop.iter().find(|c| c.shop == shop && c.goods == goods).map(|c| (c.bought, c.since_list, c.reset_ms))
+    }
+
+    #[test]
+    fn wind_breeze_purchases_and_list() {
+        let mut s = State::default();
+        feed(&mut s, "w", 200_000);
+        let reset = 1_796_799_600_000; // 2026-12-09 07:00 UTC, the next weekly reset
+        assert_eq!(shop(&s, WIND_BREEZE, 1210), Some((12, 0, reset)), "Odyle: 1, then 12 after a batch of 11");
+        assert_eq!(shop(&s, WIND_BREEZE, 1209), Some((1, 0, reset)));
+        assert_eq!(shop(&s, WIND_BREEZE, 1172), Some((5, 0, reset)), "Soul Crystal x5");
+    }
+
+    #[test]
+    fn a_merchant_list_and_purchases() {
+        let (abyss, nightmare) = (990_001, 990_003);
+        let mut s = State::default();
+        feed(&mut s, "n", 11_709);
+        assert_eq!(shop(&s, abyss, 0x1ddc_e259), Some((1, 1, 0)), "Potential Stone bought, not in the list read before: since the list");
+        assert_eq!(shop(&s, abyss, 0x1ddc_fbbc).map(|x| x.0), Some(1), "bought earlier this week (the list)");
+        feed_from(&mut s, "n", 11_709, 44_300);
+        assert_eq!(shop(&s, abyss, 0x1ddc_e259).map(|x| (x.0, x.1)), Some((1, 0)), "the next list says it");
+        assert_eq!(shop(&s, abyss, 0x1ddc_e245).map(|x| (x.0, x.1)), Some((1, 1)), "Lesser Abyssal Manastone");
+        assert_eq!(shop(&s, abyss, 0x1ddc_e244).map(|x| (x.0, x.1)), Some((1, 1)), "Lesser Abyssal Soulstone");
+        feed_from(&mut s, "n", 44_300, 241_000);
+        assert_eq!(shop(&s, nightmare, 0x1dec_248f).map(|x| (x.0, x.1)), Some((1, 1)), "Soul Codex");
+        read(&mut s, &hex("0c115600"), 242_000); // another character
+        assert!(s.out.shop.is_empty());
     }
 
     #[test]
