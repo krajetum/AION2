@@ -12,9 +12,11 @@ export interface MeterSeason { owner: string | null; atMs: number; counters: { i
  *  `bought` = the game's total (+ a merchant's purchases since its list, `buys` = [time, count]), `listMs` = when the list (or
  *  Wind Breeze's total) was read, `resetMs` = the week's end the game sent (Wind Breeze only, else 0). */
 export interface MeterShop { owner: string | null; shop: number; goods: number; bought: number; buys: [number, number][]; listMs: number; resetMs: number; atMs: number }
+/** A content's attempts left (`missions.rs` `Attempts`, `0c 61`): base, bonus, or the time left (Chaotic). */
+export interface MeterAttempts { owner: string | null; content: number; base: number | null; bonus: number | null; msLeft: number | null; atMs: number }
 /** An instanced run that ended (`missions.rs` `RunDone`): its event and the name its start gave. */
 export interface MeterRun { owner: string | null; event: number; name: string; atMs: number }
-export interface MeterMissions { board: MeterBoard | null; redeems: MeterRedeem[]; purchases: MeterPurchase[]; kina: MeterKina | null; season?: MeterSeason | null; shop?: MeterShop[]; runs?: MeterRun[] }
+export interface MeterMissions { board: MeterBoard | null; redeems: MeterRedeem[]; purchases: MeterPurchase[]; kina: MeterKina | null; season?: MeterSeason | null; shop?: MeterShop[]; runs?: MeterRun[]; attempts?: MeterAttempts[] }
 
 /** A character's week of redeems: how many of each and what they gave (item code → amount). */
 export interface DutyWeek { weekMs: number; duties: number; commands: number; gains: Record<string, number> }

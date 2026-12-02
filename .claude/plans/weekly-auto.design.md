@@ -139,6 +139,9 @@ mark only · another character → its own mark.
 **Tasks**
 - [x] **T3.1** `keysUsed` + `takeKeys` (called from `main.ts` `gameMissions`) + the two codes inside `infra/meter.ts` `meterItemCodes` — `domain/missions.ts`, `app/missions.ts`, `infra/meter.ts`, `main.ts` — npm
 - [x] **T3.2** TaskRow "left" lines + demo wallet items — `TaskRow.svelte`, `infra/meter.ts` — browser
+- [x] **T3.3** (redo) meter attempt counters `0c 61` + types — `missions.rs`, `missions_frames.hex`, `domain/missions.ts` — cargo "attempt counters from the game", "a field left out keeps its value"
+- [ ] **T3.4** (redo) attempts kept per name, Shugo keys used from them, the bag-item version removed — `domain/missions.ts`, `app/missions.ts`, `infra/meter.ts` — npm
+- [ ] **T3.5** (redo) TaskRow "N (+M) left" / Chaotic time left + demo attempts — `TaskRow.svelte`, `infra/meter.ts` — browser
 
 ## Risks
 - 09 8c may be the request, not the server's yes → the next opened list sets the total right (an over-count stays until the
@@ -167,4 +170,13 @@ mark only · another character → its own mark.
 - 2026-12-02 (T3.1): the keys are taken inside `takeMissions` (it already holds the character's name, marks and the "ticked by
   the game" flow; it reads the wallet the previous update saved), not a separate `takeKeys`; the code list is `domain/missions.ts`
   `itemCodes` (tested), used by `infra/meter.ts` `meterItemCodes`.
+- 2026-12-02 18:10 (F3 redone, the player's yes): tickets and keys are no bag items but the game's attempt counters, `0c 61 00
+  <mask u8> <content u32> [mask & 1: ms left u64] [mask & 4: base varint] [mask & 8: bonus varint] <u8>`, sent when one changes
+  (the player's screenshots 18:03-18:05 + recording 18:00): content 1 = Shugo Festival keys (5 (+16) → 4 (+16) at the 18:06 key),
+  4 = Nightmare (base only seen), 101 = Daily Dungeon (13 (+24) → 12 (+24) after a run; screen 12 (+24)/14), 80000001 = Ascension
+  Trial (2 (+3); screen 2 (+3)/3), 13 = Chaotic Outer Reshanta (ms left, 3 h). A field the record leaves out keeps its last value.
+  F3 = the meter's `attempts` → kept per character name (`MissionMark.attempts`), "N (+M) left" / "2 h 49 m left" on the tasks,
+  Shugo keys used = a drop of base + bonus on content 1 (D2 Chaotic's time comes in with it). The bag-item version (530716060,
+  530116010, `itemCodes`, `keysUsed` on the wallet) is removed. Review: one Potential Stone purchase was already one undo step
+  (`pushUndo` merges the same moment); merchant purchases kept with their times (`buys`) so last week's stay out.
 

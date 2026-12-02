@@ -15,6 +15,8 @@
 //! 8e 56 00 00 <n u8> n x (<goods u32> <bought this week u32> <reset ms u64>)    the Wind Breeze shop opened
 //! 07 8c 00 00 <merchant u32> <n u8> n x (<goods u32> <bought u32>) <ms u64>     a merchant opened: only the goods bought this week
 //! 09 8c 00 06 <merchant u32> <n u8> n x (<goods u32> <count u32>)               bought at that merchant (Abyss 990001, Nightmare 990003)
+//! 0c 61 00 <mask u8> <content u32> [&1: ms left u64] [&4: base varint] [&8: bonus varint] <u8>   attempts left (sent on a change):
+//!       1 Shugo Festival keys, 4 Nightmare, 13 Chaotic Outer Reshanta (time), 101 Daily Dungeon, 80000001 Ascension Trial
 //! 2e 92 <event u32> <len u8> <name> ...                                         an instanced run (or its sub-event) started
 //! 2d 92 <event u32> <state u8> ...                                              its state: 2 running, 3 ended
 //! 84 56 <n u8> n x (<counter u32> <value u32> <ms u64> <steps redeemed u8>)       counters: the redeems' above, season missions
@@ -169,6 +171,19 @@ pub struct RunDone {
     pub at_ms: i64,
 }
 
+/// A content's attempts left as the game said them (`0c 61`; the player's screenshots of 18:03-18:05 agree): the daily base, the
+/// bonus on top (items), or the time left; a field the game left out keeps its last value.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Attempts {
+    pub owner: Option<String>,
+    pub content: u32,
+    pub base: Option<u32>,
+    pub bonus: Option<u32>,
+    pub ms_left: Option<i64>,
+    pub at_ms: i64,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Missions {
@@ -179,6 +194,7 @@ pub struct Missions {
     pub season: Option<SeasonCounters>,
     pub shop: Vec<ShopCount>,
     pub runs: Vec<RunDone>,
+    pub attempts: Vec<Attempts>,
 }
 
 /// A redeem waiting for the end of its burst.
@@ -245,6 +261,7 @@ pub fn latest(profile: Option<&str>, now_ms: i64) -> Option<Missions> {
         s.out.purchases.iter_mut().for_each(|p| own(&mut p.owner));
         s.out.shop.iter_mut().for_each(|c| own(&mut c.owner));
         s.out.runs.iter_mut().for_each(|r| own(&mut r.owner));
+        s.out.attempts.iter_mut().for_each(|a| own(&mut a.owner));
         // A login table is the character entering's: no owner until its `11 56` (then the self record), or the moment passed.
         let table_fresh = s.table_ms.is_some_and(|t| now_ms - t <= TABLE_BEFORE_ENTER_MS);
         if let Some(x) = s.out.season.as_mut().filter(|_| !table_fresh) {
@@ -252,7 +269,7 @@ pub fn latest(profile: Option<&str>, now_ms: i64) -> Option<Missions> {
         }
     }
     let m = &s.out;
-    (m.board.is_some() || m.kina.is_some() || m.season.is_some() || !m.redeems.is_empty() || !m.purchases.is_empty() || !m.shop.is_empty() || !m.runs.is_empty()).then(|| m.clone())
+    (m.board.is_some() || m.kina.is_some() || m.season.is_some() || !m.redeems.is_empty() || !m.purchases.is_empty() || !m.shop.is_empty() || !m.runs.is_empty() || !m.attempts.is_empty()).then(|| m.clone())
 }
 
 fn read(s: &mut State, frame: &[u8], now_ms: i64) {
@@ -314,6 +331,7 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
             s.out.board = None;
             s.out.kina = None;
             s.out.shop.clear();
+            s.out.attempts.clear();
             if !s.table_ms.is_some_and(|t| now_ms - t <= TABLE_BEFORE_ENTER_MS) {
                 s.out.season = None;
             }
@@ -322,6 +340,7 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
         }
         [0x33, 0x36] => s.waiting_self = false,
         [0x03, 0x8c] => purchase(s, body, now_ms),
+        [0x0c, 0x61] => attempts(s, body, now_ms),
         [0x2e, 0x92] => {
             let (Some(event), Some(&len)) = (u32_at(body, 0), body.get(4)) else { return };
             if let Some(name) = body.get(5..5 + len as usize).and_then(|b| std::str::from_utf8(b).ok()) {
@@ -406,6 +425,40 @@ fn set_season(s: &mut State, e: SeasonCounter, now_ms: i64) {
         None => x.counters.push(e),
     }
     x.at_ms = now_ms;
+}
+
+fn attempts(s: &mut State, b: &[u8], now_ms: i64) {
+    let (Some(&mask), Some(content)) = (b.get(1), u32_at(b, 2)) else { return };
+    let mut i = 6;
+    let mut ms_left = None;
+    if mask & 1 != 0 {
+        let Some(ms) = u64_at(b, i) else { return };
+        ms_left = Some(ms as i64);
+        i += 8;
+    }
+    let mut field = |on: bool| -> Option<Option<u32>> {
+        if !on {
+            return Some(None);
+        }
+        let v = read_varint(b, i);
+        if v.length <= 0 {
+            return None;
+        }
+        i += v.length as usize;
+        Some(Some(v.value as u32))
+    };
+    let (Some(base), Some(bonus)) = (field(mask & 4 != 0), field(mask & 8 != 0)) else { return };
+    let was = s.out.attempts.iter().position(|a| a.content == content);
+    let old = was.map(|k| s.out.attempts.remove(k));
+    let keep = |new: Option<u32>, old: Option<u32>| new.or(old);
+    s.out.attempts.push(Attempts {
+        owner: old.as_ref().and_then(|a| a.owner.clone()),
+        content,
+        base: keep(base, old.as_ref().and_then(|a| a.base)),
+        bonus: keep(bonus, old.as_ref().and_then(|a| a.bonus)),
+        ms_left: ms_left.or(old.as_ref().and_then(|a| a.ms_left)),
+        at_ms: now_ms,
+    });
 }
 
 fn wind_breeze(s: &mut State, goods: u32, bought: u32, reset_ms: i64, now_ms: i64) {
@@ -836,6 +889,39 @@ mod tests {
         read(&mut s, &start, 10_000);
         read(&mut s, &end, 11_000);
         assert_eq!(s.out.runs.len(), 2);
+    }
+
+    fn attempt(s: &State, content: u32) -> Option<(Option<u32>, Option<u32>, Option<i64>)> {
+        s.out.attempts.iter().find(|a| a.content == content).map(|a| (a.base, a.bonus, a.ms_left))
+    }
+
+    #[test]
+    fn attempt_counters_from_the_game() {
+        let mut s = State::default();
+        feed(&mut s, "sh", 400_000);
+        assert_eq!(attempt(&s, 1), Some((Some(4), Some(16), None)), "Shugo keys after the 18:06 one: 4 (+16)");
+        let mut s = State::default();
+        feed(&mut s, "dd", 200_000);
+        assert_eq!(attempt(&s, 101), Some((Some(12), Some(24), None)), "Daily Dungeon 13 (+24) -> 12 (+24)");
+        let mut s = State::default();
+        feed(&mut s, "a2", 20_000);
+        assert_eq!(attempt(&s, 80_000_001), Some((Some(2), Some(3), None)), "Ascension Trial 2 (+3)");
+        let mut s = State::default();
+        feed(&mut s, "ch", 20_000);
+        assert_eq!(attempt(&s, 13), Some((None, None, Some(10_800_000))), "Chaotic Outer Reshanta: 3 h left");
+        let mut s = State::default();
+        feed(&mut s, "n", 200_000);
+        assert_eq!(attempt(&s, 4), Some((Some(12), None, None)), "Nightmare: base only");
+    }
+
+    #[test]
+    fn a_field_left_out_keeps_its_value() {
+        let mut s = State::default();
+        read(&mut s, &hex("0e0c61000c04000000041403"), 1_000); // Nightmare 4 (+20)
+        read(&mut s, &hex("0d0c610004040000000303"), 2_000); // base only: 3
+        assert_eq!(attempt(&s, 4), Some((Some(3), Some(20), None)));
+        read(&mut s, &hex("0c115600"), 3_000); // another character
+        assert!(s.out.attempts.is_empty());
     }
 
     #[test]
