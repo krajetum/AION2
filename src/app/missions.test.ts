@@ -181,9 +181,9 @@ const RESET = Date.UTC(2026, 11, 9, 7); // the Wind Breeze shop's "week ends" (2
 const WEEK = Date.UTC(2026, 11, 2, 7);  // this week's start (config: Wednesday 07:00 UTC)
 const seeded = (name: string) => seedTasks().find((t) => t.name === name)!.id;
 const wind = (goods: number, bought: number, atMs = NOW, resetMs = RESET) =>
-  ({ owner: "Main", shop: 0, goods, bought, sinceList: 0, listMs: atMs, resetMs, atMs });
-const merchant = (goods: number, bought: number, sinceList: number, listMs: number, atMs = NOW) =>
-  ({ owner: "Main", shop: 990_001, goods, bought, sinceList, listMs, resetMs: 0, atMs });
+  ({ owner: "Main", shop: 0, goods, bought, buys: [] as [number, number][], listMs: atMs, resetMs, atMs });
+const merchant = (goods: number, bought: number, sinceList: number, listMs: number, atMs = NOW, buys: [number, number][] = sinceList ? [[atMs, sinceList]] : []) =>
+  ({ owner: "Main", shop: 990_001, goods, bought, buys, listMs, resetMs: 0, atMs });
 
 test("a Wind Breeze total sets its goal; a list catches up; the same total again changes nothing", () => {
   const { data, charId, name } = setup();
@@ -324,4 +324,19 @@ test("keys moved to the warehouse are no use; the last key used counts; no bag r
 test("the item codes sent to the meter always hold the tickets and keys", () => {
   assert.deepEqual(itemCodes({}), [NIGHTMARE_TICKET, SHUGO_KEY]);
   assert.deepEqual(itemCodes({ a: { code: 5 }, b: {}, c: { code: SHUGO_KEY } }), [5, SHUGO_KEY, NIGHTMARE_TICKET]);
+});
+
+test("review: on last week's list, only this week's purchases count", () => {
+  const { data, charId, name } = setup();
+  // Tuesday: list read, 2 bought; Wednesday after the reset: 1 more, no new list.
+  takeMissions(data, { ...none(), shop: [merchant(0x1ddce245, 3, 0, WEEK - 86_400_000, NOW, [[WEEK - 3_600_000, 2], [NOW, 1]])] }, charId, name, NOW);
+  assert.equal(count(data, charId, seeded("Lesser Abyssal Manastone (Abyss Shop)")), 1);
+});
+
+test("review: a Potential Stone purchase is one undo step", () => {
+  const { data, charId, name } = setup();
+  const stone = seeded("Potential Stone (Abyss Shop)");
+  takeMissions(data, { ...none(), shop: [merchant(0x1ddce259, 3, 0, NOW)] }, charId, name, NOW);
+  popUndo(data, charId);
+  assert.deepEqual([0, 1].map((i) => count(data, charId, stone, i)), [0, 0]);
 });

@@ -9,9 +9,9 @@ export interface MeterKina { owner: string | null; amount: number; gameMs: numbe
 /** Season mission counters (`missions.rs`): id (9 digits, `24 T C 1NN 00`, or 220000100 = this week's trophies), value, steps redeemed, game time. */
 export interface MeterSeason { owner: string | null; atMs: number; counters: { id: number; value: number; steps: number; ms: number }[] }
 /** A shop's goods bought this week as the meter saw it (`missions.rs` `ShopCount`): shop 0 = Wind Breeze, else the merchant;
- *  `bought` = the game's total (+ a merchant's purchases since its list, `sinceList`), `listMs` = when the list (or Wind Breeze's
- *  total) was read, `resetMs` = the week's end the game sent (Wind Breeze only, else 0). */
-export interface MeterShop { owner: string | null; shop: number; goods: number; bought: number; sinceList: number; listMs: number; resetMs: number; atMs: number }
+ *  `bought` = the game's total (+ a merchant's purchases since its list, `buys` = [time, count]), `listMs` = when the list (or
+ *  Wind Breeze's total) was read, `resetMs` = the week's end the game sent (Wind Breeze only, else 0). */
+export interface MeterShop { owner: string | null; shop: number; goods: number; bought: number; buys: [number, number][]; listMs: number; resetMs: number; atMs: number }
 /** An instanced run that ended (`missions.rs` `RunDone`): its event and the name its start gave. */
 export interface MeterRun { owner: string | null; event: number; name: string; atMs: number }
 export interface MeterMissions { board: MeterBoard | null; redeems: MeterRedeem[]; purchases: MeterPurchase[]; kina: MeterKina | null; season?: MeterSeason | null; shop?: MeterShop[]; runs?: MeterRun[] }
@@ -65,14 +65,14 @@ export const SHOP_GOODS: Record<string, { task: string; goal: number; spill?: tr
 };
 
 /** This week's total of each known goods the character bought: Wind Breeze's while its week hasn't ended; a merchant's whole
- *  count when its list was read this week, else only what was bought since the list (when that was this week). */
+ *  count when its list was read this week, else only its purchases made this week (a list from last week says nothing now). */
 export function shopTargets(counts: MeterShop[], name: string, weekStart: number, now: number): { key: string; task: string; goal: number; spill: boolean; total: number; atMs: number }[] {
   const out: { key: string; task: string; goal: number; spill: boolean; total: number; atMs: number }[] = [];
   for (const c of counts) {
     const key = `${c.shop}:${c.goods}`, to = SHOP_GOODS[key];
     if (!to || !sameName(c.owner, name)) continue;
     const total = c.shop === 0 ? (c.resetMs > now ? c.bought : null)
-      : c.listMs >= weekStart ? c.bought : c.atMs >= weekStart ? c.sinceList : null;
+      : c.listMs >= weekStart ? c.bought : (c.buys ?? []).reduce((n, [at, k]) => (at >= weekStart ? n + k : n), 0);
     if (total != null && total > 0) out.push({ key, task: to.task, goal: to.goal, spill: !!to.spill, total, atMs: c.atMs });
   }
   return out;

@@ -150,8 +150,8 @@ pub struct ShopCount {
     pub goods: u32,
     /// The week's total: the game's (Wind Breeze, a merchant's list) plus a merchant's purchases since its list.
     pub bought: u32,
-    /// A merchant's purchases since its list was read (all of `bought` when none was).
-    pub since_list: u32,
+    /// A merchant's purchases since its list was read, (time, count): only the app knows the weekly reset.
+    pub buys: Vec<(i64, u32)>,
     /// When the merchant's list was read (0 = none); Wind Breeze: when its total came.
     pub list_ms: i64,
     /// The week's end the game sent (Wind Breeze), else 0.
@@ -357,10 +357,10 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
             let listed: Vec<(u32, u32)> = (0..n as usize).map_while(|k| Some((u32_at(body, 7 + 8 * k)?, u32_at(body, 11 + 8 * k)?))).collect();
             // Goods kept for this merchant but not listed: none bought this week.
             for c in s.out.shop.iter_mut().filter(|c| c.shop == merchant) {
-                *c = ShopCount { bought: 0, since_list: 0, list_ms: now_ms, at_ms: now_ms, ..c.clone() };
+                *c = ShopCount { bought: 0, buys: Vec::new(), list_ms: now_ms, at_ms: now_ms, ..c.clone() };
             }
             for (goods, bought) in listed {
-                shop_set(s, ShopCount { owner: None, shop: merchant, goods, bought, since_list: 0, list_ms: now_ms, reset_ms: 0, at_ms: now_ms });
+                shop_set(s, ShopCount { owner: None, shop: merchant, goods, bought, buys: Vec::new(), list_ms: now_ms, reset_ms: 0, at_ms: now_ms });
             }
         }
         [0x09, 0x8c] => {
@@ -368,8 +368,12 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
             for k in 0..n as usize {
                 let (Some(goods), Some(count)) = (u32_at(body, 7 + 8 * k), u32_at(body, 11 + 8 * k)) else { break };
                 let was = s.out.shop.iter().find(|c| c.shop == merchant && c.goods == goods).cloned();
-                let (bought, since, list_ms) = was.map(|c| (c.bought, c.since_list, c.list_ms)).unwrap_or((0, 0, 0));
-                shop_set(s, ShopCount { owner: None, shop: merchant, goods, bought: bought + count, since_list: since + count, list_ms, reset_ms: 0, at_ms: now_ms });
+                let (bought, mut buys, list_ms) = was.map(|c| (c.bought, c.buys, c.list_ms)).unwrap_or((0, Vec::new(), 0));
+                if buys.len() >= MAX_KEPT {
+                    buys.remove(0);
+                }
+                buys.push((now_ms, count));
+                shop_set(s, ShopCount { owner: None, shop: merchant, goods, bought: bought + count, buys, list_ms, reset_ms: 0, at_ms: now_ms });
             }
         }
         [0xa6, 0xff] => {
@@ -405,7 +409,7 @@ fn set_season(s: &mut State, e: SeasonCounter, now_ms: i64) {
 }
 
 fn wind_breeze(s: &mut State, goods: u32, bought: u32, reset_ms: i64, now_ms: i64) {
-    shop_set(s, ShopCount { owner: None, shop: WIND_BREEZE, goods, bought, since_list: 0, list_ms: now_ms, reset_ms, at_ms: now_ms });
+    shop_set(s, ShopCount { owner: None, shop: WIND_BREEZE, goods, bought, buys: Vec::new(), list_ms: now_ms, reset_ms, at_ms: now_ms });
 }
 
 /// Replaces a goods' count (a new owner is given when taken).
@@ -772,7 +776,7 @@ mod tests {
     }
 
     fn shop(s: &State, shop: u32, goods: u32) -> Option<(u32, u32, i64)> {
-        s.out.shop.iter().find(|c| c.shop == shop && c.goods == goods).map(|c| (c.bought, c.since_list, c.reset_ms))
+        s.out.shop.iter().find(|c| c.shop == shop && c.goods == goods).map(|c| (c.bought, c.buys.iter().map(|b| b.1).sum::<u32>(), c.reset_ms))
     }
 
     #[test]
