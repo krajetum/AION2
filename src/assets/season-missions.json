@@ -1,0 +1,973 @@
+{
+ "season": "Season 1",
+ "end": "2026-12-16",
+ "source": ".claude/plans/season1-rewards.md (the player's screenshots, 2026-12-02)",
+ "cards": [
+  {
+   "id": 240211000,
+   "tab": "Abyss",
+   "cadence": "weekly",
+   "name": "Bare Minimum Morality",
+   "confirmed": true,
+   "steps": [
+    { "target": 5, "trophies": 180, "coins": 400, "ap": 600 },
+    { "target": 10, "trophies": 260, "coins": 560, "ap": 840 },
+    { "target": 20, "trophies": 330, "coins": 720, "ap": 1000 }
+   ]
+  },
+  {
+   "id": 240211100,
+   "tab": "Abyss",
+   "cadence": "weekly",
+   "name": "Purify Reshanta",
+   "confirmed": true,
+   "steps": [
+    { "target": 200, "trophies": 110, "coins": 200, "ap": 360 },
+    { "target": 400, "trophies": 160, "coins": 290, "ap": 500 },
+    { "target": 600, "trophies": 200, "coins": 370, "ap": 650 },
+    { "target": 800, "trophies": 260, "coins": 480, "ap": 850 },
+    { "target": 1000, "trophies": 310, "coins": 570, "ap": 1000 },
+    { "target": 1200, "trophies": 340, "coins": 630, "ap": 1100 },
+    { "target": 1400, "trophies": 370, "coins": 690, "ap": 1200 },
+    { "target": 1600, "trophies": 410, "coins": 770, "ap": 1300 },
+    { "target": 1800, "trophies": 450, "coins": 830, "ap": 1400 },
+    { "target": 2000, "trophies": 500, "coins": 930, "ap": 1600 }
+   ]
+  },
+  {
+   "id": 240211200,
+   "tab": "Abyss",
+   "cadence": "weekly",
+   "name": "Guardian Lord Nahma",
+   "confirmed": false,
+   "steps": [
+    { "target": 1, "trophies": 180, "coins": 400, "ap": 600 }
+   ]
+  },
+  {
+   "id": 240211300,
+   "tab": "Abyss",
+   "cadence": "weekly",
+   "name": "Down to the Last One",
+   "confirmed": false,
+   "steps": [
+    { "target": 1, "trophies": 140, "coins": 260, "ap": 450 }
+   ]
+  },
+  {
+   "id": 240210900,
+   "tab": "Abyss",
+   "cadence": "weekly",
+   "name": "Hometown of My Heart",
+   "unit": "minutes",
+   "confirmed": true,
+   "steps": [
+    { "target": 60, "trophies": 140, "coins": 300, "ap": 450 }
+   ]
+  },
+  {
+   "id": 240211400,
+   "tab": "Abyss",
+   "cadence": "weekly",
+   "name": "Watcher Kaira",
+   "confirmed": false,
+   "steps": [
+    { "target": 1, "trophies": 90, "coins": 200, "ap": 300 },
+    { "target": 5, "trophies": 190, "coins": 420, "ap": 630 },
+    { "target": 10, "trophies": 330, "coins": 720, "ap": 1000 }
+   ]
+  },
+  {
+   "id": 240211500,
+   "tab": "Abyss",
+   "cadence": "weekly",
+   "name": "Argo, the Spirit King",
+   "confirmed": false,
+   "steps": [
+    { "target": 1, "trophies": 90, "coins": 200, "ap": 300 },
+    { "target": 3, "trophies": 190, "coins": 420, "ap": 630 }
+   ]
+  },
+  {
+   "id": 240211600,
+   "tab": "Abyss",
+   "cadence": "weekly",
+   "name": "Land Grabs",
+   "confirmed": false,
+   "steps": [
+    { "target": 1, "trophies": 90, "coins": 170, "ap": 0 },
+    { "target": 2, "trophies": 190, "coins": 360, "ap": 0 }
+   ]
+  },
+  {
+   "id": 240211700,
+   "tab": "Abyss",
+   "cadence": "weekly",
+   "name": "Dominator of Lower Abyss",
+   "confirmed": false,
+   "steps": [
+    { "target": 1, "trophies": 150, "coins": 270, "ap": 480 }
+   ]
+  },
+  {
+   "id": 240111000,
+   "tab": "Abyss",
+   "cadence": "season",
+   "name": "Peering into the Abyss",
+   "unit": "minutes",
+   "confirmed": true,
+   "steps": [
+    { "target": 600, "trophies": 250, "coins": 700, "ap": 1200 },
+    { "target": 1800, "trophies": 350, "coins": 980, "ap": 1700 },
+    { "target": 3600, "trophies": 450, "coins": 1200, "ap": 2200 }
+   ]
+  },
+  {
+   "id": 240111100,
+   "tab": "Abyss",
+   "cadence": "season",
+   "name": "All I Have Is Two Wings",
+   "confirmed": true,
+   "steps": [
+    { "target": 60, "trophies": 300, "coins": 840, "ap": 1500 },
+    { "target": 180, "trophies": 420, "coins": 1100, "ap": 2100 }
+   ]
+  },
+  {
+   "id": 240111200,
+   "tab": "Abyss",
+   "cadence": "season",
+   "name": "Wandering Wraith of the Floating Island",
+   "confirmed": true,
+   "steps": [
+    { "target": 2000, "trophies": 400, "coins": 1100, "ap": 2000 },
+    { "target": 5000, "trophies": 560, "coins": 1500, "ap": 2800 },
+    { "target": 10000, "trophies": 720, "coins": 2000, "ap": 3600 }
+   ]
+  },
+  {
+   "id": 240111300,
+   "tab": "Abyss",
+   "cadence": "season",
+   "name": "Street Fighter",
+   "confirmed": true,
+   "steps": [
+    { "target": 50, "trophies": 500, "coins": 1200, "ap": 2500 },
+    { "target": 100, "trophies": 840, "coins": 2100, "ap": 4200 },
+    { "target": 200, "trophies": 1250, "coins": 3100, "ap": 6200 },
+    { "target": 300, "trophies": 1870, "coins": 4700, "ap": 9400 },
+    { "target": 500, "trophies": 2220, "coins": 5600, "ap": 11200 }
+   ]
+  },
+  {
+   "id": 240111400,
+   "tab": "Abyss",
+   "cadence": "season",
+   "name": "Scars of Glory",
+   "confirmed": true,
+   "steps": [
+    { "target": 10, "trophies": 200, "coins": 560, "ap": 1000 },
+    { "target": 30, "trophies": 280, "coins": 780, "ap": 1400 }
+   ]
+  },
+  {
+   "id": 240111500,
+   "tab": "Abyss",
+   "cadence": "season",
+   "name": "Coins to Make Me Shine",
+   "confirmed": true,
+   "steps": [
+    { "target": 50000, "trophies": 300, "coins": 750, "ap": 1500 },
+    { "target": 200000, "trophies": 420, "coins": 1000, "ap": 2100 },
+    { "target": 500000, "trophies": 540, "coins": 1300, "ap": 2700 },
+    { "target": 1000000, "trophies": 700, "coins": 1700, "ap": 3500 }
+   ]
+  },
+  {
+   "id": 240111600,
+   "tab": "Abyss",
+   "cadence": "season",
+   "name": "No Time to Rest",
+   "confirmed": true,
+   "steps": [
+    { "target": 5, "trophies": 400, "coins": 1000, "ap": 2000 },
+    { "target": 10, "trophies": 560, "coins": 1400, "ap": 2800 },
+    { "target": 15, "trophies": 720, "coins": 1800, "ap": 3600 }
+   ]
+  },
+  {
+   "id": 240111700,
+   "tab": "Abyss",
+   "cadence": "season",
+   "name": "Artifact Assault",
+   "confirmed": true,
+   "steps": [
+    { "target": 3, "trophies": 600, "coins": 1500, "ap": 3000 },
+    { "target": 6, "trophies": 840, "coins": 2100, "ap": 4200 },
+    { "target": 10, "trophies": 1070, "coins": 2700, "ap": 5400 }
+   ]
+  },
+  {
+   "id": 241210900,
+   "tab": "Arena",
+   "cadence": "weekly",
+   "name": "Me, Beyond Myself",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 230, "coins": 510, "ap": 900 },
+    { "target": 3, "trophies": 320, "coins": 710, "ap": 1200 },
+    { "target": 5, "trophies": 410, "coins": 920, "ap": 1600 }
+   ]
+  },
+  {
+   "id": 241210800,
+   "tab": "Arena",
+   "cadence": "weekly",
+   "name": "Steady Efforts",
+   "confirmed": true,
+   "steps": [
+    { "target": 3, "trophies": 140, "coins": 260, "ap": 450 },
+    { "target": 7, "trophies": 190, "coins": 360, "ap": 630 },
+    { "target": 10, "trophies": 250, "coins": 460, "ap": 810 }
+   ]
+  },
+  {
+   "id": 241111400,
+   "tab": "Arena",
+   "cadence": "season",
+   "name": "Gambler's Path",
+   "confirmed": true,
+   "steps": [
+    { "target": 30, "trophies": 200, "coins": 500, "ap": 1000 },
+    { "target": 70, "trophies": 280, "coins": 700, "ap": 1400 },
+    { "target": 150, "trophies": 360, "coins": 900, "ap": 1800 }
+   ]
+  },
+  {
+   "id": 241111500,
+   "tab": "Arena",
+   "cadence": "season",
+   "name": "Reaper of the Arena",
+   "confirmed": true,
+   "steps": [
+    { "target": 20, "trophies": 400, "coins": 1000, "ap": 2000 },
+    { "target": 50, "trophies": 560, "coins": 1400, "ap": 2800 },
+    { "target": 100, "trophies": 720, "coins": 1800, "ap": 3600 }
+   ]
+  },
+  {
+   "id": 241111600,
+   "tab": "Arena",
+   "cadence": "season",
+   "name": "Piercing the Enemy's Heart",
+   "confirmed": true,
+   "steps": [
+    { "target": 50, "trophies": 300, "coins": 840, "ap": 1500 },
+    { "target": 100, "trophies": 420, "coins": 1100, "ap": 2100 },
+    { "target": 200, "trophies": 540, "coins": 1500, "ap": 2700 },
+    { "target": 300, "trophies": 700, "coins": 1900, "ap": 3500 }
+   ]
+  },
+  {
+   "id": 241111700,
+   "tab": "Arena",
+   "cadence": "season",
+   "name": "Missed by a Hair",
+   "confirmed": true,
+   "steps": [
+    { "target": 10, "trophies": 250, "coins": 700, "ap": 1200 },
+    { "target": 30, "trophies": 350, "coins": 980, "ap": 1700 },
+    { "target": 50, "trophies": 450, "coins": 1200, "ap": 2200 }
+   ]
+  },
+  {
+   "id": 241111800,
+   "tab": "Arena",
+   "cadence": "season",
+   "name": "I Don't Fear Death",
+   "confirmed": true,
+   "steps": [
+    { "target": 20, "trophies": 150, "coins": 420, "ap": 760 }
+   ]
+  },
+  {
+   "id": 242210900,
+   "tab": "Transcendence",
+   "cadence": "weekly",
+   "name": "Way of the Transcended",
+   "confirmed": false,
+   "steps": [
+    { "target": 3, "trophies": 360, "coins": 1300, "ap": 0 },
+    { "target": 6, "trophies": 510, "coins": 1900, "ap": 0 },
+    { "target": 10, "trophies": 650, "coins": 2400, "ap": 0 }
+   ]
+  },
+  {
+   "id": 242211000,
+   "tab": "Transcendence",
+   "cadence": "weekly",
+   "name": "Transforms Upon Death",
+   "confirmed": false,
+   "steps": [
+    { "target": 1, "trophies": 180, "coins": 680, "ap": 0 },
+    { "target": 3, "trophies": 260, "coins": 960, "ap": 0 }
+   ]
+  },
+  {
+   "id": 242211100,
+   "tab": "Transcendence",
+   "cadence": "weekly",
+   "name": "Transcendence Speed Run",
+   "confirmed": false,
+   "steps": [
+    { "target": 1, "trophies": 180, "coins": 680, "ap": 0 },
+    { "target": 1, "trophies": 260, "coins": 960, "ap": 0 }
+   ]
+  },
+  {
+   "id": 242211200,
+   "tab": "Transcendence",
+   "cadence": "weekly",
+   "name": "Time to Go Home",
+   "confirmed": false,
+   "steps": [
+    { "target": 10, "trophies": 270, "coins": 1000, "ap": 0 }
+   ]
+  },
+  {
+   "id": 242211300,
+   "tab": "Transcendence",
+   "cadence": "weekly",
+   "name": "Toward Greater Power",
+   "confirmed": false,
+   "steps": [
+    { "target": 10, "trophies": 90, "coins": 340, "ap": 0 },
+    { "target": 1, "trophies": 260, "coins": 960, "ap": 0 }
+   ]
+  },
+  {
+   "id": 242112700,
+   "tab": "Transcendence",
+   "cadence": "season",
+   "name": "Deus Research Base Stage 1",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 100, "coins": 250, "ap": 0 },
+    { "target": 2, "trophies": 210, "coins": 530, "ap": 0 },
+    { "target": 3, "trophies": 270, "coins": 680, "ap": 0 }
+   ]
+  },
+  {
+   "id": 242112800,
+   "tab": "Transcendence",
+   "cadence": "season",
+   "name": "Deus Research Base Stage 2",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 200, "coins": 500, "ap": 0 },
+    { "target": 2, "trophies": 350, "coins": 880, "ap": 0 },
+    { "target": 3, "trophies": 450, "coins": 1100, "ap": 0 }
+   ]
+  },
+  {
+   "id": 242112900,
+   "tab": "Transcendence",
+   "cadence": "season",
+   "name": "Deus Research Base Stage 3",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 350, "coins": 880, "ap": 0 },
+    { "target": 2, "trophies": 560, "coins": 1400, "ap": 0 },
+    { "target": 3, "trophies": 720, "coins": 1800, "ap": 0 }
+   ]
+  },
+  {
+   "id": 242113000,
+   "tab": "Transcendence",
+   "cadence": "season",
+   "name": "Deus Research Base Stage 4",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 500, "coins": 1200, "ap": 0 },
+    { "target": 2, "trophies": 770, "coins": 1900, "ap": 0 },
+    { "target": 3, "trophies": 990, "coins": 2400, "ap": 0 }
+   ]
+  },
+  {
+   "id": 242113100,
+   "tab": "Transcendence",
+   "cadence": "season",
+   "name": "Shattered Arkanis Stage 1",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 100, "coins": 250, "ap": 0 },
+    { "target": 2, "trophies": 210, "coins": 530, "ap": 0 },
+    { "target": 3, "trophies": 270, "coins": 680, "ap": 0 }
+   ]
+  },
+  {
+   "id": 242113200,
+   "tab": "Transcendence",
+   "cadence": "season",
+   "name": "Shattered Arkanis Stage 2",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 200, "coins": 500, "ap": 0 },
+    { "target": 2, "trophies": 350, "coins": 880, "ap": 0 },
+    { "target": 3, "trophies": 450, "coins": 1100, "ap": 0 }
+   ]
+  },
+  {
+   "id": 242113300,
+   "tab": "Transcendence",
+   "cadence": "season",
+   "name": "Shattered Arkanis Stage 3",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 350, "coins": 880, "ap": 0 },
+    { "target": 2, "trophies": 560, "coins": 1400, "ap": 0 },
+    { "target": 3, "trophies": 720, "coins": 1800, "ap": 0 }
+   ]
+  },
+  {
+   "id": 242113400,
+   "tab": "Transcendence",
+   "cadence": "season",
+   "name": "Shattered Arkanis Stage 4",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 500, "coins": 1200, "ap": 0 },
+    { "target": 2, "trophies": 770, "coins": 1900, "ap": 0 },
+    { "target": 3, "trophies": 990, "coins": 2400, "ap": 0 }
+   ]
+  },
+  {
+   "id": 243210700,
+   "tab": "Nightmare",
+   "cadence": "weekly",
+   "name": "Friends With a Story",
+   "confirmed": true,
+   "steps": [
+    { "target": 5, "trophies": 180, "coins": 400, "ap": 0 },
+    { "target": 10, "trophies": 380, "coins": 840, "ap": 0 }
+   ]
+  },
+  {
+   "id": 243210800,
+   "tab": "Nightmare",
+   "cadence": "weekly",
+   "name": "Collecting Dream Shards",
+   "confirmed": true,
+   "steps": [
+    { "target": 1000, "trophies": 90, "coins": 200, "ap": 0 },
+    { "target": 3000, "trophies": 130, "coins": 280, "ap": 0 }
+   ]
+  },
+  {
+   "id": 243210900,
+   "tab": "Nightmare",
+   "cadence": "weekly",
+   "name": "3 Minutes of Nightmare",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 90, "coins": 200, "ap": 0 }
+   ]
+  },
+  {
+   "id": 243211000,
+   "tab": "Nightmare",
+   "cadence": "weekly",
+   "name": "Nightmare Buster",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 190, "coins": 420, "ap": 0 }
+   ]
+  },
+  {
+   "id": 243211100,
+   "tab": "Nightmare",
+   "cadence": "weekly",
+   "name": "Eternal Rest",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 330, "coins": 720, "ap": 0 }
+   ]
+  },
+  {
+   "id": 243110800,
+   "tab": "Nightmare",
+   "cadence": "season",
+   "name": "Gatekeeper Pinopi",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 200, "coins": 560, "ap": 0 },
+    { "target": 2, "trophies": 210, "coins": 590, "ap": 0 },
+    { "target": 3, "trophies": 220, "coins": 620, "ap": 0 },
+    { "target": 4, "trophies": 230, "coins": 640, "ap": 0 },
+    { "target": 5, "trophies": 240, "coins": 670, "ap": 0 },
+    { "target": 6, "trophies": 250, "coins": 700, "ap": 0 },
+    { "target": 7, "trophies": 260, "coins": 730, "ap": 0 },
+    { "target": 8, "trophies": 270, "coins": 760, "ap": 0 },
+    { "target": 9, "trophies": 280, "coins": 780, "ap": 0 },
+    { "target": 10, "trophies": 290, "coins": 810, "ap": 0 },
+    { "target": 11, "trophies": 300, "coins": 830, "ap": 0 }
+   ]
+  },
+  {
+   "id": 243110900,
+   "tab": "Nightmare",
+   "cadence": "season",
+   "name": "Furious Feruk",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 200, "coins": 560, "ap": 0 },
+    { "target": 2, "trophies": 210, "coins": 590, "ap": 0 },
+    { "target": 3, "trophies": 220, "coins": 620, "ap": 0 },
+    { "target": 4, "trophies": 230, "coins": 640, "ap": 0 },
+    { "target": 5, "trophies": 240, "coins": 670, "ap": 0 },
+    { "target": 6, "trophies": 250, "coins": 700, "ap": 0 },
+    { "target": 7, "trophies": 260, "coins": 730, "ap": 0 },
+    { "target": 8, "trophies": 270, "coins": 760, "ap": 0 },
+    { "target": 9, "trophies": 280, "coins": 780, "ap": 0 },
+    { "target": 10, "trophies": 290, "coins": 810, "ap": 0 },
+    { "target": 11, "trophies": 300, "coins": 830, "ap": 0 }
+   ]
+  },
+  {
+   "id": 243111000,
+   "tab": "Nightmare",
+   "cadence": "season",
+   "name": "Fafnir's Poison Blood",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 200, "coins": 560, "ap": 0 },
+    { "target": 2, "trophies": 210, "coins": 590, "ap": 0 },
+    { "target": 3, "trophies": 220, "coins": 620, "ap": 0 },
+    { "target": 4, "trophies": 230, "coins": 640, "ap": 0 },
+    { "target": 5, "trophies": 240, "coins": 670, "ap": 0 },
+    { "target": 6, "trophies": 250, "coins": 700, "ap": 0 },
+    { "target": 7, "trophies": 260, "coins": 730, "ap": 0 },
+    { "target": 8, "trophies": 270, "coins": 760, "ap": 0 },
+    { "target": 9, "trophies": 280, "coins": 780, "ap": 0 },
+    { "target": 10, "trophies": 290, "coins": 810, "ap": 0 },
+    { "target": 11, "trophies": 300, "coins": 830, "ap": 0 }
+   ]
+  },
+  {
+   "id": 243111100,
+   "tab": "Nightmare",
+   "cadence": "season",
+   "name": "Wraith Giselle",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 200, "coins": 560, "ap": 0 },
+    { "target": 2, "trophies": 210, "coins": 590, "ap": 0 },
+    { "target": 3, "trophies": 220, "coins": 620, "ap": 0 },
+    { "target": 4, "trophies": 230, "coins": 640, "ap": 0 },
+    { "target": 5, "trophies": 240, "coins": 670, "ap": 0 },
+    { "target": 6, "trophies": 250, "coins": 700, "ap": 0 },
+    { "target": 7, "trophies": 260, "coins": 730, "ap": 0 },
+    { "target": 8, "trophies": 270, "coins": 760, "ap": 0 },
+    { "target": 9, "trophies": 280, "coins": 780, "ap": 0 },
+    { "target": 10, "trophies": 290, "coins": 810, "ap": 0 },
+    { "target": 11, "trophies": 300, "coins": 830, "ap": 0 }
+   ]
+  },
+  {
+   "id": 243111200,
+   "tab": "Nightmare",
+   "cadence": "season",
+   "name": "Fortress Guardian Notun",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 300, "coins": 840, "ap": 0 },
+    { "target": 2, "trophies": 310, "coins": 870, "ap": 0 },
+    { "target": 3, "trophies": 320, "coins": 900, "ap": 0 },
+    { "target": 4, "trophies": 330, "coins": 920, "ap": 0 },
+    { "target": 5, "trophies": 340, "coins": 950, "ap": 0 },
+    { "target": 6, "trophies": 350, "coins": 980, "ap": 0 },
+    { "target": 7, "trophies": 360, "coins": 1000, "ap": 0 },
+    { "target": 8, "trophies": 370, "coins": 1000, "ap": 0 },
+    { "target": 9, "trophies": 380, "coins": 1000, "ap": 0 },
+    { "target": 10, "trophies": 390, "coins": 1000, "ap": 0 },
+    { "target": 11, "trophies": 400, "coins": 1100, "ap": 0 }
+   ]
+  },
+  {
+   "id": 243111300,
+   "tab": "Nightmare",
+   "cadence": "season",
+   "name": "Mutated Gerod",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 300, "coins": 840, "ap": 0 },
+    { "target": 2, "trophies": 310, "coins": 870, "ap": 0 },
+    { "target": 3, "trophies": 320, "coins": 900, "ap": 0 },
+    { "target": 4, "trophies": 330, "coins": 920, "ap": 0 },
+    { "target": 5, "trophies": 340, "coins": 950, "ap": 0 },
+    { "target": 6, "trophies": 350, "coins": 980, "ap": 0 },
+    { "target": 7, "trophies": 360, "coins": 1000, "ap": 0 },
+    { "target": 8, "trophies": 370, "coins": 1000, "ap": 0 },
+    { "target": 9, "trophies": 380, "coins": 1000, "ap": 0 },
+    { "target": 10, "trophies": 390, "coins": 1000, "ap": 0 },
+    { "target": 11, "trophies": 400, "coins": 1100, "ap": 0 }
+   ]
+  },
+  {
+   "id": 243111400,
+   "tab": "Nightmare",
+   "cadence": "season",
+   "name": "Zikel's Apparition",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 500, "coins": 1300, "ap": 0 },
+    { "target": 2, "trophies": 500, "coins": 1300, "ap": 0 },
+    { "target": 3, "trophies": 500, "coins": 1300, "ap": 0 },
+    { "target": 4, "trophies": 500, "coins": 1300, "ap": 0 },
+    { "target": 5, "trophies": 500, "coins": 1400, "ap": 0 },
+    { "target": 6, "trophies": 500, "coins": 1400, "ap": 0 },
+    { "target": 7, "trophies": 500, "coins": 1400, "ap": 0 },
+    { "target": 8, "trophies": 500, "coins": 1400, "ap": 0 },
+    { "target": 9, "trophies": 500, "coins": 1400, "ap": 0 },
+    { "target": 10, "trophies": 500, "coins": 1500, "ap": 0 },
+    { "target": 11, "trophies": 500, "coins": 1500, "ap": 0 }
+   ]
+  },
+  {
+   "id": 244211300,
+   "tab": "Challenge",
+   "cadence": "weekly",
+   "name": "Daeva of Enduring Deeds",
+   "confirmed": true,
+   "steps": [
+    { "target": 10, "trophies": 140, "coins": 260, "ap": 2000 },
+    { "target": 20, "trophies": 150, "coins": 270, "ap": 2000 },
+    { "target": 30, "trophies": 160, "coins": 290, "ap": 2000 }
+   ]
+  },
+  {
+   "id": 244210900,
+   "tab": "Challenge",
+   "cadence": "weekly",
+   "name": "Shooting for the Officers",
+   "confirmed": true,
+   "steps": [
+    { "target": 2, "trophies": 180, "coins": 400, "ap": 400 },
+    { "target": 4, "trophies": 190, "coins": 410, "ap": 400 },
+    { "target": 6, "trophies": 190, "coins": 420, "ap": 400 },
+    { "target": 8, "trophies": 200, "coins": 430, "ap": 400 },
+    { "target": 10, "trophies": 200, "coins": 440, "ap": 400 },
+    { "target": 12, "trophies": 210, "coins": 450, "ap": 400 },
+    { "target": 14, "trophies": 210, "coins": 460, "ap": 400 },
+    { "target": 16, "trophies": 220, "coins": 470, "ap": 400 },
+    { "target": 18, "trophies": 220, "coins": 480, "ap": 400 },
+    { "target": 20, "trophies": 230, "coins": 500, "ap": 400 }
+   ]
+  },
+  {
+   "id": 244211400,
+   "tab": "Challenge",
+   "cadence": "weekly",
+   "name": "Daeva of Glorious Deeds",
+   "confirmed": true,
+   "steps": [
+    { "target": 3, "trophies": 140, "coins": 260, "ap": 2000 },
+    { "target": 6, "trophies": 150, "coins": 270, "ap": 2000 },
+    { "target": 10, "trophies": 160, "coins": 290, "ap": 2000 }
+   ]
+  },
+  {
+   "id": 244211100,
+   "tab": "Challenge",
+   "cadence": "weekly",
+   "name": "Daeva of Extraordinary Deeds",
+   "confirmed": false,
+   "steps": [
+    { "target": 1, "trophies": 140, "coins": 260, "ap": 2000 },
+    { "target": 3, "trophies": 150, "coins": 270, "ap": 2000 },
+    { "target": 5, "trophies": 160, "coins": 290, "ap": 2000 }
+   ]
+  },
+  {
+   "id": 244211200,
+   "tab": "Challenge",
+   "cadence": "weekly",
+   "name": "Daeva's Book",
+   "confirmed": false,
+   "steps": [
+    { "target": 1, "trophies": 140, "coins": 260, "ap": 6000 },
+    { "target": 2, "trophies": 150, "coins": 270, "ap": 6000 },
+    { "target": 3, "trophies": 160, "coins": 290, "ap": 6000 }
+   ]
+  },
+  {
+   "id": 244210800,
+   "tab": "Challenge",
+   "cadence": "weekly",
+   "name": "Hatched Bird",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 140, "coins": 300, "ap": 0 },
+    { "target": 2, "trophies": 190, "coins": 420, "ap": 0 },
+    { "target": 3, "trophies": 250, "coins": 540, "ap": 0 }
+   ]
+  },
+  {
+   "id": 244211000,
+   "tab": "Challenge",
+   "cadence": "weekly",
+   "name": "Baptism of Fire",
+   "confirmed": true,
+   "steps": [
+    { "target": 6, "trophies": 140, "coins": 300, "ap": 200 },
+    { "target": 12, "trophies": 140, "coins": 310, "ap": 200 },
+    { "target": 18, "trophies": 150, "coins": 320, "ap": 200 },
+    { "target": 24, "trophies": 150, "coins": 330, "ap": 200 },
+    { "target": 30, "trophies": 160, "coins": 340, "ap": 200 },
+    { "target": 36, "trophies": 160, "coins": 350, "ap": 200 },
+    { "target": 42, "trophies": 170, "coins": 360, "ap": 200 },
+    { "target": 48, "trophies": 170, "coins": 370, "ap": 200 },
+    { "target": 54, "trophies": 180, "coins": 380, "ap": 200 },
+    { "target": 60, "trophies": 180, "coins": 400, "ap": 200 }
+   ]
+  },
+  {
+   "id": 244211500,
+   "tab": "Challenge",
+   "cadence": "weekly",
+   "name": "Pride of Asmodae",
+   "confirmed": false,
+   "steps": [
+    { "target": 5, "trophies": 160, "coins": 350, "ap": 2000 },
+    { "target": 10, "trophies": 170, "coins": 360, "ap": 2000 },
+    { "target": 15, "trophies": 170, "coins": 370, "ap": 2000 },
+    { "target": 20, "trophies": 180, "coins": 380, "ap": 2000 },
+    { "target": 25, "trophies": 180, "coins": 390, "ap": 2000 },
+    { "target": 30, "trophies": 180, "coins": 400, "ap": 2000 },
+    { "target": 35, "trophies": 190, "coins": 410, "ap": 2000 },
+    { "target": 40, "trophies": 190, "coins": 420, "ap": 2000 },
+    { "target": 45, "trophies": 200, "coins": 430, "ap": 2000 },
+    { "target": 50, "trophies": 210, "coins": 450, "ap": 2000 }
+   ]
+  },
+  {
+   "id": 244211600,
+   "tab": "Challenge",
+   "cadence": "weekly",
+   "name": "Marching Beneath",
+   "confirmed": false,
+   "steps": [
+    { "target": 5, "trophies": 160, "coins": 350, "ap": 2000 },
+    { "target": 10, "trophies": 170, "coins": 360, "ap": 2000 },
+    { "target": 15, "trophies": 170, "coins": 370, "ap": 2000 },
+    { "target": 20, "trophies": 180, "coins": 380, "ap": 2000 },
+    { "target": 25, "trophies": 180, "coins": 390, "ap": 2000 },
+    { "target": 30, "trophies": 180, "coins": 400, "ap": 2000 },
+    { "target": 35, "trophies": 190, "coins": 410, "ap": 2000 },
+    { "target": 40, "trophies": 190, "coins": 420, "ap": 2000 },
+    { "target": 45, "trophies": 200, "coins": 430, "ap": 2000 },
+    { "target": 50, "trophies": 210, "coins": 450, "ap": 2000 }
+   ]
+  },
+  {
+   "id": 244211700,
+   "tab": "Challenge",
+   "cadence": "weekly",
+   "name": "Festival-Loving Daeva",
+   "confirmed": true,
+   "steps": [
+    { "target": 3, "trophies": 0, "coins": 100, "ap": 20000 },
+    { "target": 6, "trophies": 0, "coins": 200, "ap": 20000 },
+    { "target": 9, "trophies": 0, "coins": 300, "ap": 20000 }
+   ]
+  },
+  {
+   "id": 244111200,
+   "tab": "Challenge",
+   "cadence": "season",
+   "name": "Tribulation of Aponos",
+   "confirmed": true,
+   "steps": [
+    { "target": 3, "trophies": 250, "coins": 700, "ap": 0 },
+    { "target": 7, "trophies": 350, "coins": 980, "ap": 0 },
+    { "target": 10, "trophies": 450, "coins": 1200, "ap": 0 }
+   ]
+  },
+  {
+   "id": 244111300,
+   "tab": "Challenge",
+   "cadence": "season",
+   "name": "Tribulation of Duduri and Dodori",
+   "confirmed": true,
+   "steps": [
+    { "target": 3, "trophies": 250, "coins": 700, "ap": 0 },
+    { "target": 7, "trophies": 350, "coins": 980, "ap": 0 },
+    { "target": 10, "trophies": 450, "coins": 1200, "ap": 0 }
+   ]
+  },
+  {
+   "id": 244111400,
+   "tab": "Challenge",
+   "cadence": "season",
+   "name": "Tower of Trials",
+   "confirmed": true,
+   "steps": [
+    { "target": 1, "trophies": 100, "coins": 280, "ap": 0 },
+    { "target": 2, "trophies": 190, "coins": 510, "ap": 0 },
+    { "target": 3, "trophies": 290, "coins": 810, "ap": 0 },
+    { "target": 4, "trophies": 450, "coins": 1200, "ap": 0 },
+    { "target": 5, "trophies": 610, "coins": 1700, "ap": 0 },
+    { "target": 6, "trophies": 770, "coins": 2100, "ap": 0 },
+    { "target": 7, "trophies": 950, "coins": 2600, "ap": 0 },
+    { "target": 8, "trophies": 1160, "coins": 3200, "ap": 0 }
+   ]
+  },
+  {
+   "id": 244111500,
+   "tab": "Challenge",
+   "cadence": "season",
+   "name": "Waltzing with Commanders",
+   "confirmed": true,
+   "steps": [
+    { "target": 2, "trophies": 600, "coins": 1600, "ap": 20000 },
+    { "target": 5, "trophies": 1390, "coins": 3900, "ap": 20000 }
+   ]
+  },
+  {
+   "id": 244111600,
+   "tab": "Challenge",
+   "cadence": "season",
+   "name": "Waltzing with Generals",
+   "confirmed": true,
+   "steps": [
+    { "target": 3, "trophies": 400, "coins": 1100, "ap": 10000 },
+    { "target": 6, "trophies": 630, "coins": 1700, "ap": 10000 },
+    { "target": 10, "trophies": 900, "coins": 2500, "ap": 10000 }
+   ]
+  },
+  {
+   "id": 244111700,
+   "tab": "Challenge",
+   "cadence": "season",
+   "name": "Waltzing with Officers",
+   "confirmed": true,
+   "steps": [
+    { "target": 10, "trophies": 300, "coins": 840, "ap": 5000 },
+    { "target": 20, "trophies": 490, "coins": 1300, "ap": 5000 },
+    { "target": 30, "trophies": 720, "coins": 2000, "ap": 5000 }
+   ]
+  },
+  {
+   "id": 244111800,
+   "tab": "Challenge",
+   "cadence": "season",
+   "name": "Hand-to-Hand Combat",
+   "confirmed": true,
+   "steps": [
+    { "target": 50, "trophies": 200, "coins": 500, "ap": 2000 },
+    { "target": 100, "trophies": 350, "coins": 880, "ap": 2000 },
+    { "target": 150, "trophies": 540, "coins": 1300, "ap": 2000 },
+    { "target": 200, "trophies": 820, "coins": 2000, "ap": 2000 },
+    { "target": 250, "trophies": 1110, "coins": 2800, "ap": 2000 }
+   ]
+  }
+ ],
+ "exactTotals": {
+  "240111000": {
+   "coins": 2940,
+   "ap": 5280
+  },
+  "240111200": {
+   "coins": 4710,
+   "ap": 8400
+  },
+  "240111300": {
+   "coins": 16700,
+   "ap": 33600
+  },
+  "240111500": {
+   "coins": 4910,
+   "ap": 9820
+  },
+  "240211000": {
+   "coins": 1680,
+   "ap": 2520
+  },
+  "240211400": {
+   "coins": 1340,
+   "ap": 2010
+  },
+  "241111600": {
+   "coins": 5500,
+   "ap": 9820
+  },
+  "241111700": {
+   "coins": 2940,
+   "ap": 5280
+  },
+  "241210900": {
+   "coins": 2140,
+   "ap": 3780
+  },
+  "242112800": {
+   "coins": 2510,
+   "ap": 0
+  },
+  "242113000": {
+   "coins": 5660,
+   "ap": 0
+  },
+  "242113200": {
+   "coins": 2510,
+   "ap": 0
+  },
+  "242113400": {
+   "coins": 5660,
+   "ap": 0
+  },
+  "242210900": {
+   "coins": 5700,
+   "ap": 0
+  },
+  "242211200": {
+   "coins": 1020,
+   "ap": 0
+  },
+  "243111200": {
+   "coins": 10770,
+   "ap": 0
+  },
+  "243111300": {
+   "coins": 10770,
+   "ap": 0
+  },
+  "243111400": {
+   "coins": 15150,
+   "ap": 0
+  },
+  "244111200": {
+   "coins": 2940,
+   "ap": 0
+  },
+  "244111300": {
+   "coins": 2940,
+   "ap": 0
+  },
+  "244111400": {
+   "coins": 12660,
+   "ap": 0
+  },
+  "244111500": {
+   "coins": 5600,
+   "ap": 40000
+  },
+  "244111600": {
+   "coins": 5400,
+   "ap": 30000
+  },
+  "244111700": {
+   "coins": 4230,
+   "ap": 15000
+  }
+ }
+}

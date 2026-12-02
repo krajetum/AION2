@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultData } from "./save-file.ts";
+import { readFileSync } from "node:fs";
+import { loadSeason } from "./season.ts";
 import { nextTier, progress, stars, tally, trophies, type Trophy } from "./trophies.ts";
 
 const t = (value: number, tiers = [1, 10, 50]): Trophy => ({ id: "x", name: "X", what: "", value, tiers });
@@ -29,4 +31,17 @@ test("trophies count what the app keeps; a fresh install has none", () => {
   assert.equal(tally(Object.values(by)).earned, 4);
   // Every trophy's tiers go up, so "the next tier" is always the smallest not reached.
   for (const x of Object.values(by)) assert.deepEqual(x.tiers, [...x.tiers].sort((a, b) => a - b), x.id);
+});
+
+test("Oath keeper from the game's counters: season cards with every step redeemed, by the character's name", () => {
+  const file = loadSeason(JSON.parse(readFileSync(new URL("../assets/season-missions.json", import.meta.url), "utf8")));
+  const d = defaultData(), c = d.characters[0].id, now = Date.UTC(2026, 11, 2);
+  d.seasonMissions.main = { atMs: now, off: [], counters: {
+    240111700: [10, 3, now], 243110800: [11, 11, now], 240111000: [3329, 2, now], // two done, one not
+    240211000: [20, 3, now], // a weekly card: not counted
+  } };
+  const oath = trophies(d, [], c, now, file).find((x) => x.id === "season")!;
+  assert.equal(oath.value, 2);
+  assert.equal(oath.tiers.at(-1), 35, "every season card");
+  assert.equal(trophies(d, [], c, now, null).find((x) => x.id === "season")!.value, 0);
 });

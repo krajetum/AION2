@@ -1,8 +1,8 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalize } from "./save-file.ts";
-import { SEED_VERSION } from "./seed.ts";
+import { defaultData, normalize } from "./save-file.ts";
+import { patchTasks, SEED_VERSION, seedTasks } from "./seed.ts";
 import type { Task } from "./types.ts";
 
 test("save file: a save from before 2026-11-04 gets the Sanctuary on and Chaotic Outer Reshanta, once", () => {
@@ -75,4 +75,80 @@ test("save file: custom sounds keep each channel's known theme", () => {
   assert.equal(s.soundTheme, "custom");
   assert.deepEqual(s.channelThemes, { cube: "pingy" });
   assert.deepEqual(normalize({ tasks: [], characters: [{ id: "c", name: "Main" }] }).settings.channelThemes, {});
+});
+
+test("save file: following the played character is off by default and in older saves; a kept choice stays", () => {
+  const save = (settings?: object) => normalize({ ...defaultData(), settings });
+  assert.equal(defaultData().settings.followPlaying, false);
+  assert.equal(save({ sumKina: true }).settings.followPlaying, false);
+  assert.equal(save({ followPlaying: true }).settings.followPlaying, true);
+  assert.equal(save({ followPlaying: "yes" }).settings.followPlaying, false);
+});
+
+test("seed v6 removes Season Quests once, keeps the rest", () => {
+  const v5 = [...seedTasks(), { id: "weekly-12", cadence: "weekly" as const, category: "Season Quests", name: "Battlefield", enabled: true, order: 12 },
+    { id: "weekly-13", cadence: "weekly" as const, category: "Season Quests", name: "Abyss Time", enabled: false, order: 13 }];
+  const out = patchTasks(v5, 5);
+  assert.equal(out.some((t) => t.category === "Season Quests"), false);
+  assert.equal(out.length, seedTasks().length);
+  assert.equal(seedTasks().some((t) => t.category === "Season Quests"), false, "a fresh install has none");
+  // A Season Quests task added after v6 by the player stays.
+  const mine = { id: "x", cadence: "weekly" as const, category: "Season Quests", name: "Mine", enabled: true, order: 1 };
+  assert.equal(patchTasks([...seedTasks(), mine], 6).some((t) => t.id === "x"), true);
+});
+
+test("an old save's season field is dropped", () => {
+  const d = normalize({ ...defaultData(), season: { c1: { coins: 5, thisWeek: 0, claimed: {}, hardPvp: {}, excluded: {} } }, version: 5 } as any);
+  assert.equal("season" in d, false);
+  assert.equal(d.version, SEED_VERSION);
+  assert.equal("season" in defaultData(), false);
+});
+
+test("seed v6 sets the listed priorities where unset; a player's choice stays", () => {
+  const by = (tasks: Task[], name: string, cat?: string) => tasks.find((t) => t.cadence === "weekly" && t.name === name && (!cat || t.category === cat))!;
+  // A v5 save: the old seed's goals, no priorities; the player set one priority and changed one task's goals.
+  const v5: Task[] = seedTasks().map((t) => ({ ...t, priority: undefined, goals: t.goals?.map(({ priority: _p, ...g }) => g) }));
+  by(v5, "Odyle Energy (Wind Breeze Shop)").goals = [{ target: 20 }];
+  by(v5, "Odyle Energy", "Morph").goals = undefined;
+  by(v5, "Soul Codex (Nightmare Shop)").goals = [{ target: 5 }];
+  by(v5, "Potential Stone (Abyss Shop)").goals = [{ target: 2 }];
+  by(v5, "Soul Crystal (Wind Breeze Shop)").priority = 3; // the player's
+  by(v5, "Silver Medals").goals = [{ target: 7 }];        // the player's
+  const out = patchTasks(v5, 5);
+  const wind = by(out, "Odyle Energy (Wind Breeze Shop)");
+  assert.equal(wind.priority, 3);
+  assert.deepEqual(wind.goals, [{ label: "Server", target: 16 }, { label: "Character", target: 4 }]);
+  assert.deepEqual(by(out, "Odyle Energy", "Morph").goals, [{ label: "Server", target: 16 }, { label: "Character", target: 4 }]);
+  assert.equal(by(out, "Odyle Energy", "Morph").priority, 3);
+  assert.deepEqual(by(out, "Abyss Command Stones (Abyss Command Merchant)").goals!.map((g) => g.priority), [3, 3, 2, 1]);
+  assert.equal(by(out, "Command Algard Quest Scroll (Command Merchant)").priority, 3);
+  assert.equal(by(out, "Soul Crystal (Wind Breeze Shop)").priority, 3, "the player's choice stays");
+  assert.deepEqual([by(out, "Soul Codex (Nightmare Shop)").priority, by(out, "Soul Codex (Nightmare Shop)").goals], [1, [{ target: 3 }]]);
+  for (const n of ["Lesser Abyssal Manastone (Abyss Shop)", "Lesser Abyssal Soulstone (Abyss Shop)", "Merit Chests (Abyss Proof)"]) assert.equal(by(out, n).priority, 1, n);
+  assert.deepEqual(by(out, "Potential Stone (Abyss Shop)").goals, [{ label: "Must", target: 2, priority: 3 }, { label: "Extra", target: 1, priority: 1 }]);
+  assert.deepEqual([by(out, "Silver Medals").priority, by(out, "Silver Medals").goals], [1, [{ target: 7 }]], "goals the player changed stay");
+  assert.equal(by(out, "Daily Dungeon").priority, undefined, "tasks not listed stay unset");
+  // A fresh install has them from the seed.
+  assert.equal(by(seedTasks(), "Command Algard Quest Scroll (Command Merchant)").priority, 3);
+});
+
+test("goal priority clamped 1-3 on load", () => {
+  const d = defaultData();
+  d.tasks[0].goals = [{ target: 1, priority: 9 }, { target: 2, priority: 0 }, { target: 3, priority: "x" as any }, { target: 4, priority: 2 }];
+  const goals = normalize(d).tasks[0].goals!;
+  assert.deepEqual(goals.map((g) => g.priority), [3, undefined, undefined, 2]);
+  assert.equal(goals.some((g) => "priority" in g && g.priority === undefined), false, "no empty key");
+});
+
+test("seed v7: the run and key tasks get their weekly goals where they have none; a player's stay", () => {
+  const goal = (tasks: Task[], n: string) => tasks.find((t) => t.cadence === "weekly" && t.name === n)!.goals;
+  const want = { "Daily Dungeon": [{ target: 14 }], "Nightmare Tickets": [{ label: "Runs", target: 14 }], "Shugo Keys": [{ target: 21 }], "Ascension Trial": [{ target: 3 }] };
+  for (const [n, g] of Object.entries(want)) assert.deepEqual(goal(seedTasks(), n), g, `fresh: ${n}`);
+  const v6 = seedTasks().map((t) => (t.name in want ? { ...t, goals: undefined } : t));
+  v6.find((t) => t.name === "Shugo Keys")!.goals = [{ target: 15 }]; // the player's
+  const out = patchTasks(v6, 6);
+  assert.deepEqual(goal(out, "Daily Dungeon"), [{ target: 14 }]);
+  assert.deepEqual(goal(out, "Shugo Keys"), [{ target: 15 }]);
+  assert.equal(out.find((t) => t.name === "Nightmare Tickets")!.note, "1x under 1 min", "notes stay");
+  assert.equal(SEED_VERSION, 7);
 });

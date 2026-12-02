@@ -5,7 +5,6 @@
   import { NativeSelect, NativeSelectOption } from "$lib/components/ui/native-select/index.js";
   import { EVENTS, RESET_CONFIG as C } from "../config.ts";
   import { activePlan, planLeft } from "../app/planner.ts";
-  import { seasonOf } from "../app/season.ts";
   import { addCharacter } from "../app/characters.ts";
   import { addTrigger } from "../app/tasks.ts";
   import { triggerLabel, type Trigger } from "../domain/triggers.ts";
@@ -15,7 +14,7 @@
   import { classColor, sameName } from "../domain/meter.ts";
   import { apByDay, apSince, pickWallet, walletRows } from "../domain/wallet.ts";
   import { isImportant } from "../domain/news.ts";
-  import { emptySeason, seasonSummary } from "../domain/season.ts";
+  import { keptFor, SEASON_FILE, seasonView } from "./season.ts";
   import { isDone } from "../domain/tasks.ts";
   import { formatCountdown, lastBoundary, nextBoundary, nextEvent } from "../domain/time.ts";
   import { CADENCES } from "../domain/types.ts";
@@ -56,9 +55,6 @@
   import { halloweenActive, winterActive } from "../domain/holiday.ts";
   import { winterNow } from "./winter.ts";
   import { doneHere, GROUPS, tabFromHash, ui, type Tab } from "./state.svelte.ts";
-
-  // Every character always has a season entry once shown (the save file has always had it).
-  $effect.pre(() => { seasonOf(ui.data, ui.charId); });
 
   const s = $derived(ui.data.settings);
   // The winter theme (1 December to 6 January): the palette in app.css follows `data-season` on <html>.
@@ -111,6 +107,9 @@
   const detected = $derived(playing ? ui.data.characters.find((c) => sameName(c.name, playing)) : undefined);
   // The selected character's currencies and Odyle energy as last seen (src/domain/wallet.ts).
   const selName = $derived(ui.data.characters.find((c) => c.id === ui.charId)?.name ?? "");
+  // The Season badge: coins still possible, worked out once a minute (the weeks left need Intl loops).
+  const seasonMinute = $derived(Math.floor(ui.now / 60_000));
+  const seasonLeft = $derived.by(() => { void seasonMinute; return seasonView(keptFor(ui.data, selName, ui.meter).kept, Date.now()).totals.all.left.coins; });
   const picked = $derived(pickWallet(ui.data.wallets, selName, playing));
   const wallet = $derived(picked?.wallet);
   // Abyss Points gained since the daily reset, by where they came from (click the row).
@@ -120,6 +119,15 @@
   const apDays = $derived(wallet ? apByDay(wallet, hour) : []);
   const kinaDays = $derived((picked ? ui.data.history.kina[picked.name] : undefined)?.map((p) => p[1]) ?? []);
   const offer = $derived(playing && playing !== dismissed && detected?.id !== ui.charId ? playing : "");
+  // With "Auto-switch character" ticked the view follows the character played, once each time it changes (so picking another
+  // character by hand while playing stays); one not in the list is still only offered (Add), never added silently.
+  let followed = "";
+  $effect(() => {
+    if (!ui.data.settings.followPlaying) { followed = ""; return; }
+    if (!detected || playing === followed) return;
+    followed = playing;
+    if (detected.id !== ui.charId) { ui.charId = detected.id; doneHere.clear(); }
+  });
   function switchTo() {
     if (detected) { ui.charId = detected.id; doneHere.clear(); }
     else act(() => { addCharacter(ui.data, playing); ui.charId = ui.data.characters.at(-1)!.id; doneHere.clear(); });
@@ -141,7 +149,7 @@
 
   function badge(t: Tab) {
     if (t === "home" || t === "settings" || t === "news" || t === "dps" || t === "wiki" || t === "enhance" || t === "players" || t === "guild") return "";
-    if (t === "trophies") { const n = tally(trophies(ui.data, ui.fights, ui.charId, hour)); return `${n.earned}/${n.total}`; }
+    if (t === "trophies") { const n = tally(trophies(ui.data, ui.fights, ui.charId, hour, SEASON_FILE)); return `${n.earned}/${n.total}`; }
     if (t === "map") return ui.data.map.points.length ? num(ui.data.map.points.length) : "";
     if (t === "pets") {
       // Pets at level 3, of those owned, for the character read last.
@@ -154,7 +162,8 @@
     if (t === "arena") return ui.data.arena.matches.length ? num(ui.data.arena.matches.length) : "";
     if (t === "plan") return plan ? `${Math.ceil(planLeft(plan, ui.now))}m` : "";
     if (t === "season") {
-      const left = seasonSummary(ui.data.season[ui.charId] ?? emptySeason(), 0).seasonalRemaining;
+      const left = seasonLeft;
+      if (!left) return "";
       return left >= 10_000 ? Math.round(left / 1000) + "k" : num(left);
     }
     const tasks = ui.data.tasks.filter((x) => x.enabled && x.cadence === t);
@@ -241,6 +250,8 @@
   <aside class="inspector" aria-label="Timers">
     <label class="char"><span class="label">Character</span><NativeSelect class="w-full" id="char" value={ui.charId} onchange={(e) => { ui.charId = e.currentTarget.value; doneHere.clear(); }}>
       {#each ui.data.characters as c (c.id)}<NativeSelectOption value={c.id}>{c.name}</NativeSelectOption>{/each}</NativeSelect></label>
+    <label class="toggle-line" title="Show the character the game says you play, each time you enter the game or change character"><Checkbox checked={s.followPlaying}
+      onCheckedChange={(on) => act(() => { ui.data.settings.followPlaying = on; })} /> Auto-switch character</label>
     {#if offer}<span class="chip"><span class="grow">Playing <b>{offer}</b></span><Button variant="secondary" size="xs" onclick={switchTo}>{detected ? "Switch" : "Add"}</Button>
       <Button variant="ghost" size="icon-xs" aria-label="Dismiss" title="Dismiss" onclick={() => { dismissed = offer; }}><ICON.close /></Button></span>{/if}
     {#if s.mutedUntil > ui.now}<span class="chip">Muted until {hm(s.mutedUntil)}<Button variant="secondary" size="xs" onclick={() => act(() => unmute(ui.data))}>Unmute</Button></span>{/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { addTrigger, moveTask, removeTrigger, renameTask, setTaskCategory, setTaskEnabled, setTaskGoals, setTaskNote } from "../../app/tasks.ts";
+  import { addTrigger, moveTask, removeTrigger, renameTask, setGoalPriority, setTaskCategory, setTaskEnabled, setTaskGoals, setTaskNote, setTaskPriority } from "../../app/tasks.ts";
+  import { PRIO } from "../format.ts";
   import { suggest, triggerLabel } from "../../domain/triggers.ts";
   import { formatGoals } from "../../domain/tasks.ts";
   import type { Task } from "../../domain/types.ts";
@@ -32,6 +33,12 @@
     onchange={(e) => commit(e, goals, () => formatGoals(t.goals))} />
   <Input value={t.note ?? ""} placeholder="Note…" aria-label="Note" onchange={(e) => commit(e, (v) => setTaskNote(ui.data, t.id, v), () => t.note)} />
   <Switch checked={t.enabled} aria-label="Enabled" onCheckedChange={(on) => act(() => setTaskEnabled(ui.data, t.id, on))} />
+  {#snippet prio(value: number | undefined, label: string, set: (v: string) => void)}<NativeSelect size="sm" aria-label={label} title={label} value={value ? String(value) : ""}
+      onchange={(e) => act(() => set(e.currentTarget.value))}><NativeSelectOption value="">No tag</NativeSelectOption>{#each PRIO as l, i}<NativeSelectOption value={String(i + 1)}>{l}</NativeSelectOption>{/each}</NativeSelect>{/snippet}
+  <div class="col-span-full flex flex-wrap items-center gap-1.5"><span class="text-xs font-semibold text-muted-foreground uppercase">Priority</span>
+    {@render prio(t.priority, `${t.name} priority`, (v) => setTaskPriority(ui.data, t.id, v))}
+    {#each t.goals ?? [] as g, i}{#if (t.goals?.length ?? 0) > 1 || g.label}<span class="ml-2 text-xs text-muted-foreground">{g.label ?? `Goal ${i + 1}`}</span>
+      {@render prio(g.priority, `${t.name}: ${g.label ?? `goal ${i + 1}`} priority`, (v) => setGoalPriority(ui.data, t.id, i, v))}{/if}{/each}</div>
   {#if t.triggers?.length}<div class="col-span-full flex flex-wrap items-center gap-1.5"><span class="text-xs font-semibold text-muted-foreground uppercase">Auto</span>
     {#each t.triggers ?? [] as tr, i}<Badge variant="secondary" class="gap-1 pr-0.5">{triggerLabel(tr, ui.data.arena.maps)}<Button variant="ghost" size="icon-xs" class="size-4" aria-label="Remove trigger" title="Remove"
       onclick={() => act(() => removeTrigger(ui.data, t.id, i))}><X /></Button></Badge>{/each}

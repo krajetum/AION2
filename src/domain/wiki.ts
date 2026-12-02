@@ -4,7 +4,7 @@
 // 2026-11-18 (Ludra Easy, drop rates, morph recipes), 2026-11-25 (event Sanctuary, daily dungeons, Stigma).
 // Guides disagree often: a value only one site gives, or given differently, is `unconfirmed` with the alternatives in the note.
 // Drop rates from boosting sites are never used. Update by hand after a patch; KR-only values stay out unless marked.
-import { SEASONAL, WEEKLY } from "./season.ts";
+import type { SeasonFile } from "./season.ts";
 
 export const VERIFIED = "2026-11-25";
 
@@ -406,9 +406,11 @@ export const MECHANICS: Section[] = [
     "Frenzy: the boss enrages when its timer runs out (4 min in Hard)"] },
 ];
 
-/** Season Oath Coin missions for a dungeon (from season.ts, never copied). */
-export const seasonMissions = (name: string) =>
-  [...SEASONAL.map((m) => ({ ...m, weekly: false })), ...WEEKLY.map((m) => ({ ...m, weekly: true }))].filter((m) => m.name.startsWith(name));
+/** Season mission cards for a dungeon, by name (the season's data file, never copied): steps and their coins (exact where known). */
+export const seasonMissions = (name: string, file: SeasonFile | null) => (file?.cards ?? []).filter((c) => c.name.startsWith(name)).map((c) => ({
+  name: c.name, weekly: c.cadence === "weekly", steps: c.steps.length,
+  coins: file?.exactTotals[c.id]?.coins ?? c.steps.reduce((a, s) => a + s.coins, 0),
+}));
 
 /** Lowest–highest item level over the modes, e.g. "200–2,600". */
 export function itemLevelRange(d: Dungeon) {

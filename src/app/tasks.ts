@@ -30,17 +30,32 @@ export function addTask(data: AppData, cadence: Cadence, name: string, category:
 export function renameTask(data: AppData, id: string, v: string) { if (v.trim()) findTask(data, id).name = v.trim(); }
 export function setTaskCategory(data: AppData, id: string, v: string) { if (v.trim()) findTask(data, id).category = v.trim(); }
 export function setTaskNote(data: AppData, id: string, v: string) { findTask(data, id).note = v.trim() || undefined; }
-/** Throws on invalid goal text, leaving the goals as they were. */
-export function setTaskGoals(data: AppData, id: string, v: string) { findTask(data, id).goals = parseGoals(v); }
+/** Throws on invalid goal text, leaving the goals as they were. Each goal keeps its priority: by label, else by place. */
+export function setTaskGoals(data: AppData, id: string, v: string) {
+  const t = findTask(data, id), old = t.goals ?? [];
+  t.goals = parseGoals(v)?.map((g, i) => {
+    const p = (g.label ? old.find((o) => o.label === g.label) : old[i])?.priority;
+    return p ? { ...g, priority: p } : g;
+  });
+}
+/** A goal's tag: "3" Must, "2" Recommended, "1" Optional, "" none. */
+export function setGoalPriority(data: AppData, id: string, goal: number, v: string) {
+  const g = findTask(data, id).goals?.[goal];
+  if (!g) return;
+  if (!v || !(+v >= 1)) delete g.priority;
+  else g.priority = Math.min(3, Math.round(+v));
+}
 export function setTaskEnabled(data: AppData, id: string, on: boolean) { findTask(data, id).enabled = on; }
 
 /** Planner estimate in minutes: 0.5..600, half-minute steps. */
 export function setTaskMinutes(data: AppData, id: string, v: string) {
   findTask(data, id).minutes = Math.max(0.5, Math.min(600, Math.round(+v * 2) / 2 || DEFAULT_MINUTES));
 }
-/** Planner priority: 1 low · 2 normal · 3 high. */
+/** Priority: 1 Optional · 2 Recommended · 3 Must; "" = none (the Planner then counts it as Recommended). */
 export function setTaskPriority(data: AppData, id: string, v: string) {
-  findTask(data, id).priority = Math.max(1, Math.min(3, +v || DEFAULT_PRIORITY));
+  const t = findTask(data, id);
+  if (v === "") delete t.priority;
+  else t.priority = Math.max(1, Math.min(3, +v || DEFAULT_PRIORITY));
 }
 
 /** A trigger that ticks the task when the meter sees it (once each). */

@@ -1,93 +1,114 @@
 <script lang="ts">
-  import * as Card from "$lib/components/ui/card/index.js";
-  import { Input } from "$lib/components/ui/input/index.js";
+  // Season quests as the game counts them (the meter's counters, kept per character name): the game's five tabs, weekly and
+  // season quests, each with its value, steps redeemed and the next step's rewards; totals of coins and AP (no trophies: the player's call).
+  import { Badge } from "$lib/components/ui/badge/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
   import Panel from "$lib/components/app/Panel.svelte";
-  import { RESET_CONFIG as C, SEASON } from "../../config.ts";
-  import { setCoins, setCounted, setIncluded, setSteps, setWeekSteps } from "../../app/season.ts";
-  import {
-    claimedOf, emptySeason, isCounted, isIncluded, remainingOf, SEASONAL, seasonSummary, stepCoins, stepsOf, weekLeft, WEEKLY, weekStepsOf, weeksLeft,
-  } from "../../domain/season.ts";
-  import { lastBoundary } from "../../domain/time.ts";
-  import { act, commit } from "../actions.ts";
+  import UnderlineTabs from "$lib/components/app/UnderlineTabs.svelte";
+  import { SEASON } from "../../config.ts";
+  import { setCardCounted } from "../../app/season.ts";
+  import { SEASON_TABS, valueText, type Cadence, type CardState, type SeasonTab, type Sum } from "../../domain/season.ts";
+  import { pickWallet } from "../../domain/wallet.ts";
+  import { act } from "../actions.ts";
   import { num } from "../format.ts";
   import Kpi from "../parts/Kpi.svelte";
+  import { keptFor, seasonView } from "../season.ts";
   import { ui } from "../state.svelte.ts";
 
-  const s = $derived(ui.data.season[ui.charId] ?? emptySeason()); // App creates the entry
+  const name = $derived(ui.data.characters.find((c) => c.id === ui.charId)?.name);
   const minute = $derived(Math.floor(ui.now / 60_000));
-  const weeks = $derived.by(() => { void minute; return weeksLeft(Date.now(), C, SEASON.end); });
-  const week = $derived.by(() => { void minute; return lastBoundary("weekly", Date.now(), C); }); // the weekly ticks belong to this reset
-  const sum = $derived(seasonSummary(s, weeks, week));
-  const left = $derived(weekLeft(s, week));
-  const total = SEASONAL.reduce((a, m) => a + m.coins, 0);
+  const src = $derived(keptFor(ui.data, name, ui.meter));
+  const view = $derived.by(() => { void minute; return seasonView(src.kept, Date.now()); });
+  const t = $derived(view.totals);
+  const live = $derived(!src.demo && !!name && ui.meter?.profile?.name?.trim().toLowerCase() === name.trim().toLowerCase() && !!ui.meter?.missions?.season);
+  const coinsNow = $derived(name ? pickWallet(ui.data.wallets, name, undefined)?.wallet.values["930100019"] : undefined);
   const end = new Date(SEASON.end + "T00:00").toLocaleDateString("en-GB", { dateStyle: "medium" });
-  const missions = SEASONAL.map((m, i) => ({ m, i }));
-  let showWeek = $state(false);
+  const exact = $derived(view.file ? Object.keys(view.file.exactTotals).length > 0 : false);
+
+  let tab = $state<SeasonTab>("Abyss");
+  let cadence = $state<Cadence>("weekly");
+  const isFull = (s: (typeof view.states)[number]) => "steps" in s.card && s.done >= s.card.steps.length;
+  // Each tab: Ready badge + "done/total" quests of the cadence picked (Weekly / Season) under its name.
+  const tabs = $derived(SEASON_TABS.map((x) => {
+    const mine = view.states.filter((s) => s.card.tab === x && s.card.cadence === cadence);
+    return [x, x, undefined, view.states.filter((s) => s.card.tab === x && s.ready).length || "", `${mine.filter(isFull).length}/${mine.length}`] as const;
+  }));
+  const rows = $derived(view.states.filter((s) => s.card.tab === tab && s.card.cadence === cadence));
+
+  const rewards = (x: Sum) => [x.coins && `${num(x.coins)} coins`, x.ap && `${num(x.ap)} AP`].filter(Boolean).join(" · ") || "–";
+  function title(s: CardState) {
+    return "name" in s.card ? s.card.name : `${s.card.tab} · ${s.card.cadence === "season" ? "Season" : "Weekly"} · quest ${s.card.position}`;
+  }
+  function progress(s: CardState) {
+    if (!("steps" in s.card)) return valueText(s.card, s.value);
+    const next = s.card.steps[Math.min(s.done, s.card.steps.length - 1)];
+    return `${valueText(s.card, s.value)} / ${valueText(s.card, next.target)}`;
+  }
 </script>
 
-{#snippet named(m: { name: string; note?: string })}<span class="font-medium">{m.name}</span>{#if m.note}<small class="block text-xs text-muted-foreground">{m.note}</small>{/if}{/snippet}
-{#snippet sw(on: boolean, label: string, change: (on: boolean) => void)}<Switch checked={on} aria-label={label} onCheckedChange={(v) => act(() => change(v))} />{/snippet}
-<!-- One pip per step: click a step to mark the steps up to it done, click the last done step again to undo it. -->
-{#snippet pips(name: string, steps: number, done: number, set: (n: number) => void)}<span class="inline-flex flex-wrap items-center gap-[3px]" role="group" aria-label="{name} steps done">
-  {#each Array.from({ length: steps }, (_, k) => k + 1) as k}<button data-slot="pip" class="size-3.5 rounded-sm border transition-colors {k <= done ? 'border-primary bg-primary' : 'border-input hover:border-primary'}" aria-label="Step {k}" aria-pressed={k <= done}
-    title="Step {k}" onclick={() => act(() => set(k === done ? k - 1 : k))}></button>{/each}<span class="ml-1.5 text-xs text-muted-foreground tabular-nums">{done}/{steps}</span></span>{/snippet}
-{#snippet coins(c: { coins: number; exact: boolean })}{#if !c.exact}<span class="mr-0.5 cursor-help text-gold" title="Estimate: the coins of each step are not known, only the mission total">≈</span>{/if}{num(c.coins)}{/snippet}
-{#snippet mission(m: { name: string; note?: string }, done: number, steps: number, set: (n: number) => void)}<button data-slot="mission" class="group text-left" title={done >= steps ? "Mark as not done" : "Mark as done"}
-  onclick={() => act(() => set(done >= steps ? 0 : steps))}><span class="group-hover:underline">{@render named(m)}</span></button>{/snippet}
+{#snippet sum3(label: string, x: Sum, sub = "")}<Table.Cell class="whitespace-normal">{label}{#if sub}<small class="block text-xs text-muted-foreground">{sub}</small>{/if}</Table.Cell>
+  <Table.Cell class="text-right tabular-nums">{num(x.coins)}</Table.Cell><Table.Cell class="text-right tabular-nums">{num(x.ap)}</Table.Cell>{/snippet}
 
-{#if sum.seasonalRemaining <= 0}<Card.Root class="mb-3 border-hps/30 bg-hps/10 px-4 py-3"><h2 class="m-0 text-base font-semibold text-hps">Seasonal coins: all claimed</h2><p class="m-0 text-sm text-muted-foreground">Only weekly missions left.</p></Card.Root>{/if}
+<p class="hint mb-3">
+  {#if src.demo}<Badge variant="secondary">Demo</Badge> Counters of the browser preview's demo meter, not saved.
+  {:else if live}Live from the game for {name}.
+  {:else if src.kept}Last seen in game {new Date(src.kept.atMs).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}: what the game said then.
+  {:else}Nothing from the game for {name ?? "this character"} yet: play it with the companion running and the season missions fill in by themselves.{/if}
+  {SEASON.name} ends {end} · {view.weeksAfter} weekly {view.weeksAfter === 1 ? "reset" : "resets"} left.
+</p>
+
 <div class="mb-3 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
-  <Kpi label="Realistic at season end" value={num(sum.realisticEnd)} sub="counted missions only" cls="hero" />
-  <Kpi label="Max at season end" value={num(sum.maxAtEnd)} sub="every mission" />
-  <Kpi label="Seasonal left" value={num(sum.seasonalRemaining)} sub="of {num(total)}" />
-  <button data-slot="kpi-button" class="flex flex-col gap-0.5 rounded-xl bg-card px-4 py-3 text-left ring-1 ring-foreground/10 transition-colors hover:bg-accent" aria-expanded={showWeek} onclick={() => (showWeek = !showWeek)}>
-    <span class="text-xs text-muted-foreground">Still to claim this week</span><span class="text-2xl font-semibold tabular-nums">{left.exact ? "" : "≈"}{num(left.coins)}</span>
-    <span class="text-xs text-muted-foreground">{left.list.length} missions · {showWeek ? "hide" : "show"} which</span></button>
+  <Kpi label="Coins still possible" value={num(t.all.left.coins)} sub="{num(t.all.leftCounted.coins)} counted only" cls="hero" />
+  <Kpi label="Coins now" value={coinsNow != null ? num(coinsNow) : "–"} sub={coinsNow != null ? "Season Oath Coins in the bag" : "read at your next login"} />
+  <Kpi label="Coins redeemed" value={num(t.all.done.coins)} sub="season quests + this week's weekly ones" />
+  <Kpi label="AP still possible" value={num(t.all.left.ap)} sub="{num(t.all.done.ap)} redeemed" />
 </div>
-{#if showWeek}<Panel title="Still to claim this week" count="{left.exact ? '' : '≈'}{num(left.coins)}">
-  {#if left.list.length}<Table.Root>
-    <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head>Tab</Table.Head><Table.Head>Mission</Table.Head><Table.Head>Done</Table.Head><Table.Head class="text-right">Left</Table.Head></Table.Row></Table.Header>
-    <Table.Body>{#each left.list as x (x.m.name)}<Table.Row><Table.Cell class="text-muted-foreground">{x.m.tab}</Table.Cell><Table.Cell class="whitespace-normal">{@render named(x.m)}</Table.Cell><Table.Cell>{x.done}/{x.m.steps}</Table.Cell>
-      <Table.Cell class="text-right">{@render coins({ coins: x.left, exact: x.exact })}</Table.Cell></Table.Row>{/each}</Table.Body></Table.Root>
-  {:else}<p class="hint">Everything counted is claimed this week.</p>{/if}</Panel>{/if}
-<div class="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] items-start gap-x-3">
-  <Panel title="Wallet">
-    <label class="flex items-center justify-between gap-3 text-sm"><span>Current coins</span><Input class="w-32" type="number" inputmode="numeric" min="0" step="10" value={s.coins}
-      onchange={(e) => commit(e, (v) => setCoins(ui.data, ui.charId, v), () => s.coins)} /></label>
-    <dl class="mt-3 border-t pt-3 text-sm [&_dd]:text-right [&_dd]:tabular-nums">
-      <dt>Still to claim this week</dt><dd>{left.exact ? "" : "≈"}{num(sum.thisWeek)}</dd>
-      <dt>Total obtainable</dt><dd>{num(sum.totalObtainable)}</dd>
-      <dt>Not counted left</dt><dd>{num(sum.hardPvpRemaining)}</dd>
-      <dt>Realistic obtainable</dt><dd>{num(sum.realistic)}</dd>
-      <dt>Weekly AP</dt><dd>{num(sum.weeklyAp)}</dd>
-    </dl>
-    <p class="hint">{SEASON.name} ends {end} · {weeks} weekly resets left · tick the steps you have done below.
-      ≈ = estimate: only each mission's total is known, not the coins of every step.</p>
-  </Panel>
-  <Panel title="By tab"><Table.Root>
-    <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head>Tab</Table.Head><Table.Head class="text-right">Weekly</Table.Head><Table.Head class="text-right">Seasonal</Table.Head><Table.Head class="text-right">Left</Table.Head></Table.Row></Table.Header>
-    <Table.Body>{#each sum.tabs as t}<Table.Row><Table.Cell>{t.tab}</Table.Cell><Table.Cell class="text-right">{num(t.weekly)}</Table.Cell><Table.Cell class="text-right">{num(t.total)}</Table.Cell><Table.Cell class="text-right">{num(t.remaining)}</Table.Cell></Table.Row>{/each}</Table.Body>
-    <Table.Footer><Table.Row><Table.Cell>Total</Table.Cell><Table.Cell class="text-right">{num(sum.weeklyCoins)}</Table.Cell><Table.Cell class="text-right">{num(total)}</Table.Cell><Table.Cell class="text-right">{num(sum.seasonalRemaining)}</Table.Cell></Table.Row></Table.Footer>
-  </Table.Root></Panel>
+
+<Panel title="Totals" count="whole season · redeemed · still possible">
+  <Table.Root>
+    <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head></Table.Head><Table.Head class="text-right">Coins</Table.Head><Table.Head class="text-right">AP</Table.Head></Table.Row></Table.Header>
+    <Table.Body>
+      <Table.Row>{@render sum3("Season quests (Season tab): whole season", t.season.whole, "every step of the one-time quests, weekly ones not included")}</Table.Row>
+      <Table.Row>{@render sum3("Season quests: redeemed", t.season.done)}</Table.Row>
+      <Table.Row>{@render sum3("Season quests: still possible", t.season.left)}</Table.Row>
+      <Table.Row>{@render sum3("Weekly season quests: whole season", t.weekly.whole, `every weekly step × ${view.weeksTotal} weeks`)}</Table.Row>
+      <Table.Row>{@render sum3("Weekly season quests: redeemed this week", t.weekly.done)}</Table.Row>
+      <Table.Row>{@render sum3("Weekly season quests: still possible", t.weekly.left, `this week + ${view.weeksAfter} more ${view.weeksAfter === 1 ? "week" : "weeks"}`)}</Table.Row>
+    </Table.Body>
+    <Table.Footer>
+      <Table.Row>{@render sum3("All: whole season", t.all.whole, "season + weekly season quests")}</Table.Row>
+      <Table.Row>{@render sum3("All: still possible", t.all.left)}</Table.Row>
+      <Table.Row>{@render sum3("All: still possible, counted only", t.all.leftCounted, "quests with Counted on")}</Table.Row>
+    </Table.Footer>
+  </Table.Root>
+  <p class="hint">Redeemed weeks before this one aren't known (the game keeps only this week's).{#if exact}{" "}Whole totals use the exact coins and AP where the window rounds them ("1.0K").{/if}</p>
+</Panel>
+
+<div class="mb-3 flex flex-wrap items-end justify-between gap-3">
+  <div class="min-w-0 flex-1"><UnderlineTabs label="Season tab" items={tabs} value={tab} onchange={(v) => (tab = v)} /></div>
+  <ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Weekly or season" value={cadence} onValueChange={(v) => v && (cadence = v as Cadence)}>
+    <ToggleGroup.Item value="weekly">Weekly</ToggleGroup.Item><ToggleGroup.Item value="season">Season</ToggleGroup.Item>
+  </ToggleGroup.Root>
 </div>
-{#each sum.tabs as t}<Panel title={t.tab} count="{num(t.remaining)} left"><Table.Root>
-  <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head>Mission</Table.Head><Table.Head>Steps done</Table.Head><Table.Head class="text-right">AP</Table.Head><Table.Head class="text-right">Claimed</Table.Head><Table.Head class="text-right">Left</Table.Head><Table.Head class="w-px text-center">Counted</Table.Head></Table.Row></Table.Header>
-  <Table.Body>{#each missions.filter((x) => x.m.tab === t.tab) as { m, i }}{@const c = claimedOf(m, s)}{@const rem = remainingOf(m, s)}{@const done = stepsOf(m, s)}
-    <Table.Row class="{rem <= 0 ? '[&_.font-medium]:text-hps' : ''} {isCounted(m, s) ? '' : 'opacity-50'}">
-    <Table.Cell class="whitespace-normal">{@render mission(m, done, m.steps, (n) => setSteps(ui.data, ui.charId, i, n))}</Table.Cell>
-    <Table.Cell>{@render pips(m.name, m.steps, done, (n) => setSteps(ui.data, ui.charId, i, n))}</Table.Cell>
-    <Table.Cell class="text-right">{m.ap ? num(m.ap) : "–"}</Table.Cell>
-    <Table.Cell class="text-right">{@render coins(c)} <span class="text-muted-foreground">/ {num(m.coins)}</span></Table.Cell>
-    <Table.Cell class="text-right">{rem > 0 ? num(rem) : "–"}</Table.Cell>
-    <Table.Cell class="text-center">{@render sw(isCounted(m, s), `Count ${m.name}`, (on) => setCounted(ui.data, ui.charId, i, on))}</Table.Cell></Table.Row>{/each}</Table.Body></Table.Root></Panel>{/each}
-<Panel title="Weekly missions" count="{num(sum.weeklyCoins)} / week"><Table.Root>
-  <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head>Tab</Table.Head><Table.Head>Mission</Table.Head><Table.Head>Done this week</Table.Head><Table.Head class="text-right">Coins</Table.Head><Table.Head class="text-right">AP</Table.Head><Table.Head class="w-px text-center">Counted</Table.Head></Table.Row></Table.Header>
-  <Table.Body>{#each WEEKLY as m, i}{@const done = weekStepsOf(m, s, week)}<Table.Row class="{done >= m.steps ? '[&_.font-medium]:text-hps' : ''} {isIncluded(m, s) ? '' : 'opacity-50'}">
-    <Table.Cell class="text-muted-foreground">{m.tab}</Table.Cell>
-    <Table.Cell class="whitespace-normal">{@render mission(m, done, m.steps, (n) => setWeekSteps(ui.data, ui.charId, i, n, week))}</Table.Cell>
-    <Table.Cell>{@render pips(m.name, m.steps, done, (n) => setWeekSteps(ui.data, ui.charId, i, n, week))}</Table.Cell>
-    <Table.Cell class="text-right">{@render coins(stepCoins(m.coins, m.steps, done))} <span class="text-muted-foreground">/ {num(m.coins)}</span></Table.Cell><Table.Cell class="text-right">{m.ap ? num(m.ap) : "–"}</Table.Cell>
-    <Table.Cell class="text-center">{@render sw(isIncluded(m, s), `Count ${m.name}`, (on) => setIncluded(ui.data, ui.charId, i, on))}</Table.Cell></Table.Row>{/each}</Table.Body></Table.Root>
-  <p class="hint">The weekly ticks clear by themselves at the weekly reset.</p></Panel>
+
+<Panel title="{tab} · {cadence === 'weekly' ? 'Weekly' : 'Season'}" count="{rows.filter(isFull).length}/{rows.length} done">
+  {#if rows.length}<Table.Root>
+    <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head>Mission</Table.Head><Table.Head>Progress</Table.Head><Table.Head>Steps</Table.Head>
+      <Table.Head>Next step</Table.Head><Table.Head class="w-px text-center">Counted</Table.Head></Table.Row></Table.Header>
+    <Table.Body>{#each rows as s (s.card.id)}{@const steps = "steps" in s.card ? s.card.steps : null}{@const full = !!steps && s.done >= steps.length}
+      <Table.Row class="{full ? '[&_.font-medium]:text-hps' : ''} {s.counted || !steps ? '' : 'opacity-50'}">
+        <Table.Cell class="whitespace-normal"><span class="font-medium">{title(s)}</span>
+          {#if s.ready}<Badge class="ml-1">Ready</Badge>{/if}
+          {#if "confirmed" in s.card && !s.card.confirmed}<Badge variant="outline" class="ml-1 text-muted-foreground" title="Placed by the window's order: it moves to its card once the game counts it">to confirm</Badge>{/if}
+          <small class="block text-xs text-muted-foreground tabular-nums">{s.card.id}{#if !steps} · not in the {SEASON.name} data: outside the totals{/if}</small></Table.Cell>
+        <Table.Cell class="tabular-nums">{progress(s)}</Table.Cell>
+        <Table.Cell>{#if steps}<span class="inline-flex flex-wrap items-center gap-[3px]" aria-label="{s.done} of {steps.length} steps redeemed">
+          {#each steps as st, k}<span class="size-3 rounded-sm border {k < s.done ? 'border-primary bg-primary' : k === s.done && s.ready ? 'border-primary bg-primary/30' : 'border-input'}" title="Step {k + 1}: {valueText(s.card, st.target)} · {rewards(st)}"></span>{/each}
+          <span class="ml-1.5 text-xs text-muted-foreground tabular-nums">{s.done}/{steps.length}</span></span>{:else}<span class="text-muted-foreground tabular-nums">{s.done}</span>{/if}</Table.Cell>
+        <Table.Cell class="text-sm">{steps && !full ? rewards(steps[s.done]) : "–"}</Table.Cell>
+        <Table.Cell class="text-center">{#if steps && name && !src.demo}<Switch checked={s.counted} aria-label="Count {title(s)}" onCheckedChange={(v) => act(() => setCardCounted(ui.data, name, s.card.id, v))} />{/if}</Table.Cell>
+      </Table.Row>{/each}</Table.Body></Table.Root>
+  {:else}<p class="hint">No quests here.</p>{/if}
+</Panel>

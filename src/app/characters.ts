@@ -9,9 +9,8 @@ export function renameCharacter(data: AppData, id: string, v: string) {
   if (v.trim()) data.characters.find((c) => c.id === id)!.name = v.trim();
 }
 
-/** Removes the character with all its progress and season data. The caller keeps at least one. */
+/** Removes the character with all its progress. The caller keeps at least one (season counters stay, by name). */
 export function deleteCharacter(data: AppData, id: string) {
   data.characters = data.characters.filter((c) => c.id !== id);
   delete data.progress[id];
-  delete data.season[id];
 }

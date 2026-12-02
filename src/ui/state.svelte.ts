@@ -11,7 +11,7 @@ import { CADENCES, type AppData, type Cadence } from "../domain/types.ts";
 export type Tab = "home" | Cadence | "plan" | "season" | "crafting" | "enhance" | "bosses" | "map" | "pets" | "dps" | "fights" | "arena" | "players" | "guild" | "wiki" | "trophies" | "news" | "settings";
 export const TABS: Tab[] = ["home", ...CADENCES, "plan", "season", "crafting", "enhance", "bosses", "map", "pets", "dps", "fights", "arena", "players", "guild", "wiki", "trophies", "news", "settings"];
 /** Sidebar groups, between Home (top), Wiki (after them) and News / Settings (footer). */
-export const GROUPS: [string, Tab[]][] = [["Tasks", [...CADENCES]], ["Plan", ["plan", "season"]], ["Gear", ["crafting", "enhance"]],
+export const GROUPS: [string, Tab[]][] = [["Tasks", [...CADENCES, "season"]], ["Plan", ["plan"]], ["Gear", ["crafting", "enhance"]],
   ["World", ["bosses", "map", "pets"]], ["Combat", ["dps", "fights", "arena"]], ["Social", ["players", "guild"]]];
 /** The four wiki pages before they became one (old #hashes). */
 const OLD_WIKI = ["expeditions", "transcendence", "sanctuary", "mechanics"];
@@ -32,6 +32,7 @@ export const ui = $state({
   meter: undefined as MeterUpdate | undefined, // last meter update (the capture runs from app start, main.ts)
   recent: [] as MeterEvent[], // what the meter saw in the last minutes (main.ts): offered as tasks' triggers
   suggest: null as { taskId: string; triggers: Trigger[] } | null, // after a manual tick: tick it by itself next time?
+  chaotic: null as { name: string; since: number } | null, // in Chaotic Outer Reshanta since (main.ts): its time left counts down (memory only)
   recentFights: [] as RecentFight[], // the DPS page's last targets, newest first (memory only: src/domain/fights.ts addRecent)
   fights: [] as FightRecord[], // the Fight Log, newest first (its own file: src/infra/fights.ts)
   lookup: null as { name: string; serverId: number } | null, // a player card's "Full profile": the Players page searches it
