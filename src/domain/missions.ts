@@ -6,7 +6,9 @@ export interface MeterBoard { owner: string | null; accepted: number; redeemed: 
 export interface MeterRedeem { owner: string | null; kind: "duty" | "command" | "unknown"; instance: number; atMs: number; gains: { code: number; amount: number }[] }
 export interface MeterPurchase { owner: string | null; merchant: number; goods: number; count: number; atMs: number }
 export interface MeterKina { owner: string | null; amount: number; gameMs: number; atMs: number }
-export interface MeterMissions { board: MeterBoard | null; redeems: MeterRedeem[]; purchases: MeterPurchase[]; kina: MeterKina | null }
+/** Season mission counters (`missions.rs`): id (9 digits, `24 T C 1NN 00`, or 220000100 = this week's trophies), value, steps redeemed, game time. */
+export interface MeterSeason { owner: string | null; atMs: number; counters: { id: number; value: number; steps: number; ms: number }[] }
+export interface MeterMissions { board: MeterBoard | null; redeems: MeterRedeem[]; purchases: MeterPurchase[]; kina: MeterKina | null; season?: MeterSeason | null }
 
 /** A character's week of redeems: how many of each and what they gave (item code → amount). */
 export interface DutyWeek { weekMs: number; duties: number; commands: number; gains: Record<string, number> }

@@ -214,7 +214,7 @@ seen → added · a redeem after which no counter came → steps + 1 · a later 
 **Tests (cargo, frames as `tap.rs` delivers them):** "the login table's season counters" (15:33 `83 56`: 240211100 78/0, 243210900 1/1),
 "a live counter" (13:58: 240211100 1 → 10), "a redeem adds a step once, a later counter wins" (13:55 `86 56` 243210900), "the duty
 counter in second place still counts" (`84 56` n = 2), "other ids ignored", "season alone is sent".
-- [ ] **T5a.1** `84 56` loop + season parse + owner + clear + snapshot — `missions.rs`, `engine.rs`, `domain/missions.ts`, `domain/meter.ts` — cargo
+- [x] **T5a.1** `84 56` loop + season parse + owner + clear + snapshot — `missions.rs`, `engine.rs`, `domain/missions.ts`, `domain/meter.ts` — cargo
 
 ### F5b. Season 1 data bundled
 ```ts
@@ -315,3 +315,9 @@ load"; `app/tasks.test.ts` "a goal's priority kept, and across a goals edit"; br
   step redeemed), not the score. Zikel's 11 coin values weren't transcribed (1.3K … 1.5K): a spread to the sheet's 15,150, in
   `exactTotals`. `exactTotals` = the sheet's card totals where the window's "K" rounding explains the gap (Purify, Land Grabs,
   Daeva's Book and Hand-to-Hand keep the window's). `fileFor` added (the file of the season running, shared by the cards and totals).
+- 2026-12-02 (T5a.1): the login table `83 56` comes ~110 ms *before* `11 56` (both 16:00 recordings), so `11 56` keeps a table read
+  within 2 s before it (`TABLE_BEFORE_ENTER_MS`) and drops the season counters otherwise; the table itself starts the wait for the
+  self record (no owner from the character before). Tests on the 15:53 / 15:59 / 16:00 recordings' frames (the 13:55-15:33 season
+  recordings weren't at hand): the 16:00 login table (67 counters: the 66 cards + this week's trophies), live counters (Hatched Bird,
+  Festival-Loving Daeva, two Nightmare weekly cards, ids that are no card); the `86 56` redeem and the two-entry `84 56` written by
+  hand from the recorded layouts. `MeterMissions.season` optional in TS (older meters send none).
