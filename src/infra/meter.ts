@@ -1,6 +1,7 @@
 // DPS meter bridge to the Rust engine (src-tauri/src/meter.rs): start, controls, "meter-update" and
 // "meter-overlay" events. Outside Tauri (npm run dev in a browser) there is no capture, so a clearly
 // labelled demo fight stands in, only to preview the UI.
+import { itemCodes } from "../domain/missions.ts";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { SoulPop } from "../domain/soul-pop.ts";
 import { listen } from "@tauri-apps/api/event";
@@ -94,8 +95,10 @@ export const cubePopup = (show: boolean, scale = 1) => (isTauri() ? invoke<void>
 /** Hands the engine the cube codes learned in earlier sessions. */
 export const meterCubeCodes = (codes: number[]) => (isTauri() ? invoke<void>("meter_cube_codes", { codes }) : Promise.resolve());
 /** The Crafting items' game codes: the meter sends their inventory pieces with the wallet. */
+/** The item codes the meter keeps in the wallets (`currencies.rs` replaces the whole set; domain/missions.ts `itemCodes`);
+ *  called at start and by the Crafting page. */
 export const meterItemCodes = (items: Record<string, { code?: number }>) =>
-  (isTauri() ? invoke<void>("meter_item_codes", { codes: Object.values(items).flatMap((it) => (it.code != null ? [it.code] : [])) }) : Promise.resolve());
+  (isTauri() ? invoke<void>("meter_item_codes", { codes: itemCodes(items) }) : Promise.resolve());
 /** The event overlay was turned on or off (also from the overlay itself). */
 export const onNetOverlay = (fn: (on: boolean) => void) => (isTauri() ? listen<boolean>("net-overlay", (e) => fn(e.payload)) : Promise.resolve(() => {}));
 export const onEventsOverlay = (fn: (on: boolean) => void) => (isTauri() ? listen<boolean>("events-overlay", (e) => fn(e.payload)) : Promise.resolve(() => {}));

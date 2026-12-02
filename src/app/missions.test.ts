@@ -279,3 +279,49 @@ test("a new week counts from 0: last week's runs stay out", () => {
   takeMissions(data, { ...none(), runs: [run(1, "Dungeon_Daily_0002_MapEvent", WEEK - 60_000)] }, charId, name, NOW);
   assert.equal(count(data, charId, seeded("Daily Dungeon")), 0);
 });
+
+// ── Shugo keys (weekly-auto F3) ────────────────────────────────────────────────────────────────────────
+import { itemCodes, keysUsed, NIGHTMARE_TICKET, SHUGO_KEY } from "../domain/missions.ts";
+const bag = (data: ReturnType<typeof defaultData>, items: Record<string, number> | undefined, stored: Record<string, number> = {}, key = "main") =>
+  (data.wallets[key] = { owner: key, values: {}, atMs: NOW, ...(items && { items, stored }) } as any);
+const keysTask = (data: ReturnType<typeof defaultData>) => data.tasks.find((t) => t.name === "Shugo Keys")!;
+
+test("a drop counts keys used, a rise doesn't; the first reading only marks", () => {
+  const { data, charId, name } = setup();
+  keysTask(data).goals = [{ target: 21 }];
+  bag(data, { [SHUGO_KEY]: 21 });
+  takeMissions(data, none(), charId, name, NOW);
+  assert.equal(count(data, charId, keysTask(data).id), 0, "first reading: mark only");
+  bag(data, { [SHUGO_KEY]: 19 });
+  const r = takeMissions(data, none(), charId, name, NOW + 200);
+  assert.deepEqual(r.ticked.map((t) => t.name), ["Shugo Keys"]);
+  assert.equal(count(data, charId, keysTask(data).id), 2);
+  bag(data, { [SHUGO_KEY]: 21 }); // the daily +3 … and one used: 19 → 22 − 1
+  takeMissions(data, none(), charId, name, NOW + 400);
+  assert.equal(count(data, charId, keysTask(data).id), 2);
+  assert.equal(keysUsed({ refreshMs: 0, redeemed: 0, redeemMs: 0, buyMs: 0, keys: 5 }, 3), 2);
+  assert.equal(keysUsed({ refreshMs: 0, redeemed: 0, redeemMs: 0, buyMs: 0 }, 3), 0);
+});
+
+test("keys moved to the warehouse are no use; the last key used counts; no bag read: nothing", () => {
+  const { data, charId, name } = setup();
+  keysTask(data).goals = [{ target: 21 }];
+  takeMissions(data, none(), charId, name, NOW); // no wallet
+  bag(data, undefined);
+  takeMissions(data, none(), charId, name, NOW + 100);
+  assert.equal(data.missionMarks.Main?.keys, undefined, "no bag read");
+  bag(data, { [SHUGO_KEY]: 4 });
+  takeMissions(data, none(), charId, name, NOW + 200);
+  bag(data, { [SHUGO_KEY]: 1 }, { [SHUGO_KEY]: 3 });
+  takeMissions(data, none(), charId, name, NOW + 300);
+  assert.equal(count(data, charId, keysTask(data).id), 0, "moved, not used");
+  bag(data, {}, { [SHUGO_KEY]: 3 }); // the bag's last key used: its code gone
+  takeMissions(data, none(), charId, name, NOW + 400);
+  assert.equal(count(data, charId, keysTask(data).id), 1);
+  assert.equal(NIGHTMARE_TICKET, 530_716_060);
+});
+
+test("the item codes sent to the meter always hold the tickets and keys", () => {
+  assert.deepEqual(itemCodes({}), [NIGHTMARE_TICKET, SHUGO_KEY]);
+  assert.deepEqual(itemCodes({ a: { code: 5 }, b: {}, c: { code: SHUGO_KEY } }), [5, SHUGO_KEY, NIGHTMARE_TICKET]);
+});

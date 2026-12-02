@@ -25,6 +25,8 @@ export interface MissionMark {
   shop?: { weekMs: number; totals: Record<string, number> };
   /** The last finished run taken (`MeterRun.atMs`). */
   runMs?: number;
+  /** Shugo keys held (bag + warehouse) when last read. */
+  keys?: number;
 }
 
 /** The tasks the game ticks (seed.ts): the daily ones by seed id (never moved), the weekly command ones by their seed name
@@ -80,6 +82,19 @@ export function shopTargets(counts: MeterShop[], name: string, weekStart: number
 export function shopStep(mark: MissionMark | undefined, key: string, total: number, weekStart: number): boolean {
   const last = mark?.shop && mark.shop.weekMs >= weekStart ? mark.shop.totals[key] ?? 0 : 0;
   return total > last;
+}
+
+/** Bag items the app asks the meter to keep (`infra/meter.ts` `meterItemCodes`): Nightmare tickets (one used at the 15:55 run:
+ *  10 left) and Shugo keys (the player's 21; to confirm: no use recorded yet). */
+export const NIGHTMARE_TICKET = 530_716_060, SHUGO_KEY = 530_116_010;
+export const SHUGO_TASK = "Shugo Keys";
+/** The item codes the meter is asked to keep: the Crafting items' and, always, the tickets and keys the weekly tasks show. */
+export const itemCodes = (items: Record<string, { code?: number }>) =>
+  [...new Set([...Object.values(items).flatMap((it) => (it.code != null ? [it.code] : [])), NIGHTMARE_TICKET, SHUGO_KEY])];
+
+/** Keys used since the last reading: the drop of the keys held (a rise, the daily +3, is none; no reading before: none). */
+export function keysUsed(mark: MissionMark | undefined, held: number): number {
+  return mark?.keys === undefined ? 0 : Math.max(0, mark.keys - held);
 }
 
 /** The weekly task an instanced run counts on, by its event name (recordings of 2026-12-02); sub-events, a Shugo Festival run
@@ -180,7 +195,7 @@ export function cleanMissionMarks(raw: any): Record<string, MissionMark> {
     if (!name.trim() || !m || ![m.refreshMs, m.redeemed, m.redeemMs, m.buyMs].every(ok)) continue;
     const shop = m.shop && ok(m.shop.weekMs) && m.shop.totals && typeof m.shop.totals === "object"
       ? { weekMs: m.shop.weekMs, totals: Object.fromEntries(Object.entries<any>(m.shop.totals).filter(([, v]) => ok(v))) } : undefined;
-    out[name] = { refreshMs: m.refreshMs, redeemed: m.redeemed, redeemMs: m.redeemMs, buyMs: m.buyMs, ...(shop && { shop }), ...(ok(m.runMs) && { runMs: m.runMs }),
+    out[name] = { refreshMs: m.refreshMs, redeemed: m.redeemed, redeemMs: m.redeemMs, buyMs: m.buyMs, ...(shop && { shop }), ...(ok(m.runMs) && { runMs: m.runMs }), ...(ok(m.keys) && { keys: m.keys }),
       ...(m.kina && ok(m.kina.amount) && ok(m.kina.refreshMs) && { kina: { amount: m.kina.amount, refreshMs: m.kina.refreshMs, ...(m.kina.capped === true && { capped: true }) } }) };
   }
   return out;

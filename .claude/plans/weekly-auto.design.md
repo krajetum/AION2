@@ -137,7 +137,7 @@ mark only · another character → its own mark.
 **Tests:** npm "a drop counts keys used, a rise doesn't", "first reading only marks", "a move to the warehouse is no use (owned)",
 "the last key used (code gone from a read bag) counts", "no bag read: nothing"; browser: the "left" line with the demo wallet.
 **Tasks**
-- [ ] **T3.1** `keysUsed` + `takeKeys` (called from `main.ts` `gameMissions`) + the two codes inside `infra/meter.ts` `meterItemCodes` — `domain/missions.ts`, `app/missions.ts`, `infra/meter.ts`, `main.ts` — npm
+- [x] **T3.1** `keysUsed` + `takeKeys` (called from `main.ts` `gameMissions`) + the two codes inside `infra/meter.ts` `meterItemCodes` — `domain/missions.ts`, `app/missions.ts`, `infra/meter.ts`, `main.ts` — npm
 - [ ] **T3.2** TaskRow "left" lines + demo wallet items — `TaskRow.svelte`, `infra/meter.ts` — browser
 
 ## Risks
@@ -164,4 +164,7 @@ mark only · another character → its own mark.
 - 2026-12-02 (T1.1): the meter doesn't know the weekly reset, so it can't drop a merchant's list from before it; each count
   carries `since_list` (purchases since the merchant's list) and `list_ms` instead, and the app takes `bought` when the list was
   read this week, else `since_list` when the purchase was (T1.2). `ShopCount` gains both fields.
+- 2026-12-02 (T3.1): the keys are taken inside `takeMissions` (it already holds the character's name, marks and the "ticked by
+  the game" flow; it reads the wallet the previous update saved), not a separate `takeKeys`; the code list is `domain/missions.ts`
+  `itemCodes` (tested), used by `infra/meter.ts` `meterItemCodes`.
 
