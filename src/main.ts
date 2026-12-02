@@ -8,6 +8,7 @@ import { CADENCES } from "./domain/types.ts";
 import { charFor, eventsFrom, SUGGEST_MS, type MeterEvent } from "./domain/triggers.ts";
 import { autoTick } from "./app/auto.ts";
 import { takeMissions } from "./app/missions.ts";
+import { takeSeasonMissions } from "./app/season.ts";
 import { KINA_TASK } from "./domain/missions.ts";
 import type { Task } from "./domain/types.ts";
 import { RESET_CONFIG as C } from "./config.ts";
@@ -199,10 +200,12 @@ function autoTrack(evs: MeterEvent[], u: MeterUpdate) {
   if (char) tickedByGame(char, () => evs.flatMap((ev) => autoTick(ui.data, char.id, ev, entered)));
 }
 
-// The duties redeemed, command scrolls bought and the Kina cap (app/missions.ts), on the character played.
+// The duties redeemed, command scrolls bought, the Kina cap (app/missions.ts) and the season counters, on the character played.
 function gameMissions(u: MeterUpdate) {
   if (u.demo || !u.missions) return;
   const char = charFor(ui.data.characters, u.profile?.name);
+  // Season mission counters (app/season.ts): kept per character name, saved when the game changed one.
+  if (char && takeSeasonMissions(ui.data, u.missions.season, char.name, Date.now())) save();
   let cap = false;
   const ticked = char ? tickedByGame(char, () => {
     const got = takeMissions(ui.data, u.missions, char.id, char.name, Date.now()); // saved under the app's name (any case)

@@ -1,6 +1,6 @@
 # Duties and season missions ticked by the game
 
-Status: built (F1-F4; F5 season missions next) · Design: auto-missions.design.md · Type: feature · Planned: 2026-12-02
+Status: built (F6 separately, PR #211) · Design: auto-missions.design.md · Type: feature · Planned: 2026-12-02
 
 ## Problem
 The player wants the companion to tick the daily duties and the season (weekly / seasonal) missions by itself when they are
@@ -46,6 +46,38 @@ where the game itself says it.
   progress `10 8d` 435: 1 → 25, state 3 at 12:33:19; redeem `0f 8d` at 12:33:24. With each redeem a `84 56` counter: 400100300
   for duties (135 → 136), 400100400 for commands (161): a duty and a command can be told apart at the redeem too.
 
+- **Season missions (recordings 2026-12-02 13:55:23 `1796216123` Nightmare run + 4 redeems, 13:58:54 `1796216334` 10 Abyss mobs,
+  with before/after screenshots):**
+  - `84 56` a counter: `<n u8>` then n × (`id u32`, `value u32` absolute, `ms u64`, `steps done u8`). 10 mobs: 240211100 (weekly
+    Purify Reshanta) 1 → 10 (screen 0/200 → 10/200), 240111200 (season Wandering Wraith) 4,885 → 4,894 steps done 1 (screen
+    Step 2/3), 240111500 (Coins to Make Me Shine) 301,530 steps done 2 (screen 301,530, Step 3/4). Other counters ride along
+    (411…, 820…, 920…: not missions).
+  - `83 56` at login: the whole table, `<count varint>` (c0 12) then 17-byte entries as above (~2,370, ids 100…3615 million).
+  - `86 56` a redeem: `00 00 <mission id u32> 01`; with it `84 56` 220000100 = the week's season trophies (90 → 280 → 610 → 810, the
+    window's bar) and the coin item 930100019 in `1b 56`.
+  - Ids `24 T C NN 00`: T tab (0 Abyss, 1 Arena, 2 Transcendence, 3 Nightmare, 4 Challenge), C 1 season / 2 weekly, NN = the card's
+    order in the window (Abyss season 2401110-1117 = Peering … Artifact Assault; Nightmare weekly 2432108 Collecting Dream (600),
+    2432109 3 Minutes, 2432110 Buster, 2432111 Eternal Rest; Nightmare season 2431108-1114). Arena / Challenge to confirm.
+  - No names, targets or rewards in the traffic; none found online. Whether the next season reuses the ids: unknown.
+- **Decisions (2026-12-02, season):** cards named by tab + position ("Abyss · Season · card 3"), value and steps from the game,
+  nothing to type (a name only if the player adds one); shown on the Season page (weekly / season like the game); one more
+  recording advancing an Arena or Challenge mission before planning F5.
+- **Recording 14:16:36 (`1796217396`, an arena match lost, 14:22):** 241210800 (weekly Steady Efforts, participate 3) 0 → 1 at
+  303 s, 241210900 (Me, Beyond Myself, win 1) stays 0: the scheme holds on Arena; Arena season 2411114-1118 (5 cards), Challenge
+  in the login table (season 2441112-1118, weekly 2442108-1117). Weekly cards' NN starts at 08 on Arena and Nightmare.
+- **Season totals (the player, 14:22):** season points (trophies), coins, AP and items (sync stones, abyss stones …) of doing every
+  weekly and season card: separate and together; from the season's start / from now to its end (weeks left) / done so far,
+  updated each week; replaces today's Season page and the weekly "Season Quests" tasks; the other weekly tasks stay.
+  Rewards come from the player's screenshots per season, transcribed into a bundled file (nothing typed in the app).
+- **Weekly priorities (the player, 14:22):** a Must / Recommended / Optional tag per task and per goal: Odyle craft (16 per server,
+  4 per character) and buy (same) must; Abyss commands Grey / Green must, Blue recommended, Gold optional; soul crystals 1,000,
+  Soul Codex ×3, Lesser Abyssal Manastone / Soulstone ×50, Dimensional Merit Chests, Silver Medal optional; Potential Stone ×2
+  must, more optional. To automate later, each after its recording: Daily Dungeon 14 a week, Ludra kill 1, 3 h in Outer Reshanta,
+  Corroded Decontamination Facility (`weekly-corroded-event`, already a task), Odyle craft / buy, the purchases, Substance Morph.
+  Order: the Season page first, then the weekly tasks in groups.
+- **Decisions (2026-12-02 15:15):** the "Season Quests" weekly tasks removed; a season without data shows cards by position;
+  weekly totals count every week left with all steps; rewards = trophies, coins and AP only (items left out); numbers checked by the player.
+
 ## Features to implement
 - [ ] **F1. Duties redeemed tick the daily task** (M) — meter: read `1c 8d` (redeemed today) and `0f 8d` / `10 8d`; app: the duty
   task's count = the game's redeemed-today count for the played character (never lower than the player's own ticks).
@@ -69,12 +101,65 @@ where the game itself says it.
   - Acceptance (EARS): WHILE in game THE bar SHALL show the game's count for the character played; WHEN it reaches 1,000,000 THE
     app SHALL toast once and tick the task; AFTER the game's daily refresh THE bar SHALL start from 0.
   - Depends on: F1
-- [ ] **F5. Season missions** — after the season recording (not in this round: the player tests F1-F4 in beta first).
+- [ ] **F5a. Season mission counters from the meter** (M) — `missions.rs` (companion code): the login table `83 56`, live counters
+  `84 56` (n × id, value, ms, steps done) and redeems `86 56`, kept only for ids 240,000,000-249,999,999 and 220,000,100 (the week's
+  trophies), tagged with the profile like the board; snapshot field `season`.
+  - Acceptance (EARS):
+    - WHEN the character enters the world THE meter SHALL send every season mission's value and steps done from the login table.
+    - WHEN a counter changes in game THE meter SHALL send its new value within one update.
+    - WHEN a mission is redeemed THE meter SHALL send the redeem (mission id, time), once.
+  - Tests: cargo on the recorded frames (13:55 login table, 13:58 10-mob counters, 13:55 redeems, 14:16 arena counter).
+  - Depends on: none
+- [ ] **F5b. Season 1 data bundled** (S) — `src/assets/season-missions.json` from `season1-rewards.md`: per tab (Abyss, Arena,
+  Transcendence, Nightmare, Challenge) × Weekly / Season × card in window order: name, steps (target, trophies, coins, AP); each card's own 9-digit id (design ADR-8: weekly cards are not
+  in id order); "K" values as shown, the sheet's exact totals where they differ (the file says which).
+  - Acceptance (EARS): THE app SHALL map each counter id to its card by tab, cadence and position; IF an id has no card in the data
+    THEN THE card SHALL show by position ("Abyss · Season · card 3") with the game's value and steps, outside the totals.
+  - Tests: npm test "every card's id and steps from the data", "an unknown id by position".
+  - Depends on: none
+- [ ] **F5c. The Season page from the game** (L) — replaces today's page (`season.ts` lists, steps ticked by hand): the game's 5 tabs,
+  Weekly / Season, each card with its value / target, step n/m, collected or ready to collect; per character (the selected one,
+  saved per character name like the wallets, so it shows out of game too). Totals of trophies, Season Oath Coins and AP, weekly and
+  season apart and together: whole season (season steps + the weekly sum × the season's weeks), done (redeemed), still possible
+  (season steps not redeemed + this week's weekly steps not redeemed + the weekly sum × the weeks left after this one, to
+  `SEASON.end` in `config.ts`, TO VERIFY).
+  - Acceptance (EARS):
+    - WHILE in game THE page SHALL show each card's value and steps as the game sends them, without ticks by hand.
+    - WHEN a mission is redeemed THE totals "done" SHALL grow by its step's rewards and "still possible" shrink by them.
+    - WHEN the weekly reset passes THE weekly cards SHALL start again and "still possible" lose one week.
+    - IF the meter never saw the character THEN THE page SHALL say so (the last data kept, with its time).
+  - Tests: npm test on the totals (season, done, still possible; a week passing; a redeem), on keeping per character; browser check
+    with a demo season in the demo meter (labelled).
+  - Depends on: F5a, F5b
+- [ ] **F5d. The old season tracking removed** (S) — the weekly "Season Quests" tasks (seed) removed from saves once (seed patch),
+  today's Season page's lists and hand ticks (`season.ts` SEASONAL / WEEKLY, `SeasonProgress`) replaced; the other weekly tasks stay.
+  - Acceptance (EARS): WHEN an older save loads THE "Season Quests" tasks SHALL be removed once and the other weekly tasks kept.
+  - Tests: npm test "seed v6 removes Season Quests, keeps the rest".
+  - Depends on: F5c
+
+- [ ] **F6. Follow the played character** (S) — a tick under the sidebar's Character select (the player, 2026-12-02 14:29: "Add"
+  then "Switch" by hand each time is annoying; ticks already go to the played character, only the view stays): when on, the view
+  switches to the character the game says you play (`App.svelte` `detected`, today offered only); a setting saved in `settings`.
+  - Acceptance (EARS):
+    - WHILE the tick is on WHEN the meter's profile names a character in the list THE app SHALL show that character's tasks.
+    - WHILE the tick is on WHEN the played character is not in the list THE app SHALL offer "Add" as today (never adds silently).
+    - WHILE the tick is off THE app SHALL offer "Switch" as today.
+  - Where: `domain/types.ts` / `save-file.ts` (setting, default off), `ui/App.svelte` (tick + effect).
+  - Tests: an `npm test` case on the setting's default / normalize; browser check of the tick and the switch with the demo meter.
+  - Depends on: none
+
+- [ ] **F7. Weekly priorities** (S) — a Must / Recommended / Optional tag per weekly task and per goal (the player's list in Analysis),
+  optional ones dimmed; set in Edit tasks; the seed's defaults from that list.
+  - Acceptance (EARS): THE weekly list SHALL show each task's and goal's tag; WHEN the player changes a tag THE app SHALL keep it.
+  - Tests: npm test on the seed defaults and the saved tag; browser check of the badges.
+  - Depends on: none
 
 ## Deferred
 - **D1. A duties panel** (today's board with progress and rewards) · Why later: the player wants the ×5 task only · Revisit when: a name table exists.
 
 ## Open questions
 - Commands: how a purchase shows (a merchant buy, an item, a board like the duties'), the weekly limit per kind.
-- Season missions: a recording advancing a weekly and a seasonal mission step and redeeming one in the Season window, with times.
+- Whether season 2 reuses the id scheme and bases (`24 T C NN 00`): checked after the change (a login recording + screenshots).
+- Whether a redeem changes a counter's "steps done" in a later `84 56` or only at the next login (13:55: only `86 56` came).
+- `SEASON.end` (config.ts, TO VERIFY): the season's last day for "still possible".
 - When the game sends `1c 8d` without opening the board (login?) — not needed for F1 (redeems always resend it).

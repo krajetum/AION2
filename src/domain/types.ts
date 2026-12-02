@@ -12,7 +12,8 @@ export type Cadence = "daily" | "weekly" | "monthly";
 export const CADENCES: Cadence[] = ["daily", "weekly", "monthly"];
 
 /** Numeric goal: "Abyss 2000 mob" → {target:2000}; levels 5..50 → {target:50, step:5}. */
-export interface Goal { label?: string; target: number; step?: number }
+/** `priority`: 3 Must · 2 Recommended · 1 Optional (shown only where set; the Planner uses the task's). */
+export interface Goal { label?: string; target: number; step?: number; priority?: number }
 
 export interface Task {
   id: string;
@@ -24,7 +25,7 @@ export interface Task {
   order: number;
   goals?: Goal[];
   minutes?: number;  // Planner estimate for the whole task, learned while a session runs
-  priority?: number; // Planner value: 1 low · 2 normal (default) · 3 high
+  priority?: number; // 3 Must · 2 Recommended · 1 Optional: a badge where set, and the Planner's value (unset = 2)
   triggers?: Trigger[]; // what the meter sees that ticks it (src/domain/triggers.ts)
 }
 
@@ -94,17 +95,6 @@ export interface ActivePlan { charId: string; start: number; minutes: number; la
 /** Item from the official AION 2 Steam news feed. date = epoch seconds. */
 export interface NewsItem { gid: string; title: string; url: string; date: number; contents: string; read?: boolean }
 
-/** Season Oath Coin progress per character, keyed by mission name (src/season.ts). */
-export interface SeasonProgress {
-  coins: number;    // current coins
-  thisWeek: number; // still to claim this week
-  claimed: Record<string, number>;   // seasonal mission → coins already claimed
-  hardPvp: Record<string, boolean>;  // override of the mission's Hard PvP default
-  excluded: Record<string, boolean>; // weekly missions left out of the projection
-  steps?: Record<string, number>;     // seasonal mission → steps done (all steps = fully claimed)
-  weekSteps?: Record<string, number>; // weekly mission → steps done this week
-  weekOf?: number;                    // weekly reset (epoch ms) weekSteps belongs to; older = a new week, nothing done
-}
 
 export interface AppData {
   version: number; // seed.ts SEED_VERSION
@@ -117,7 +107,6 @@ export interface AppData {
   warnedEvent: Record<string, number>; // event id → start already warned about
   news: NewsItem[];                   // last fetched news, newest first
   lastNewsGid: string;                // newest gid already toasted
-  season: Record<string, SeasonProgress>; // charId → season progress
   bosses: BossTimer[];                // field bosses from the maps last opened in game (src/domain/bosses.ts)
   bossAlerts: Record<string, BossAlert>; // world-map boss id → its respawn alert
   bis: import("./bis.ts").BisTable;      // the player's own best-in-slot lists (class → slot → lines), over the bundled ones
@@ -129,6 +118,7 @@ export interface AppData {
   genus: Record<string, GenusRead>; // character name → its Genus Insight lines as last read (src/domain/genus.ts)
   gathering: GatherData; // your gathering spots and the ones other players shared (src/domain/gathering.ts)
   dutyRewards: Record<string, import("./missions.ts").DutyWeek[]>; // character name → what redeemed duties and commands gave, by week (domain/missions.ts)
+  seasonMissions: Record<string, import("./season.ts").SeasonKept>; // character name → the game's season mission counters (domain/season.ts)
   missionMarks: Record<string, import("./missions.ts").MissionMark>; // character name → what the game's missions already ticked
   wallets: Record<string, Wallet>;     // character name → its currencies and Odyle energy as last seen (src/domain/wallet.ts)
   crafting: CraftData;                 // recipes, targets, pieces owned per character, market prices (src/domain/crafting.ts)

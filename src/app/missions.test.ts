@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { defaultData } from "../domain/save-file.ts";
 import type { MeterMissions } from "../domain/missions.ts";
-import { cleanDutyRewards, cleanMissionMarks, KINA_CAP } from "../domain/missions.ts";
+import { ABYSS_COMMANDS, cleanDutyRewards, cleanMissionMarks, COMMANDS, KINA_CAP } from "../domain/missions.ts";
 import { patchTasks, seedTasks } from "../domain/seed.ts";
 import { popUndo } from "../domain/undo.ts";
 import { takeMissions } from "./missions.ts";
@@ -17,6 +17,8 @@ function setup() {
   const data = defaultData();
   return { data, charId: data.characters[0].id, name: data.characters[0].name };
 }
+// The command tasks by name: their seed ids moved when the Season Quests rows went (seed v6).
+const ABYSS = seedTasks().find((t) => t.name === ABYSS_COMMANDS)!.id, CMD = seedTasks().find((t) => t.name === COMMANDS)!.id;
 const count = (data: ReturnType<typeof defaultData>, charId: string, id: string, i = 0) => data.progress[charId]?.[id]?.counts?.[i] ?? 0;
 
 test("a higher board count steps the duty task; the same board again changes nothing", () => {
@@ -88,11 +90,11 @@ test("a command purchase steps its goal by the count; other goods are ignored", 
     { owner: "Main", merchant: 1, goods: 123, count: 4, atMs: NOW },
   ];
   const r = takeMissions(data, { ...none(), purchases }, charId, name, NOW + 100);
-  assert.deepEqual(r.ticked.map((t) => t.id).sort(), ["weekly-30", "weekly-31"]);
-  assert.equal(count(data, charId, "weekly-31"), 2);
-  assert.deepEqual([0, 1, 2, 3].map((i) => count(data, charId, "weekly-30", i)), [0, 0, 0, 1]);
+  assert.deepEqual(r.ticked.map((t) => t.id).sort(), [ABYSS, CMD].sort());
+  assert.equal(count(data, charId, CMD), 2);
+  assert.deepEqual([0, 1, 2, 3].map((i) => count(data, charId, ABYSS, i)), [0, 0, 0, 1]);
   takeMissions(data, { ...none(), purchases }, charId, name, NOW + 200);
-  assert.equal(count(data, charId, "weekly-31"), 2, "each purchase once");
+  assert.equal(count(data, charId, CMD), 2, "each purchase once");
 });
 
 test("the Kina count is kept; at the cap the task is ticked once and said", () => {
@@ -117,12 +119,12 @@ test("a deleted task is left alone", () => {
 
 test("seed v5: the command tasks get their goals; a v4 save too", () => {
   const seeded = seedTasks();
-  assert.deepEqual(seeded.find((t) => t.id === "weekly-30")!.goals!.map((g) => [g.label, g.target]), [["Grey", 5], ["Green", 5], ["Blue", 5], ["Gold", 5]]);
-  assert.deepEqual(seeded.find((t) => t.id === "weekly-31")!.goals!.map((g) => g.target), [12]);
-  const v4 = seeded.map((t) => (t.id === "weekly-30" || t.id === "weekly-31" ? { ...t, goals: undefined } : t));
+  assert.deepEqual(seeded.find((t) => t.id === ABYSS)!.goals!.map((g) => [g.label, g.target]), [["Grey", 5], ["Green", 5], ["Blue", 5], ["Gold", 5]]);
+  assert.deepEqual(seeded.find((t) => t.id === CMD)!.goals!.map((g) => g.target), [12]);
+  const v4 = seeded.map((t) => (t.id === ABYSS || t.id === CMD ? { ...t, goals: undefined } : t));
   const patched = patchTasks(v4, 4);
-  assert.equal(patched.find((t) => t.id === "weekly-30")!.goals!.length, 4);
-  assert.equal(patched.find((t) => t.id === "weekly-31")!.goals![0].target, 12);
+  assert.equal(patched.find((t) => t.id === ABYSS)!.goals!.length, 4);
+  assert.equal(patched.find((t) => t.id === CMD)!.goals![0].target, 12);
 });
 
 test("the saved rewards and marks are cleaned", () => {
@@ -143,12 +145,12 @@ test("review: a duty ticked by hand isn't counted again; the game's count is the
 
 test("review: the command tasks are found by name in an older save's ids", () => {
   const { data, charId, name } = setup();
-  // A save from before 2026-11-04: the command tasks at weekly-28 / weekly-29, other tasks at weekly-30 / -31.
-  data.tasks = data.tasks.map((t) => t.id === "weekly-30" ? { ...t, id: "weekly-28" } : t.id === "weekly-31" ? { ...t, id: "weekly-29" } : t);
-  data.tasks.push({ id: "weekly-30", cadence: "weekly", category: "Buy", name: "Soul Codex (Nightmare Shop)", enabled: true, order: 99, goals: [{ target: 3 }] });
+  // A save from before 2026-11-04: the command tasks at weekly-28 / weekly-29, another task at the id the seed gives them now.
+  data.tasks = data.tasks.map((t) => t.id === ABYSS ? { ...t, id: "weekly-28" } : t.id === CMD ? { ...t, id: "weekly-29" } : t);
+  data.tasks.push({ id: CMD, cadence: "weekly", category: "Buy", name: "Soul Codex (Nightmare Shop)", enabled: true, order: 99, goals: [{ target: 3 }] });
   takeMissions(data, { ...none(), purchases: [{ owner: "Main", merchant: 26771, goods: 0x0de399fd, count: 2, atMs: NOW }] }, charId, name, NOW + 100);
   assert.equal(count(data, charId, "weekly-29"), 2);
-  assert.equal(count(data, charId, "weekly-30"), 0);
+  assert.equal(count(data, charId, CMD), 0);
 });
 
 test("review: one purchase of four rarities is one undo step", () => {
@@ -156,7 +158,7 @@ test("review: one purchase of four rarities is one undo step", () => {
   const purchases = [0xbd, 0xbe, 0xbf, 0xc0].map((x) => ({ owner: "Main", merchant: 19321, goods: 0x0e4e6900 + x, count: 1, atMs: NOW }));
   takeMissions(data, { ...none(), purchases }, charId, name, NOW + 100);
   popUndo(data, charId);
-  assert.deepEqual([0, 1, 2, 3].map((i) => count(data, charId, "weekly-30", i)), [0, 0, 0, 0]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => count(data, charId, ABYSS, i)), [0, 0, 0, 0]);
 });
 
 test("review: yesterday's Kina count read after the refresh isn't today's", () => {
@@ -168,7 +170,7 @@ test("review: yesterday's Kina count read after the refresh isn't today's", () =
 });
 
 test("review: seed v5 finds the command tasks by name in an older save", () => {
-  const old = seedTasks().map((t) => (t.name.includes("Command") ? { ...t, goals: undefined, id: t.id === "weekly-30" ? "old-abyss" : "old-algard" } : t));
+  const old = seedTasks().map((t) => (t.name.includes("Command") ? { ...t, goals: undefined, id: t.id === ABYSS ? "old-abyss" : "old-algard" } : t));
   const patched = patchTasks(old, 1);
   assert.equal(patched.find((t) => t.id === "old-abyss")!.goals!.length, 4);
   assert.equal(patched.find((t) => t.id === "old-algard")!.goals![0].target, 12);

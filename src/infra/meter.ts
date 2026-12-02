@@ -140,6 +140,19 @@ const DEMO_MATCH: ArenaMatch = {
   ],
 };
 
+/** Season mission counters as Randronirk's login table of 2026-12-02 16:00 had them (a few cards, weekly ones this week). */
+function demoSeason() {
+  const now = Date.now();
+  const c: [number, number, number][] = [
+    [240111000, 3329, 2], [240111100, 180, 2], [240111200, 10000, 3], [240111300, 500, 5], [240111400, 30, 2], [240111500, 1_000_000, 4],
+    [240210900, 24, 0], [240211000, 6, 1], [240211100, 65, 0], [241111400, 89, 2], [241111600, 158, 2], [241210800, 1, 0],
+    [242112700, 3, 3], [242112800, 3, 3], [243110800, 11, 11], [243210700, 2, 0], [243210800, 1200, 1],
+    [244111400, 8, 8], [244111800, 250, 5], [244210800, 1, 0], [244211000, 1, 0], [244211400, 1, 0], [244211700, 3, 0], [244211900, 2, 0],
+    [220_000_100, 610, 0],
+  ];
+  return { owner: "Demo Alt", atMs: now, counters: c.map(([id, value, steps]) => ({ id, value, steps, ms: now - 60_000 })) };
+}
+
 function demoUpdate(): MeterUpdate {
   const t = Date.now() - demo.start;
   if (!demo.paused) demo.dmg = DEMO_PARTY.map((p, i) => Math.round(p.rate * t / 1000 * (0.9 + 0.2 * Math.abs(Math.sin(t / 3000 + i)))));
@@ -168,7 +181,7 @@ function demoUpdate(): MeterUpdate {
     paused: demo.paused, partyOnly: demo.partyOnly, view: demo.view, demo: true,
     bosses: DEMO_BOSSES, odyle: { basic: 30, charged: 840, owner: "Main" },
     // The amounts after the shop of 2026-10-27 12:47.
-    wallet: { owner: "Main", values: { "930100031": 5_061_092, "930100001": 0, "930100003": 225_824, "930100017": 35_085, "930100011": 235 }, atMs: DEMO_SEEN - 5 * 60_000,
+    wallet: { owner: "Main", values: { "930100031": 5_061_092, "930100001": 0, "930100003": 225_824, "930100017": 35_085, "930100011": 235, "930100019": 10_620 }, atMs: DEMO_SEEN - 5 * 60_000,
       apGains: [{ amount: 1_200, mapId: 20, atMs: DEMO_SEEN - 50 * 60_000 }, { amount: 35, mapId: 20, atMs: DEMO_SEEN - 40 * 60_000 }, { amount: 800, mapId: 1110, atMs: DEMO_SEEN - 30 * 60_000 }] },
     profile: { name: "Demo Alt", serverId: 1304, job: "Gladiator", level: 45, gearScore: 2040, combatPower: 51_000 }, arena: DEMO_MATCH,
     // Near Safe Haven, walking slowly; as if read 2 s ago.
@@ -181,6 +194,7 @@ function demoUpdate(): MeterUpdate {
     // A demo cube 40 m north-east of the demo position: in view for 15 s, then opened (by you, then by
     // someone else, in turns), every 20 s.
     cubes: demoCubes(t),
+    missions: { board: null, redeems: [], purchases: [], kina: null, season: demoSeason() },
     // Part of the collection read on 2026-10-26 12:05 (Unstable Spider 1117, Armadon 1046), and two kills since.
     pets: { atMs: DEMO_SEEN - 10 * 60_000, pets: [
       { id: 1117, level: 2, points: 55 }, { id: 1046, level: 2, points: 39 }, { id: 1005, level: 3, points: 0 },

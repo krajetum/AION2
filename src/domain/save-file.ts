@@ -13,8 +13,9 @@ import { cleanGenusAll } from "./genus.ts";
 import { cleanGathering, emptyGathering } from "./gathering.ts";
 import { cleanWallets } from "./wallet.ts";
 import { cleanDutyRewards, cleanMissionMarks } from "./missions.ts";
+import { cleanSeasonMissions } from "./season.ts";
 import { patchTasks, SEED_VERSION, seedTasks } from "./seed.ts";
-import type { AppData, Channel, Settings } from "./types.ts";
+import type { AppData, Channel, Settings, Task } from "./types.ts";
 
 export function defaultData(): AppData {
   return {
@@ -28,7 +29,6 @@ export function defaultData(): AppData {
     warnedEvent: {},
     news: [],
     lastNewsGid: "",
-    season: {},
     bosses: [],
     bossAlerts: {},
     bis: {},
@@ -42,6 +42,7 @@ export function defaultData(): AppData {
     wallets: {},
     dutyRewards: {},
     missionMarks: {},
+    seasonMissions: {},
     crafting: emptyCrafting(),
     undo: [],
     install: crypto.randomUUID(),
@@ -101,12 +102,22 @@ export function defaultData(): AppData {
 }
 
 /** Fills missing fields with defaults (old or imported data). */
+/** A goal's priority 1-3 or none (no empty key). */
+function cleanGoals(t: Task): Task {
+  if (!t.goals) return t;
+  return { ...t, goals: t.goals.map(({ priority, ...g }) => {
+    const p = typeof priority === "number" && priority >= 1 ? Math.min(3, Math.round(priority)) : undefined;
+    return p ? { ...g, priority: p } : g;
+  }) };
+}
+
 export function normalize(raw: any): AppData {
   if (!raw || !Array.isArray(raw.tasks) || !Array.isArray(raw.characters) || !raw.characters.length)
     throw new Error("Invalid file: tasks or characters are missing");
   const d = defaultData();
   // Older saves had cloudReminder / eventAlerts instead of channels, and a memeMascot switch.
   const { cloudReminder, eventAlerts, memeMascot, ...rs } = raw.settings ?? {};
+  const { season: _handTicked, ...rawKept } = raw; // the season ticked by hand (before auto-missions part 2): gone
   const channels = d.settings.channels;
   if (typeof cloudReminder === "boolean") channels.cloud.on = cloudReminder;
   for (const [id, on] of Object.entries(eventAlerts ?? {})) if (channels[id]) channels[id].on = !!on;
@@ -116,15 +127,14 @@ export function normalize(raw: any): AppData {
     else delete c.leads; // the boss channel had leads before its alerts moved to each boss
   }
   return {
-    ...d, ...raw,
+    ...d, ...rawKept,
     version: SEED_VERSION,
-    tasks: patchTasks(raw.tasks, Number.isInteger(raw.version) ? raw.version : 1),
+    tasks: patchTasks(raw.tasks, Number.isInteger(raw.version) ? raw.version : 1).map(cleanGoals),
     progress: raw.progress ?? {},
     lastReset: { ...d.lastReset, ...raw.lastReset },
     warned: { ...d.warned, ...raw.warned },
     warnedEvent: raw.warnedEvent ?? {},
     news: Array.isArray(raw.news) ? raw.news : [],
-    season: raw.season ?? {},
     bosses: Array.isArray(raw.bosses) ? raw.bosses : [],
     bis: cleanBis(raw.bis),
     bossDefaulted: Array.isArray(raw.bossDefaulted) ? raw.bossDefaulted.filter((n: unknown) => Number.isInteger(n)) : [],
@@ -141,6 +151,7 @@ export function normalize(raw: any): AppData {
     wallets: cleanWallets(raw.wallets),
     dutyRewards: cleanDutyRewards(raw.dutyRewards),
     missionMarks: cleanMissionMarks(raw.missionMarks),
+    seasonMissions: cleanSeasonMissions(raw.seasonMissions),
     crafting: cleanCrafting(raw.crafting),
     undo: Array.isArray(raw.undo) ? raw.undo : [],
     install: typeof raw.install === "string" && raw.install ? raw.install : d.install,

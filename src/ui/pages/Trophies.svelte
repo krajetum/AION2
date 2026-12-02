@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SEASON_FILE } from "../season.ts";
   import { Progress } from "$lib/components/ui/progress/index.js";
   import Panel from "$lib/components/app/Panel.svelte";
   // Trophies (domain/trophies.ts): badges counted from what the app already keeps. Nothing to tick here.
@@ -9,7 +10,7 @@
 
   // Counted again when the data changes and once an hour (the Advent doors belong to a season), not every second.
   const hour = $derived(Math.floor(ui.now / 3_600_000) * 3_600_000);
-  const list = $derived(trophies(ui.data, ui.fights, ui.charId, hour));
+  const list = $derived(trophies(ui.data, ui.fights, ui.charId, hour, SEASON_FILE));
   const total = $derived(tally(list));
   const char = $derived(ui.data.characters.find((c) => c.id === ui.charId)?.name ?? "");
 </script>

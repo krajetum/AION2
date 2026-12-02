@@ -5,7 +5,6 @@
   import { NativeSelect, NativeSelectOption } from "$lib/components/ui/native-select/index.js";
   import { EVENTS, RESET_CONFIG as C } from "../config.ts";
   import { activePlan, planLeft } from "../app/planner.ts";
-  import { seasonOf } from "../app/season.ts";
   import { addCharacter } from "../app/characters.ts";
   import { addTrigger } from "../app/tasks.ts";
   import { triggerLabel, type Trigger } from "../domain/triggers.ts";
@@ -15,7 +14,7 @@
   import { classColor, sameName } from "../domain/meter.ts";
   import { apByDay, apSince, pickWallet, walletRows } from "../domain/wallet.ts";
   import { isImportant } from "../domain/news.ts";
-  import { emptySeason, seasonSummary } from "../domain/season.ts";
+  import { keptFor, SEASON_FILE, seasonView } from "./season.ts";
   import { isDone } from "../domain/tasks.ts";
   import { formatCountdown, lastBoundary, nextBoundary, nextEvent } from "../domain/time.ts";
   import { CADENCES } from "../domain/types.ts";
@@ -56,9 +55,6 @@
   import { halloweenActive, winterActive } from "../domain/holiday.ts";
   import { winterNow } from "./winter.ts";
   import { doneHere, GROUPS, tabFromHash, ui, type Tab } from "./state.svelte.ts";
-
-  // Every character always has a season entry once shown (the save file has always had it).
-  $effect.pre(() => { seasonOf(ui.data, ui.charId); });
 
   const s = $derived(ui.data.settings);
   // The winter theme (1 December to 6 January): the palette in app.css follows `data-season` on <html>.
@@ -111,6 +107,9 @@
   const detected = $derived(playing ? ui.data.characters.find((c) => sameName(c.name, playing)) : undefined);
   // The selected character's currencies and Odyle energy as last seen (src/domain/wallet.ts).
   const selName = $derived(ui.data.characters.find((c) => c.id === ui.charId)?.name ?? "");
+  // The Season badge: coins still possible, worked out once a minute (the weeks left need Intl loops).
+  const seasonMinute = $derived(Math.floor(ui.now / 60_000));
+  const seasonLeft = $derived.by(() => { void seasonMinute; return seasonView(keptFor(ui.data, selName, ui.meter).kept, Date.now()).totals.all.left.coins; });
   const picked = $derived(pickWallet(ui.data.wallets, selName, playing));
   const wallet = $derived(picked?.wallet);
   // Abyss Points gained since the daily reset, by where they came from (click the row).
@@ -150,7 +149,7 @@
 
   function badge(t: Tab) {
     if (t === "home" || t === "settings" || t === "news" || t === "dps" || t === "wiki" || t === "enhance" || t === "players" || t === "guild") return "";
-    if (t === "trophies") { const n = tally(trophies(ui.data, ui.fights, ui.charId, hour)); return `${n.earned}/${n.total}`; }
+    if (t === "trophies") { const n = tally(trophies(ui.data, ui.fights, ui.charId, hour, SEASON_FILE)); return `${n.earned}/${n.total}`; }
     if (t === "map") return ui.data.map.points.length ? num(ui.data.map.points.length) : "";
     if (t === "pets") {
       // Pets at level 3, of those owned, for the character read last.
@@ -163,7 +162,8 @@
     if (t === "arena") return ui.data.arena.matches.length ? num(ui.data.arena.matches.length) : "";
     if (t === "plan") return plan ? `${Math.ceil(planLeft(plan, ui.now))}m` : "";
     if (t === "season") {
-      const left = seasonSummary(ui.data.season[ui.charId] ?? emptySeason(), 0).seasonalRemaining;
+      const left = seasonLeft;
+      if (!left) return "";
       return left >= 10_000 ? Math.round(left / 1000) + "k" : num(left);
     }
     const tasks = ui.data.tasks.filter((x) => x.enabled && x.cadence === t);

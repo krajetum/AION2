@@ -46,7 +46,9 @@ pub const BOUND_KINA: u32 = 930_100_001;
 pub const ABYSS_POINTS: u32 = 930_100_003;
 pub const NIGHTMARE_COINS: u32 = 930_100_017;
 pub const SHUGO_COINS: u32 = 930_100_011;
-const CODES: [u32; 5] = [KINA, BOUND_KINA, ABYSS_POINTS, NIGHTMARE_COINS, SHUGO_COINS];
+/// Season Oath Coins: a season mission's redeem adds them (13:55 recording).
+pub const SEASON_COINS: u32 = 930_100_019;
+const CODES: [u32; 6] = [KINA, BOUND_KINA, ABYSS_POINTS, NIGHTMARE_COINS, SHUGO_COINS, SEASON_COINS];
 
 /// A character's currencies as last seen: item code -> amount.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -237,6 +239,16 @@ mod tests {
         assert_eq!(s.wallet.values, BTreeMap::from([(NIGHTMARE_COINS, 35_085), (BOUND_KINA, 0), (KINA, 5_061_092)]));
         assert_eq!(s.wallet.at_ms, 2);
         assert_eq!(claim(&mut s, Some("Randronirk")).unwrap().owner.as_deref(), Some("Randronirk"), "mid-session: the character played");
+    }
+
+    /// 2026-12-02 16:00, Randronirk's login: the Season Oath Coins are in the whole inventory.
+    #[test]
+    fn season_coins_from_the_login_inventory() {
+        let mut s = State::default();
+        let line = include_str!("inventory_login.hex").lines().find(|l| !l.starts_with('#')).unwrap();
+        read(&mut s, &hex(line), 1);
+        read(&mut s, &[0x06, 0x33, 0x36, 0, 0, 0], 2);
+        assert_eq!(s.wallet.values.get(&SEASON_COINS), Some(&10_620));
     }
 
     /// A whole inventory goes on the character of the next self record, not the one played before it.

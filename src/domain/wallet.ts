@@ -8,6 +8,7 @@ export const CURRENCIES: { code: number; name: string }[] = [
   { code: 930_100_003, name: "Abyss Points" },
   { code: 930_100_017, name: "Nightmare Coins" },
   { code: 930_100_011, name: "Shugo Coins" },
+  { code: 930_100_019, name: "Season Oath Coins" }, // a season mission's redeem adds them (13:55 recording)
 ];
 
 /** What the meter sends: the currencies seen, on the character they are of. */

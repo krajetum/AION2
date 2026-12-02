@@ -11,6 +11,9 @@
 //! 84 56 01 <counter u32> <value u32> ...                                        the redeem's counter: 400100300 duties, 400100400 commands
 //! 03 8c 00 06 <merchant u32> <n u8> n x (<goods u32> <count u32>)              bought at a merchant
 //! a6 ff <kina u64> <ms u64>                                                     today's Kina from mobs (toward the daily cap)
+//! 84 56 <n u8> n x (<counter u32> <value u32> <ms u64> <steps redeemed u8>)       counters: the redeems' above, season missions
+//! 83 56 <n varint> n x (the same 17 bytes) ...                                  every counter, at login (just before `11 56`)
+//! 86 56 00 00 <mission u32> 01                                                  a season mission's step redeemed
 //! rewards = <n u8> n x (<item u32> <amount varint> 00 <chance u32: 1e8 = 100%> 00 00 00 00)
 //! ```
 //!
@@ -19,8 +22,10 @@
 //! of the instance's reward list whose stack changed then, at the listed amount (a listed currency whose amount before is
 //! not known too: 930100023 at 12:17). A redeem is handed on once its burst is over.
 //! `a6 ff` rose with each field kill's bound Kina (8,473 -> 8,776 like the bag's +303) and never in the Abyss.
-//! What is read gets the character played when it is next taken (`latest`); entering the world (`11 56`) drops the board and
-//! the counter of the character before.
+//! Season missions (recordings 13:55-16:06): the counters of ids `24 T C 1NN 00` (`is_season_id`, the cards) and this week's
+//! trophies (220000100), each with its game time; a redeem adds a step after its burst unless the game's counter for it came then.
+//! What is read gets the character played when it is next taken (`latest`); entering the world (`11 56`) drops the board, the
+//! Kina counter and the season counters of the character before (not a login table read just before it: the new character's).
 
 use std::collections::BTreeMap;
 
@@ -34,6 +39,20 @@ pub const COMMAND_COUNTER: u32 = 400_100_400;
 /// A redeem's bag changes and counter come within this of its `0f 8d` (before or after it: both seen).
 pub const REDEEM_BURST_MS: i64 = 1_000;
 const MAX_KEPT: usize = 50;
+/// This week's season trophies (the window's bar).
+pub const TROPHY_COUNTER: u32 = 220_000_100;
+/// A login table this close before `11 56` is the character entering's (113 ms in the 16:00 recordings).
+const TABLE_BEFORE_ENTER_MS: i64 = 2_000;
+
+/// A season mission card's counter: `24 T C 1NN 00`, T the tab 0-4, C 1 season / 2 weekly.
+pub const fn is_season_id(id: u32) -> bool {
+    id >= 240_000_000 && id < 250_000_000 && id % 100 == 0 && (id / 10_000) % 10 == 1 && (id / 1_000_000) % 10 <= 4
+        && ((id / 100_000) % 10 == 1 || (id / 100_000) % 10 == 2)
+}
+
+const fn is_season_counter(id: u32) -> bool {
+    is_season_id(id) || id == TROPHY_COUNTER
+}
 
 /// Command scrolls (532330033 … 532360077, recordings of 12:31 and 12:54): a purchase counts once one comes in the bag.
 const fn is_scroll(code: u32) -> bool {
@@ -92,6 +111,27 @@ pub struct KinaCount {
     pub at_ms: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeasonCounter {
+    pub id: u32,
+    pub value: u32,
+    /// Steps redeemed.
+    pub steps: u8,
+    /// The game's time of the value.
+    pub ms: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeasonCounters {
+    pub owner: Option<String>,
+    /// When one last changed.
+    pub at_ms: i64,
+    /// By id.
+    pub counters: Vec<SeasonCounter>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Missions {
@@ -99,6 +139,7 @@ pub struct Missions {
     pub redeems: Vec<Redeem>,
     pub purchases: Vec<Purchase>,
     pub kina: Option<KinaCount>,
+    pub season: Option<SeasonCounters>,
 }
 
 /// A redeem waiting for the end of its burst.
@@ -126,6 +167,12 @@ struct State {
     /// Entered the world (`11 56`) and the game hasn't said who you are yet (`33 36`): nothing gets an owner meanwhile,
     /// the profile is still the character before.
     waiting_self: bool,
+    /// When the last login table came (`83 56`, read just before `11 56`).
+    table_ms: Option<i64>,
+    /// When each season counter last came live (`84 56`): a redeem with one within its burst is already in it.
+    counter_ms: BTreeMap<u32, i64>,
+    /// Season steps redeemed (`86 56`), waiting for the end of their burst.
+    season_redeems: Vec<(u32, i64)>,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -155,9 +202,14 @@ pub fn latest(profile: Option<&str>, now_ms: i64) -> Option<Missions> {
         }
         s.out.redeems.iter_mut().for_each(|r| own(&mut r.owner));
         s.out.purchases.iter_mut().for_each(|p| own(&mut p.owner));
+        // A login table is the character entering's: no owner until its `11 56` (then the self record), or the moment passed.
+        let table_fresh = s.table_ms.is_some_and(|t| now_ms - t <= TABLE_BEFORE_ENTER_MS);
+        if let Some(x) = s.out.season.as_mut().filter(|_| !table_fresh) {
+            own(&mut x.owner);
+        }
     }
     let m = &s.out;
-    (m.board.is_some() || m.kina.is_some() || !m.redeems.is_empty() || !m.purchases.is_empty()).then(|| m.clone())
+    (m.board.is_some() || m.kina.is_some() || m.season.is_some() || !m.redeems.is_empty() || !m.purchases.is_empty()).then(|| m.clone())
 }
 
 fn read(s: &mut State, frame: &[u8], now_ms: i64) {
@@ -179,8 +231,35 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
             }
         }
         [0x84, 0x56] => {
-            if let Some(c) = u32_at(body, 1).filter(|c| *c == DUTY_COUNTER || *c == COMMAND_COUNTER) {
-                s.counters.push((now_ms, c));
+            let n = body.first().copied().unwrap_or(0) as usize;
+            for k in 0..n {
+                let Some(e) = entry(body, 1 + 17 * k) else { break };
+                if e.id == DUTY_COUNTER || e.id == COMMAND_COUNTER {
+                    s.counters.push((now_ms, e.id));
+                } else {
+                    set_season(s, e, now_ms);
+                }
+            }
+        }
+        [0x83, 0x56] => {
+            // The whole table at login: the season counters start again from it (no owner until the self record).
+            let n = read_varint(body, 0);
+            if n.length > 0 {
+                let mut list = Vec::new();
+                for k in 0..n.value as usize {
+                    let Some(e) = entry(body, n.length as usize + 17 * k) else { break };
+                    if is_season_counter(e.id) {
+                        list.push(e);
+                    }
+                }
+                s.out.season = Some(SeasonCounters { owner: None, at_ms: now_ms, counters: list });
+                s.table_ms = Some(now_ms);
+                s.counter_ms.clear();
+            }
+        }
+        [0x86, 0x56] => {
+            if let Some(id) = u32_at(body, 2).filter(|id| is_season_id(*id)) {
+                s.season_redeems.push((id, now_ms));
             }
         }
         [0x1b, 0x56] => bag(s, body, now_ms),
@@ -191,6 +270,10 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
             }
             s.out.board = None;
             s.out.kina = None;
+            if !s.table_ms.is_some_and(|t| now_ms - t <= TABLE_BEFORE_ENTER_MS) {
+                s.out.season = None;
+            }
+            s.table_ms = None;
             s.waiting_self = true;
         }
         [0x33, 0x36] => s.waiting_self = false,
@@ -206,6 +289,25 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
     s.changes.retain(|c| c.0 >= old);
     s.counters.retain(|c| c.0 >= old);
     s.redeem_times.retain(|t| *t >= old);
+}
+
+/// A counter entry at `i`: id, value, game time, steps redeemed (17 bytes).
+fn entry(b: &[u8], i: usize) -> Option<SeasonCounter> {
+    Some(SeasonCounter { id: u32_at(b, i)?, value: u32_at(b, i + 4)?, ms: u64_at(b, i + 8)? as i64, steps: *b.get(i + 16)? })
+}
+
+/// A live counter: the game's value and steps replace what was kept (a redeem's step too); a new id is added.
+fn set_season(s: &mut State, e: SeasonCounter, now_ms: i64) {
+    if !is_season_counter(e.id) {
+        return;
+    }
+    let x = s.out.season.get_or_insert_with(|| SeasonCounters { owner: None, at_ms: now_ms, counters: Vec::new() });
+    s.counter_ms.insert(e.id, now_ms);
+    match x.counters.iter_mut().find(|c| c.id == e.id) {
+        Some(c) => *c = e,
+        None => x.counters.push(e),
+    }
+    x.at_ms = now_ms;
 }
 
 fn u32_at(b: &[u8], i: usize) -> Option<u32> {
@@ -282,6 +384,20 @@ fn push<T>(list: &mut Vec<T>, x: T) {
 
 /// Redeems whose burst is over: what they gave and whose they were.
 fn settle(s: &mut State, now_ms: i64) {
+    // A season step redeemed: +1 unless the game's own counter for it came within its burst (it says the steps itself).
+    let (ready, wait): (Vec<(u32, i64)>, Vec<(u32, i64)>) = std::mem::take(&mut s.season_redeems).into_iter().partition(|r| now_ms - r.1 > REDEEM_BURST_MS);
+    s.season_redeems = wait;
+    for (id, at) in ready {
+        if s.counter_ms.get(&id).is_some_and(|t| (t - at).abs() <= REDEEM_BURST_MS) {
+            continue;
+        }
+        if let Some(x) = s.out.season.as_mut() {
+            if let Some(c) = x.counters.iter_mut().find(|c| c.id == id) {
+                c.steps = c.steps.saturating_add(1);
+                x.at_ms = now_ms;
+            }
+        }
+    }
     // Purchases: those whose burst brought a scroll in the bag; the rest were not bought.
     let (ready, wait): (Vec<Purchase>, Vec<Purchase>) = std::mem::take(&mut s.buying).into_iter().partition(|p| now_ms - p.at_ms > REDEEM_BURST_MS);
     s.buying = wait;
@@ -439,8 +555,118 @@ mod tests {
         assert!(s.out.kina.is_none() && s.out.board.is_none());
     }
 
+    fn counter(s: &State, id: u32) -> Option<(u32, u8)> {
+        s.out.season.as_ref()?.counters.iter().find(|c| c.id == id).map(|c| (c.value, c.steps))
+    }
+
+    #[test]
+    fn the_login_tables_season_counters() {
+        let mut s = State::default();
+        feed(&mut s, "o", 163_672);
+        let season = s.out.season.as_ref().unwrap();
+        assert_eq!(season.counters.len(), 67, "the 66 cards of the data file and this week's trophies");
+        assert_eq!(counter(&s, 240_111_000), Some((3_329, 2)), "Peering: 55 h 29 m, step 2 redeemed");
+        assert_eq!(counter(&s, 243_110_800), Some((11, 11)));
+        assert_eq!(counter(&s, 244_211_400), Some((1, 0)));
+        assert_eq!(counter(&s, TROPHY_COUNTER), Some((0, 0)));
+        assert_eq!(counter(&s, 243_103_100), None, "Nightmare ids outside the cards' pattern");
+        assert_eq!(counter(&s, 242_200_100), None);
+        let peering = season.counters.iter().find(|c| c.id == 240_111_000).unwrap();
+        assert_eq!(peering.ms, 1_796_212_752_230, "the counter's game time, 2026-12-02 11:59:12 UTC");
+    }
+
+    #[test]
+    fn the_table_comes_just_before_entering_the_world() {
+        // Login: `83 56`, then `11 56` 113 ms later, then the self record: the table is the new character's.
+        let mut s = State::default();
+        feed(&mut s, "o", 163_672);
+        read(&mut s, &hex("0c115600"), 163_785);
+        assert_eq!(counter(&s, 240_111_000), Some((3_329, 2)));
+        // A later entering the world (another character, no table yet) drops it.
+        read(&mut s, &hex("0c115600"), 200_000);
+        assert!(s.out.season.is_none());
+    }
+
+    #[test]
+    fn a_live_counter() {
+        let mut s = State::default();
+        feed(&mut s, "o", 163_672);
+        assert_eq!(counter(&s, 244_210_800), Some((1, 0)));
+        feed(&mut s, "s", 365_851); // another recording's Festival-Loving Daeva: 2 -> 3 at the Shugo run's end
+        assert_eq!(counter(&s, 244_211_700), Some((3, 0)));
+        feed(&mut s, "n", 162_875); // a Nightmare run: two weekly cards, and ids that are no card
+        assert_eq!(counter(&s, 243_210_700), Some((2, 0)));
+        assert_eq!(counter(&s, 243_210_800), Some((1_200, 0)));
+        assert_eq!(counter(&s, 243_103_100), None);
+        assert_eq!(s.out.season.as_ref().unwrap().at_ms, 162_875);
+    }
+
+    #[test]
+    fn a_redeem_adds_a_step_once_and_a_later_counter_wins() {
+        let mut s = State::default();
+        feed(&mut s, "o", 163_672);
+        // `86 56 00 00 <id> 01` (the 13:55 recording's layout, written by hand): Collecting Dream Shards' first step,
+        // counted once its burst is over and no counter for it came then.
+        read(&mut s, &hex("0a86560000301a7f0e01"), 170_000);
+        assert_eq!(counter(&s, 243_210_800), Some((0, 0)), "not before its burst is over");
+        settle(&mut s, 171_100);
+        assert_eq!(counter(&s, 243_210_800), Some((0, 1)));
+        read(&mut s, &hex("0a865600009999999901"), 170_100); // an id that is no card: nothing
+        assert_eq!(counter(&s, 243_210_800), Some((0, 1)));
+        // The game's next counter for it says its own steps: it stands.
+        read(&mut s, &hex("18845601301a7f0ee8030000000000000000000000"), 171_000);
+        assert_eq!(counter(&s, 243_210_800), Some((1_000, 0)));
+    }
+
+    #[test]
+    fn a_redeem_whose_counter_came_with_it_is_not_counted_twice() {
+        // The game's counter with the new steps a moment before the redeem: it already says them.
+        let mut s = State::default();
+        feed(&mut s, "o", 163_672);
+        read(&mut s, &hex("18845601301a7f0ee8030000000000000000000001"), 170_000);
+        read(&mut s, &hex("0a86560000301a7f0e01"), 170_050);
+        settle(&mut s, 172_000);
+        assert_eq!(counter(&s, 243_210_800), Some((1_000, 1)));
+    }
+
+    #[test]
+    fn a_table_mid_session_gets_an_owner_once_the_moment_is_over() {
+        let _one = SHARED.lock();
+        *STATE.lock() = Some(State::default());
+        feed(STATE.lock().as_mut().unwrap(), "o", 163_672);
+        assert_eq!(latest(Some("Before"), 163_700).unwrap().season.unwrap().owner, None, "maybe a login: the profile is the one before");
+        assert_eq!(latest(Some("Randronirk"), 166_000).unwrap().season.unwrap().owner.as_deref(), Some("Randronirk"), "no world entry came");
+        *STATE.lock() = None;
+    }
+
+    #[test]
+    fn the_duty_counter_in_second_place_still_counts() {
+        // One `84 56` with two entries (built from two recorded ones): a season card, then the duty redeem's counter.
+        let mut s = State::default();
+        read(&mut s, &hex("29845602f45f8e0e030000003ac84a37a201000000cc0bd9178700000011997936a201000005"), 1_000);
+        assert_eq!(s.counters.iter().map(|c| c.1).collect::<Vec<_>>(), [DUTY_COUNTER]);
+        assert_eq!(counter(&s, 244_211_700), Some((3, 0)));
+    }
+
+    /// The tests that use the shared state run one at a time.
+    static SHARED: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn season_alone_is_sent() {
+        let _one = SHARED.lock();
+        let mut guard = STATE.lock();
+        *guard = Some(State::default());
+        feed(guard.as_mut().unwrap(), "s", 365_851);
+        drop(guard);
+        let m = latest(Some("Kiizune"), 366_000).unwrap();
+        assert!(m.board.is_none() && m.kina.is_none());
+        assert_eq!(m.season.unwrap().owner.as_deref(), Some("Kiizune"));
+        *STATE.lock() = None;
+    }
+
     #[test]
     fn owners_are_the_character_played_when_taken() {
+        let _one = SHARED.lock();
         let mut guard = STATE.lock();
         *guard = Some(State::default());
         feed(guard.as_mut().unwrap(), "c", 98_000);

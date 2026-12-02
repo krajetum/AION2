@@ -9,7 +9,7 @@ export const PAGE: Record<Tab, [string, string]> = {
   weekly: ["Weekly", "Tasks that reset every week."],
   monthly: ["Monthly", "Tasks that reset every month."],
   plan: ["Planner", "Best use of the minutes you have."],
-  season: ["Season Coins", "Season Oath Coins: claimed, left and projected."],
+  season: ["Season", "Season missions as the game counts them: trophies, Season Oath Coins and AP redeemed and still possible."],
   crafting: ["Crafting", "Recipes, what to craft, what to buy and the Kina it costs."],
   enhance: ["Enhancement", "What taking a Unique piece to +15 costs, on average and when unlucky."],
   bosses: ["Field Bosses", "Respawn timers from the world map."],
@@ -27,7 +27,10 @@ export const PAGE: Record<Tab, [string, string]> = {
 };
 export const LABEL: Record<Cadence, string> = { daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-export const PRIO = ["Low", "Normal", "High"];
+/** Task / goal priority 1 / 2 / 3 (also the Planner's value). */
+export const PRIO = ["Optional", "Recommended", "Must"];
+/** A priority badge's look: Must stands out, Optional is dimmed. */
+export const PRIO_CLASS = ["border-border text-muted-foreground opacity-70", "border-primary/40 text-primary", "border-gold/60 bg-gold/15 text-gold"];
 
 export const num = (n: number) => n.toLocaleString("en-US");
 export const pad = (n: number) => String(n).padStart(2, "0");
