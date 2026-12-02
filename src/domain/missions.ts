@@ -27,9 +27,10 @@ export interface MissionMark {
   shop?: { weekMs: number; totals: Record<string, number> };
   /** The last finished run taken (`MeterRun.atMs`). */
   runMs?: number;
-  /** Shugo keys held (bag + warehouse) when last read. */
-  keys?: number;
+  /** Attempts left per content as the game last said them (`0c 61`), shown on the task rows out of game too. */
+  attempts?: Record<string, KeptAttempts>;
 }
+export interface KeptAttempts { base?: number; bonus?: number; msLeft?: number; atMs: number }
 
 /** The tasks the game ticks (seed.ts): the daily ones by seed id (never moved), the weekly command ones by their seed name
  *  (older saves have them under other ids: tasks added later took ids in the middle of the list). A deleted one is left alone. */
@@ -86,17 +87,26 @@ export function shopStep(mark: MissionMark | undefined, key: string, total: numb
   return total > last;
 }
 
-/** Bag items the app asks the meter to keep (`infra/meter.ts` `meterItemCodes`): Nightmare tickets (one used at the 15:55 run:
- *  10 left) and Shugo keys (the player's 21; to confirm: no use recorded yet). */
-export const NIGHTMARE_TICKET = 530_716_060, SHUGO_KEY = 530_116_010;
+/** The game's content ids of the attempt counters (`0c 61`, recordings of 2026-12-02 and the player's screenshots) → the weekly
+ *  task that shows them; Chaotic Outer Reshanta sends its time left. */
+export const ATTEMPT_TASKS: Record<number, string> = {
+  1: "Shugo Keys", 4: "Nightmare Tickets", 13: "Chaotic Outer Reshanta", 101: "Daily Dungeon", 80_000_001: "Ascension Trial",
+};
+export const SHUGO_KEYS = 1;
 export const SHUGO_TASK = "Shugo Keys";
-/** The item codes the meter is asked to keep: the Crafting items' and, always, the tickets and keys the weekly tasks show. */
-export const itemCodes = (items: Record<string, { code?: number }>) =>
-  [...new Set([...Object.values(items).flatMap((it) => (it.code != null ? [it.code] : [])), NIGHTMARE_TICKET, SHUGO_KEY])];
+export const attemptTask = (content: number): string | null => ATTEMPT_TASKS[content] ?? null;
 
-/** Keys used since the last reading: the drop of the keys held (a rise, the daily +3, is none; no reading before: none). */
-export function keysUsed(mark: MissionMark | undefined, held: number): number {
-  return mark?.keys === undefined ? 0 : Math.max(0, mark.keys - held);
+/** Keys used between two readings: the drop of base + bonus (a rise, the daily +3, is none; no reading before: none). */
+export function keysUsed(before: KeptAttempts | undefined, after: KeptAttempts): number {
+  if (before?.base === undefined || after.base === undefined) return 0;
+  return Math.max(0, before.base + (before.bonus ?? 0) - after.base - (after.bonus ?? 0));
+}
+
+/** The game's numbers onto the kept ones (a field the meter has no value for keeps the old one). */
+export function keptAttempts(before: KeptAttempts | undefined, a: MeterAttempts): KeptAttempts {
+  const pick = (n: number | null, old: number | undefined) => (n ?? old);
+  const base = pick(a.base, before?.base), bonus = pick(a.bonus, before?.bonus), msLeft = pick(a.msLeft, before?.msLeft);
+  return { ...(base !== undefined && { base }), ...(bonus !== undefined && { bonus }), ...(msLeft !== undefined && { msLeft }), atMs: a.atMs };
 }
 
 /** The weekly task an instanced run counts on, by its event name (recordings of 2026-12-02); sub-events, a Shugo Festival run
@@ -197,7 +207,7 @@ export function cleanMissionMarks(raw: any): Record<string, MissionMark> {
     if (!name.trim() || !m || ![m.refreshMs, m.redeemed, m.redeemMs, m.buyMs].every(ok)) continue;
     const shop = m.shop && ok(m.shop.weekMs) && m.shop.totals && typeof m.shop.totals === "object"
       ? { weekMs: m.shop.weekMs, totals: Object.fromEntries(Object.entries<any>(m.shop.totals).filter(([, v]) => ok(v))) } : undefined;
-    out[name] = { refreshMs: m.refreshMs, redeemed: m.redeemed, redeemMs: m.redeemMs, buyMs: m.buyMs, ...(shop && { shop }), ...(ok(m.runMs) && { runMs: m.runMs }), ...(ok(m.keys) && { keys: m.keys }),
+    out[name] = { refreshMs: m.refreshMs, redeemed: m.redeemed, redeemMs: m.redeemMs, buyMs: m.buyMs, ...(shop && { shop }), ...(ok(m.runMs) && { runMs: m.runMs }), ...(m.attempts && typeof m.attempts === "object" && { attempts: Object.fromEntries(Object.entries<any>(m.attempts).filter(([, a]) => a && ok(a.atMs)).map(([k, a]) => [k, { ...(ok(a.base) && { base: a.base }), ...(ok(a.bonus) && { bonus: a.bonus }), ...(ok(a.msLeft) && { msLeft: a.msLeft }), atMs: a.atMs }])) }),
       ...(m.kina && ok(m.kina.amount) && ok(m.kina.refreshMs) && { kina: { amount: m.kina.amount, refreshMs: m.kina.refreshMs, ...(m.kina.capped === true && { capped: true }) } }) };
   }
   return out;

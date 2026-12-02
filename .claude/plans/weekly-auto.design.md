@@ -140,8 +140,8 @@ mark only · another character → its own mark.
 - [x] **T3.1** `keysUsed` + `takeKeys` (called from `main.ts` `gameMissions`) + the two codes inside `infra/meter.ts` `meterItemCodes` — `domain/missions.ts`, `app/missions.ts`, `infra/meter.ts`, `main.ts` — npm
 - [x] **T3.2** TaskRow "left" lines + demo wallet items — `TaskRow.svelte`, `infra/meter.ts` — browser
 - [x] **T3.3** (redo) meter attempt counters `0c 61` + types — `missions.rs`, `missions_frames.hex`, `domain/missions.ts` — cargo "attempt counters from the game", "a field left out keeps its value"
-- [ ] **T3.4** (redo) attempts kept per name, Shugo keys used from them, the bag-item version removed — `domain/missions.ts`, `app/missions.ts`, `infra/meter.ts` — npm
-- [ ] **T3.5** (redo) TaskRow "N (+M) left" / Chaotic time left + demo attempts — `TaskRow.svelte`, `infra/meter.ts` — browser
+- [x] **T3.4** (redo) attempts kept per name, Shugo keys used from them, the bag-item version removed — `domain/missions.ts`, `app/missions.ts`, `infra/meter.ts` — npm
+- [x] **T3.5** (redo) TaskRow "N (+M) left" / Chaotic time left + demo attempts — `TaskRow.svelte`, `infra/meter.ts` — browser
 
 ## Risks
 - 09 8c may be the request, not the server's yes → the next opened list sets the total right (an over-count stays until the
@@ -179,4 +179,7 @@ mark only · another character → its own mark.
   Shugo keys used = a drop of base + bonus on content 1 (D2 Chaotic's time comes in with it). The bag-item version (530716060,
   530116010, `itemCodes`, `keysUsed` on the wallet) is removed. Review: one Potential Stone purchase was already one undo step
   (`pushUndo` merges the same moment); merchant purchases kept with their times (`buys`) so last week's stay out.
+- 2026-12-02 (T3.4-T3.5): one commit (the task rows used what T3.4 removed); checked in the browser with saved sample
+  attempts (the demo meter is never saved, as for T2.3). Chaotic's time left is shown from the entry's number: it doesn't count
+  down while you stay in (the game sends it on a change).
 

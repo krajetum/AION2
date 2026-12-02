@@ -2,9 +2,8 @@
 // on the weekly command tasks, the Kina cap on "Pet/Kina Farm"; what each redeem gave into the character's week. Each tick is
 // normal undoable progress; marks per character keep a resend, a restart or an undo from counting it again.
 import { RESET_CONFIG } from "../config.ts";
-import { boardCount, dutyCountAfter, dutyStep, KINA_CAP, KINA_TASK, DUTY_TASK, keysUsed, purchaseSteps, runSteps, SHUGO_KEY, SHUGO_TASK, shopStep, shopTargets, takeRedeems, type MeterMissions, type MissionMark } from "../domain/missions.ts";
+import { boardCount, dutyCountAfter, dutyStep, KINA_CAP, KINA_TASK, DUTY_TASK, attemptTask, keptAttempts, keysUsed, purchaseSteps, runSteps, SHUGO_KEYS, SHUGO_TASK, shopStep, shopTargets, takeRedeems, type MeterMissions, type MissionMark } from "../domain/missions.ts";
 import { isDone } from "../domain/tasks.ts";
-import { owned } from "../domain/wallet.ts";
 import { lastBoundary, nextBoundary } from "../domain/time.ts";
 import type { AppData, Task } from "../domain/types.ts";
 import { progressOf, setCount, setDone, trackProgress } from "./progress.ts";
@@ -79,14 +78,12 @@ export function takeMissions(data: AppData, m: MeterMissions | null | undefined,
     out.changed = true;
   }
 
-  // Shugo keys used: the keys held (bag + warehouse, the wallet read for this name) dropping since the last reading.
-  const wk = Object.keys(data.wallets).find((k) => sameName(k, name));
-  const w = wk ? data.wallets[wk] : undefined;
-  if (w?.items) {
-    const held = owned(w)[SHUGO_KEY] ?? 0; // a bag read without the code: none left
-    const used = keysUsed(mark, held);
-    if (used > 0) add(SHUGO_TASK, 0, used, w.itemsAt ?? now);
-    if (mark.keys !== held) { mark.keys = held; out.changed = true; }
+  // Attempts left (kept per name for the task rows); Shugo keys used = their drop, counted on the Shugo Keys task.
+  for (const a of m.attempts ?? []) {
+    if (!sameName(a.owner, name) || !attemptTask(a.content)) continue;
+    const before = mark.attempts?.[a.content], after = keptAttempts(before, a);
+    if (a.content === SHUGO_KEYS) { const used = keysUsed(before, after); if (used > 0) add(SHUGO_TASK, 0, used, a.atMs); }
+    if (JSON.stringify(before) !== JSON.stringify(after)) { (mark.attempts ??= {})[a.content] = after; out.changed = true; }
   }
 
   // Today's mob Kina; at the cap the task ticks once per cycle.

@@ -1,7 +1,6 @@
 // DPS meter bridge to the Rust engine (src-tauri/src/meter.rs): start, controls, "meter-update" and
 // "meter-overlay" events. Outside Tauri (npm run dev in a browser) there is no capture, so a clearly
 // labelled demo fight stands in, only to preview the UI.
-import { itemCodes } from "../domain/missions.ts";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { SoulPop } from "../domain/soul-pop.ts";
 import { listen } from "@tauri-apps/api/event";
@@ -94,10 +93,9 @@ export async function sizeOverlay(w: number, h: number) {
 export const cubePopup = (show: boolean, scale = 1) => (isTauri() ? invoke<void>("cube_popup", { show, scale }) : Promise.resolve());
 /** Hands the engine the cube codes learned in earlier sessions. */
 export const meterCubeCodes = (codes: number[]) => (isTauri() ? invoke<void>("meter_cube_codes", { codes }) : Promise.resolve());
-/** The item codes the meter keeps in the wallets (`currencies.rs` replaces the whole set; domain/missions.ts `itemCodes`);
- *  called at start and by the Crafting page. */
+/** The Crafting items' game codes: the meter sends their inventory pieces with the wallet. */
 export const meterItemCodes = (items: Record<string, { code?: number }>) =>
-  (isTauri() ? invoke<void>("meter_item_codes", { codes: itemCodes(items) }) : Promise.resolve());
+  (isTauri() ? invoke<void>("meter_item_codes", { codes: Object.values(items).flatMap((it) => (it.code != null ? [it.code] : [])) }) : Promise.resolve());
 /** The event overlay was turned on or off (also from the overlay itself). */
 export const onNetOverlay = (fn: (on: boolean) => void) => (isTauri() ? listen<boolean>("net-overlay", (e) => fn(e.payload)) : Promise.resolve(() => {}));
 export const onEventsOverlay = (fn: (on: boolean) => void) => (isTauri() ? listen<boolean>("events-overlay", (e) => fn(e.payload)) : Promise.resolve(() => {}));
@@ -183,7 +181,7 @@ function demoUpdate(): MeterUpdate {
     paused: demo.paused, partyOnly: demo.partyOnly, view: demo.view, demo: true,
     bosses: DEMO_BOSSES, odyle: { basic: 30, charged: 840, owner: "Main" },
     // The amounts after the shop of 2026-10-27 12:47.
-    wallet: { owner: "Main", values: { "930100031": 5_061_092, "930100001": 0, "930100003": 225_824, "930100017": 35_085, "930100011": 235, "930100019": 10_620 }, items: { "530716060": 10, "530116010": 18 }, stored: { "530116010": 3 }, atMs: DEMO_SEEN - 5 * 60_000,
+    wallet: { owner: "Main", values: { "930100031": 5_061_092, "930100001": 0, "930100003": 225_824, "930100017": 35_085, "930100011": 235, "930100019": 10_620 }, atMs: DEMO_SEEN - 5 * 60_000,
       apGains: [{ amount: 1_200, mapId: 20, atMs: DEMO_SEEN - 50 * 60_000 }, { amount: 35, mapId: 20, atMs: DEMO_SEEN - 40 * 60_000 }, { amount: 800, mapId: 1110, atMs: DEMO_SEEN - 30 * 60_000 }] },
     profile: { name: "Demo Alt", serverId: 1304, job: "Gladiator", level: 45, gearScore: 2040, combatPower: 51_000 }, arena: DEMO_MATCH,
     // Near Safe Haven, walking slowly; as if read 2 s ago.

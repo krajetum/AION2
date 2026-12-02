@@ -13,8 +13,7 @@
   import { Progress } from "$lib/components/ui/progress/index.js";
   import Fold from "$lib/components/app/Fold.svelte";
   import { RESET_CONFIG } from "../../config.ts";
-  import { DUTY_TASK, itemName, KINA_CAP, KINA_TASK, kinaToday, NIGHTMARE_TICKET, SHUGO_KEY, SHUGO_TASK } from "../../domain/missions.ts";
-  import { owned, pickWallet } from "../../domain/wallet.ts";
+  import { ATTEMPT_TASKS, DUTY_TASK, itemName, KINA_CAP, KINA_TASK, kinaToday } from "../../domain/missions.ts";
   import { lastBoundary } from "../../domain/time.ts";
   import { num, PRIO, PRIO_CLASS } from "../format.ts";
 
@@ -39,11 +38,15 @@
   // Ticked by the game (domain/missions.ts): today's mob Kina toward the cap, and what the redeemed duties gave by week.
   const me = $derived(ui.data.characters.find((c) => c.id === ui.charId)?.name ?? "");
   const kina = $derived(t.id === KINA_TASK ? kinaToday(ui.data.missionMarks[me], ui.now) : null);
-  // Nightmare tickets and Shugo keys held (bag + warehouse), as the game last sent the character's bag.
-  const heldCode = $derived(t.cadence !== "weekly" ? null : t.name === "Nightmare Tickets" ? NIGHTMARE_TICKET : t.name === SHUGO_TASK ? SHUGO_KEY : null);
-  const held = $derived.by(() => {
-    const w = heldCode ? pickWallet(ui.data.wallets, me, undefined)?.wallet : undefined;
-    return w?.items ? { n: owned(w)[heldCode!] ?? 0, at: w.itemsAt ?? w.atMs } : null;
+  // Attempts left as the game last said them for this character (`0c 61`): "4 (+16) left", Chaotic's time left.
+  const left = $derived.by(() => {
+    if (t.cadence !== "weekly") return null;
+    const content = Object.entries(ATTEMPT_TASKS).find(([, n]) => n === t.name)?.[0];
+    const a = content ? ui.data.missionMarks[me]?.attempts?.[content] : undefined;
+    if (!a) return null;
+    const text = a.msLeft !== undefined ? `${Math.floor(a.msLeft / 3_600_000)} h ${Math.floor(a.msLeft / 60_000) % 60} m left`
+      : a.base !== undefined ? `${a.base}${a.bonus ? ` (+${a.bonus})` : ""} left` : null;
+    return text ? { text, at: a.atMs } : null;
   });
   const weeks = $derived(t.id === DUTY_TASK ? ui.data.dutyRewards[me] ?? [] : []);
   const thisWeek = $derived(lastBoundary("weekly", ui.now, RESET_CONFIG));
@@ -55,7 +58,7 @@
   <label class="flex min-w-0 flex-[1_1_240px] cursor-pointer items-center gap-3">
     <Checkbox bind:ref={box} checked={done} onCheckedChange={toggle} />
     <span class="flex min-w-0 flex-col"><span class="font-medium break-words transition-colors {done ? 'text-hps' : ''}">{t.name}{#if t.priority}<Badge variant="outline" class="ml-2 {PRIO_CLASS[t.priority - 1]}">{PRIO[t.priority - 1]}</Badge>{/if}{#if done}<Badge variant="secondary" class="ml-2 text-hps">Done</Badge>{/if}</span>
-      {#if t.note}<small class="text-xs text-muted-foreground">{t.note}</small>{/if}{#if t.triggers?.length}<small class="text-xs text-muted-foreground">Auto: {t.triggers.map((x) => triggerLabel(x, ui.data.arena.maps)).join(" · ")}</small>{/if}{#if hint}<small class="text-xs text-muted-foreground">{hint}</small>{/if}{#if odyle}<small class="text-xs text-muted-foreground">In game: {odyle.basic} basic · {odyle.charged} charged</small>{/if}{#if held}<small class="text-xs text-muted-foreground" title="As the game last sent the bag: {new Date(held.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}">In game: {held.n} {heldCode === SHUGO_KEY ? (held.n === 1 ? "key" : "keys") : (held.n === 1 ? "ticket" : "tickets")} left</small>{/if}</span></label>
+      {#if t.note}<small class="text-xs text-muted-foreground">{t.note}</small>{/if}{#if t.triggers?.length}<small class="text-xs text-muted-foreground">Auto: {t.triggers.map((x) => triggerLabel(x, ui.data.arena.maps)).join(" · ")}</small>{/if}{#if hint}<small class="text-xs text-muted-foreground">{hint}</small>{/if}{#if odyle}<small class="text-xs text-muted-foreground">In game: {odyle.basic} basic · {odyle.charged} charged</small>{/if}{#if left}<small class="text-xs text-muted-foreground" title="As the game last said it: {new Date(left.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}">In game: {left.text}</small>{/if}</span></label>
   {#if t.goals?.length}<div class="flex flex-wrap gap-3">{#each t.goals as g, i}{@const v = count(i)}{@const name = g.label ?? t.name}<div class="flex flex-col gap-1.5 text-xs {v >= g.target ? 'text-hps' : 'text-muted-foreground'}">
       {#if g.priority}<Badge variant="outline" class="h-4 self-start px-1.5 text-[10px] {PRIO_CLASS[g.priority - 1]}">{PRIO[g.priority - 1]}</Badge>{/if}
       <div class="inline-flex h-8 items-center rounded-md border bg-secondary">{#if g.label}<span class="pl-2.5 pr-1">{g.label}</span>{/if}
