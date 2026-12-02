@@ -21,12 +21,12 @@ const SEED: Record<Cadence, Row[]> = {
     ["Content", "Pet/Kina Farm", undefined, { note: "Daily cap 1M Bound Kina (field mobs give Bound Kina since 2026-11-18)" }],
   ],
   weekly: [
-    ["Content", "Daily Dungeon", undefined, { note: DAILY_DUNGEON_NOTE }],
-    ["Content", "Ascension Trial"],
-    ["Content", "Shugo Keys"],
+    ["Content", "Daily Dungeon", [{ target: 14 }], { note: DAILY_DUNGEON_NOTE }],
+    ["Content", "Ascension Trial", [{ target: 3 }]],
+    ["Content", "Shugo Keys", [{ target: 21 }]],
     ["Content", "Odyle Energy"],
     ["Content", "Boss Invasion"],
-    ["Content", "Nightmare Tickets", undefined, { note: "1x under 1 min" }],
+    ["Content", "Nightmare Tickets", [{ label: "Runs", target: 14 }], { note: "1x under 1 min" }],
     ["Content", "Arena of Solitude", vp(30, 10)],
     ["Content", "Arena of Cooperation", vp(30, 10)],
     ["Content", "Abyss Siege + Corridors"],
@@ -63,7 +63,7 @@ export function seedTasks(): Task[] {
 }
 
 /** Save-file version the seed matches: older saves get `patchTasks`. */
-export const SEED_VERSION = 6;
+export const SEED_VERSION = 7;
 
 /** Notes the patch of 2026-11-18 changed: the old seed text → the new one (a note the player edited stays). */
 const NOTES_V3: Record<string, string> = {
@@ -77,6 +77,9 @@ const NOTES_V3: Record<string, string> = {
  *  4: the event Sanctuary Corroded Decontamination Facility and the shared daily dungeon entries (2026-11-25).
  *  5: the command tasks' goals, ticked when bought (2026-12-02). */
 export function patchTasks(tasks: Task[], version: number): Task[] {
+  if (version >= 7) return tasks;
+  // v7: the weekly runs and Shugo keys the game counts get their goals where the player gave none (the player, 2026-12-02).
+  tasks = runGoals(tasks);
   if (version >= 6) return tasks;
   // v6: the weekly "Season Quests" are the Season page's now, counted by the game (auto-missions part 2).
   tasks = priorities(tasks.filter((t) => t.category !== "Season Quests"));
@@ -111,6 +114,16 @@ function commandGoals(tasks: Task[]): Task[] {
   return tasks.map((t) => {
     const s = t.cadence === "weekly" && !t.goals?.length ? seeded.find((x) => x.name === t.name) : undefined;
     return s ? { ...t, goals: s.goals, note: t.note ?? s.note } : t;
+  });
+}
+
+/** v7: Daily Dungeon 14, Nightmare Tickets 14 runs, Shugo Keys 21, Ascension Trial 3, where a task has no goals. */
+function runGoals(tasks: Task[]): Task[] {
+  const names = ["Daily Dungeon", "Nightmare Tickets", "Shugo Keys", "Ascension Trial"];
+  const seeded = seedTasks().filter((x) => x.cadence === "weekly" && names.includes(x.name));
+  return tasks.map((t) => {
+    const s = t.cadence === "weekly" && !t.goals?.length ? seeded.find((x) => x.name === t.name && x.category === t.category) : undefined;
+    return s ? { ...t, goals: s.goals } : t;
   });
 }
 

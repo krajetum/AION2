@@ -9,7 +9,7 @@ export const PAGE: Record<Tab, [string, string]> = {
   weekly: ["Weekly", "Tasks that reset every week."],
   monthly: ["Monthly", "Tasks that reset every month."],
   plan: ["Planner", "Best use of the minutes you have."],
-  season: ["Season", "Season missions as the game counts them: trophies, Season Oath Coins and AP redeemed and still possible."],
+  season: ["Season", "Season quests as the game counts them: Season Oath Coins and AP redeemed and still possible."],
   crafting: ["Crafting", "Recipes, what to craft, what to buy and the Kina it costs."],
   enhance: ["Enhancement", "What taking a Unique piece to +15 costs, on average and when unlucky."],
   bosses: ["Field Bosses", "Respawn timers from the world map."],

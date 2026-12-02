@@ -2,7 +2,7 @@
 // on the weekly command tasks, the Kina cap on "Pet/Kina Farm"; what each redeem gave into the character's week. Each tick is
 // normal undoable progress; marks per character keep a resend, a restart or an undo from counting it again.
 import { RESET_CONFIG } from "../config.ts";
-import { boardCount, dutyCountAfter, dutyStep, KINA_CAP, KINA_TASK, DUTY_TASK, purchaseSteps, takeRedeems, type MeterMissions, type MissionMark } from "../domain/missions.ts";
+import { boardCount, dutyCountAfter, dutyStep, KINA_CAP, KINA_TASK, DUTY_TASK, attemptTask, CHAOTIC, chaoticLeft, keptAttempts, keysUsed, purchaseSteps, runSteps, SHUGO_KEYS, SHUGO_TASK, shopStep, shopTargets, takeRedeems, type MeterMissions, type MissionMark } from "../domain/missions.ts";
 import { isDone } from "../domain/tasks.ts";
 import { lastBoundary, nextBoundary } from "../domain/time.ts";
 import type { AppData, Task } from "../domain/types.ts";
@@ -17,7 +17,10 @@ export function takeMissions(data: AppData, m: MeterMissions | null | undefined,
   const out: MissionsTaken = { ticked: [], changed: false, capReached: false };
   if (!m || !charId || !name?.trim()) return out;
   const mark: MissionMark = (data.missionMarks[name] ??= { refreshMs: 0, redeemed: 0, redeemMs: 0, buyMs: 0 });
-  const task = (key: string) => data.tasks.find((t) => t.id === key) ?? data.tasks.find((t) => t.cadence === "weekly" && t.name === key);
+  const task = (key: string) => {
+    const [cat, nm] = key.includes("|") ? key.split("|") : [null, key]; // "Category|Name" when two tasks share the name
+    return data.tasks.find((t) => t.id === key) ?? data.tasks.find((t) => t.cadence === "weekly" && t.name === nm && (cat === null || t.category === cat));
+  };
   // Adds n to a goal (clamped to its target), as one undo step; true if it moved.
   const add = (key: string, goal: number, n: number, at: number, to?: (before: number) => number) => {
     const t = task(key);
@@ -57,6 +60,40 @@ export function takeMissions(data: AppData, m: MeterMissions | null | undefined,
     out.changed = true;
   }
 
+  // Shop goods bought this week: the game's total, above the one already applied (max with the player's own count).
+  const weekStart = lastBoundary("weekly", now, RESET_CONFIG);
+  for (const s of shopTargets(m.shop ?? [], name, weekStart, now)) {
+    if (!shopStep(mark, s.key, s.total, weekStart)) continue;
+    const t = task(s.task);
+    if (s.spill && t?.goals) {
+      let left = s.total; // Must first, then Extra
+      t.goals.forEach((g, i) => { const n = Math.min(left, g.target); left -= n; add(s.task, i, 1, s.atMs, (own) => Math.max(own, n)); });
+    } else add(s.task, s.goal, 1, s.atMs, (own) => Math.max(own, s.total));
+    if (!mark.shop || mark.shop.weekMs < weekStart) mark.shop = { weekMs: weekStart, totals: {} };
+    mark.shop.totals[s.key] = s.total;
+    out.changed = true;
+  }
+
+  // Instanced runs that ended: +1 on their task's first goal, each once.
+  for (const r of runSteps(m.runs ?? [], name, mark.runMs ?? 0, weekStart)) {
+    add(r.task, 0, 1, r.atMs);
+    mark.runMs = Math.max(mark.runMs ?? 0, r.atMs);
+    out.changed = true;
+  }
+
+  // Attempts left (kept per name for the task rows); Shugo keys used = their drop, counted on the Shugo Keys task.
+  for (const a of m.attempts ?? []) {
+    if (!sameName(a.owner, name) || !attemptTask(a.content)) continue;
+    const before = mark.attempts?.[a.content], after = keptAttempts(before, a);
+    if (a.content === SHUGO_KEYS) {
+      let days = 0; // daily resets between the two readings (the refills the game sent while the companion was off)
+      if (before) for (let t = nextBoundary("daily", before.atMs, RESET_CONFIG); t <= a.atMs && days < 8; t = nextBoundary("daily", t, RESET_CONFIG)) days++;
+      const used = keysUsed(before, after, days);
+      if (used > 0) add(SHUGO_TASK, 0, used, a.atMs);
+    }
+    if (JSON.stringify(before) !== JSON.stringify(after)) { (mark.attempts ??= {})[a.content] = after; out.changed = true; }
+  }
+
   // Today's mob Kina; at the cap the task ticks once per cycle.
   const k = m.kina;
   if (k && sameName(k.owner, name)) {
@@ -80,4 +117,14 @@ export function takeMissions(data: AppData, m: MeterMissions | null | undefined,
   }
   if (out.ticked.length) out.changed = true;
   return out;
+}
+
+/** Leaving Chaotic Outer Reshanta (another map, the game closed): the time left as counted is kept, from now. False: none kept. */
+export function settleChaotic(data: AppData, name: string, insideSince: number, now: number): boolean {
+  const key = Object.keys(data.missionMarks).find((k) => sameName(k, name));
+  const kept = key ? data.missionMarks[key].attempts?.[CHAOTIC] : undefined;
+  const left = chaoticLeft(kept, insideSince, now);
+  if (left === null) return false;
+  data.missionMarks[key!].attempts![CHAOTIC] = { ...kept, msLeft: left, atMs: now };
+  return true;
 }

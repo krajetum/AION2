@@ -22,5 +22,6 @@ export function seasonView(kept: SeasonKept | undefined, now: number) {
   const file = fileFor(SEASON_FILE, now, SEASON);
   const states = cardStates(file, kept, lastBoundary("weekly", now, C), now);
   const weeksAfter = weeksLeft(now, C, SEASON.end);
-  return { file, states, totals: seasonTotals(states, file, seasonWeeks(SEASON.start, SEASON.end, C), weeksAfter), weeksAfter };
+  const weeksTotal = seasonWeeks(SEASON.start, SEASON.end, C);
+  return { file, states, totals: seasonTotals(states, file, weeksTotal, weeksAfter), weeksAfter, weeksTotal };
 }

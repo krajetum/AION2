@@ -344,4 +344,7 @@ load"; `app/tasks.test.ts` "a goal's priority kept, and across a goals edit"; br
   written under the save's existing name in any case. Accepted as they are: the v6 Odyle goals turn a Wind Breeze task ticked
   to 20 this week undone until the weekly reset (once); `fileFor` reads `SEASON.end` as UTC midnight (the reset time zone's
   is an hour later in Berlin); whole ≠ done + left on cards with an exact total (ADR-10).
+- 2026-12-02 17:37 (the player, after trying it): no trophies on the Season page (coins and AP only; the data keeps them);
+  "season quests", not "cards", in the UI; "Season quests: whole season" spelled out as the one-time quests only (194k coins), with
+  "Weekly season quests" × weeks and a new "All: whole season" row; the Season tab moved under Tasks in the sidebar.
 

@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Season missions as the game counts them (the meter's counters, kept per character name): the game's five tabs, weekly and
-  // season cards, each with its value, steps redeemed and the next step's rewards; totals of trophies, coins and AP.
+  // Season quests as the game counts them (the meter's counters, kept per character name): the game's five tabs, weekly and
+  // season quests, each with its value, steps redeemed and the next step's rewards; totals of coins and AP (no trophies: the player's call).
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
@@ -32,9 +32,9 @@
   const tabs = $derived(SEASON_TABS.map((x) => [x, x, undefined, view.states.filter((s) => s.card.tab === x && s.ready).length || ""] as const));
   const rows = $derived(view.states.filter((s) => s.card.tab === tab && s.card.cadence === cadence));
 
-  const rewards = (x: Sum) => [x.trophies && `${num(x.trophies)} trophies`, x.coins && `${num(x.coins)} coins`, x.ap && `${num(x.ap)} AP`].filter(Boolean).join(" · ") || "–";
+  const rewards = (x: Sum) => [x.coins && `${num(x.coins)} coins`, x.ap && `${num(x.ap)} AP`].filter(Boolean).join(" · ") || "–";
   function title(s: CardState) {
-    return "name" in s.card ? s.card.name : `${s.card.tab} · ${s.card.cadence === "season" ? "Season" : "Weekly"} · card ${s.card.position}`;
+    return "name" in s.card ? s.card.name : `${s.card.tab} · ${s.card.cadence === "season" ? "Season" : "Weekly"} · quest ${s.card.position}`;
   }
   function progress(s: CardState) {
     if (!("steps" in s.card)) return valueText(s.card, s.value);
@@ -43,7 +43,7 @@
   }
 </script>
 
-{#snippet sum3(label: string, x: Sum)}<Table.Cell>{label}</Table.Cell><Table.Cell class="text-right tabular-nums">{num(x.trophies)}</Table.Cell>
+{#snippet sum3(label: string, x: Sum, sub = "")}<Table.Cell class="whitespace-normal">{label}{#if sub}<small class="block text-xs text-muted-foreground">{sub}</small>{/if}</Table.Cell>
   <Table.Cell class="text-right tabular-nums">{num(x.coins)}</Table.Cell><Table.Cell class="text-right tabular-nums">{num(x.ap)}</Table.Cell>{/snippet}
 
 <p class="hint mb-3">
@@ -57,24 +57,25 @@
 <div class="mb-3 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
   <Kpi label="Coins still possible" value={num(t.all.left.coins)} sub="{num(t.all.leftCounted.coins)} counted only" cls="hero" />
   <Kpi label="Coins now" value={coinsNow != null ? num(coinsNow) : "–"} sub={coinsNow != null ? "Season Oath Coins in the bag" : "read at your next login"} />
-  <Kpi label="Trophies still possible" value={num(t.all.left.trophies)} sub="{num(t.all.done.trophies)} redeemed" />
+  <Kpi label="Coins redeemed" value={num(t.all.done.coins)} sub="season quests + this week's weekly ones" />
   <Kpi label="AP still possible" value={num(t.all.left.ap)} sub="{num(t.all.done.ap)} redeemed" />
 </div>
 
 <Panel title="Totals" count="whole season · redeemed · still possible">
   <Table.Root>
-    <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head></Table.Head><Table.Head class="text-right">Trophies</Table.Head><Table.Head class="text-right">Coins</Table.Head><Table.Head class="text-right">AP</Table.Head></Table.Row></Table.Header>
+    <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head></Table.Head><Table.Head class="text-right">Coins</Table.Head><Table.Head class="text-right">AP</Table.Head></Table.Row></Table.Header>
     <Table.Body>
-      <Table.Row>{@render sum3("Season cards: whole", t.season.whole)}</Table.Row>
-      <Table.Row>{@render sum3("Season cards: redeemed", t.season.done)}</Table.Row>
-      <Table.Row>{@render sum3("Season cards: still possible", t.season.left)}</Table.Row>
-      <Table.Row>{@render sum3("Weekly cards: whole season", t.weekly.whole)}</Table.Row>
-      <Table.Row>{@render sum3("Weekly cards: redeemed this week", t.weekly.done)}</Table.Row>
-      <Table.Row>{@render sum3(`Weekly cards: still possible (this week + ${view.weeksAfter})`, t.weekly.left)}</Table.Row>
+      <Table.Row>{@render sum3("Season quests (Season tab): whole season", t.season.whole, "every step of the one-time quests, weekly ones not included")}</Table.Row>
+      <Table.Row>{@render sum3("Season quests: redeemed", t.season.done)}</Table.Row>
+      <Table.Row>{@render sum3("Season quests: still possible", t.season.left)}</Table.Row>
+      <Table.Row>{@render sum3("Weekly season quests: whole season", t.weekly.whole, `every weekly step × ${view.weeksTotal} weeks`)}</Table.Row>
+      <Table.Row>{@render sum3("Weekly season quests: redeemed this week", t.weekly.done)}</Table.Row>
+      <Table.Row>{@render sum3("Weekly season quests: still possible", t.weekly.left, `this week + ${view.weeksAfter} more ${view.weeksAfter === 1 ? "week" : "weeks"}`)}</Table.Row>
     </Table.Body>
     <Table.Footer>
+      <Table.Row>{@render sum3("All: whole season", t.all.whole, "season + weekly season quests")}</Table.Row>
       <Table.Row>{@render sum3("All: still possible", t.all.left)}</Table.Row>
-      <Table.Row>{@render sum3("All: still possible, counted only", t.all.leftCounted)}</Table.Row>
+      <Table.Row>{@render sum3("All: still possible, counted only", t.all.leftCounted, "quests with Counted on")}</Table.Row>
     </Table.Footer>
   </Table.Root>
   <p class="hint">Redeemed weeks before this one aren't known (the game keeps only this week's).{#if exact}{" "}Whole totals use the exact coins and AP where the window rounds them ("1.0K").{/if}</p>
@@ -104,5 +105,5 @@
         <Table.Cell class="text-sm">{steps && !full ? rewards(steps[s.done]) : "–"}</Table.Cell>
         <Table.Cell class="text-center">{#if steps && name && !src.demo}<Switch checked={s.counted} aria-label="Count {title(s)}" onCheckedChange={(v) => act(() => setCardCounted(ui.data, name, s.card.id, v))} />{/if}</Table.Cell>
       </Table.Row>{/each}</Table.Body></Table.Root>
-  {:else}<p class="hint">No cards here.</p>{/if}
+  {:else}<p class="hint">No quests here.</p>{/if}
 </Panel>

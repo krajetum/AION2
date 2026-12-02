@@ -175,3 +175,204 @@ test("review: seed v5 finds the command tasks by name in an older save", () => {
   assert.equal(patched.find((t) => t.id === "old-abyss")!.goals!.length, 4);
   assert.equal(patched.find((t) => t.id === "old-algard")!.goals![0].target, 12);
 });
+
+// ── Weekly shops (weekly-auto F1) ──────────────────────────────────────────────────────────────────────
+const RESET = Date.UTC(2026, 11, 9, 7); // the Wind Breeze shop's "week ends" (2026-12-09 07:00 UTC)
+const WEEK = Date.UTC(2026, 11, 2, 7);  // this week's start (config: Wednesday 07:00 UTC)
+const seeded = (name: string) => seedTasks().find((t) => t.name === name)!.id;
+const wind = (goods: number, bought: number, atMs = NOW, resetMs = RESET) =>
+  ({ owner: "Main", shop: 0, goods, bought, buys: [] as [number, number][], listMs: atMs, resetMs, atMs });
+const merchant = (goods: number, bought: number, sinceList: number, listMs: number, atMs = NOW, buys: [number, number][] = sinceList ? [[atMs, sinceList]] : []) =>
+  ({ owner: "Main", shop: 990_001, goods, bought, buys, listMs, resetMs: 0, atMs });
+
+test("a Wind Breeze total sets its goal; a list catches up; the same total again changes nothing", () => {
+  const { data, charId, name } = setup();
+  const odyle = seeded("Odyle Energy (Wind Breeze Shop)");
+  const r = takeMissions(data, { ...none(), shop: [wind(1210, 12), wind(1209, 1)] }, charId, name, NOW);
+  assert.deepEqual(r.ticked.map((t) => t.id), [odyle]);
+  assert.deepEqual([0, 1].map((i) => count(data, charId, odyle, i)), [12, 1]);
+  assert.equal(takeMissions(data, { ...none(), shop: [wind(1210, 12), wind(1209, 1)] }, charId, name, NOW + 200).ticked.length, 0);
+  // Soul Crystal bought while the companion was off: the shop's list on opening says 5.
+  takeMissions(data, { ...none(), shop: [wind(1172, 5)] }, charId, name, NOW + 400);
+  assert.equal(count(data, charId, seeded("Soul Crystal (Wind Breeze Shop)")), 5);
+});
+
+test("an undo stays: the game's same total doesn't count again", () => {
+  const { data, charId, name } = setup();
+  const odyle = seeded("Odyle Energy (Wind Breeze Shop)");
+  takeMissions(data, { ...none(), shop: [wind(1210, 3)] }, charId, name, NOW);
+  popUndo(data, charId);
+  assert.equal(count(data, charId, odyle), 0);
+  takeMissions(data, { ...none(), shop: [wind(1210, 3)] }, charId, name, NOW + 200);
+  assert.equal(count(data, charId, odyle), 0, "undone stays undone");
+  takeMissions(data, { ...none(), shop: [wind(1210, 4)] }, charId, name, NOW + 400);
+  assert.equal(count(data, charId, odyle), 4, "a new purchase: the game's total");
+});
+
+test("never below the player's own count", () => {
+  const { data, charId, name } = setup();
+  const soul = seeded("Soul Crystal (Wind Breeze Shop)");
+  data.progress[charId] = { [soul]: { done: false, counts: [8] } };
+  takeMissions(data, { ...none(), shop: [wind(1172, 5)] }, charId, name, NOW);
+  assert.equal(count(data, charId, soul), 8);
+});
+
+test("last week's totals are ignored", () => {
+  const { data, charId, name } = setup();
+  takeMissions(data, { ...none(), shop: [wind(1172, 5, WEEK - 3_600_000, WEEK), merchant(0x1ddce245, 9, 0, WEEK - 3_600_000, WEEK - 3_600_000)] }, charId, name, NOW);
+  assert.equal(count(data, charId, seeded("Soul Crystal (Wind Breeze Shop)")), 0);
+  assert.equal(count(data, charId, seeded("Lesser Abyssal Manastone (Abyss Shop)")), 0);
+  // A purchase this week on top of last week's list: only what was bought since the list.
+  takeMissions(data, { ...none(), shop: [merchant(0x1ddce245, 11, 2, WEEK - 3_600_000, NOW)] }, charId, name, NOW);
+  assert.equal(count(data, charId, seeded("Lesser Abyssal Manastone (Abyss Shop)")), 2);
+});
+
+test("Potential Stone fills Must, then Extra; unknown goods ignored", () => {
+  const { data, charId, name } = setup();
+  const stone = seeded("Potential Stone (Abyss Shop)");
+  takeMissions(data, { ...none(), shop: [merchant(0x1ddce259, 3, 0, NOW), merchant(0x12345678, 4, 0, NOW)] }, charId, name, NOW);
+  assert.deepEqual([0, 1].map((i) => count(data, charId, stone, i)), [2, 1]);
+  assert.deepEqual(Object.keys(data.progress[charId]), [stone]);
+});
+
+test("a restart counts nothing twice: the marks are in the save", () => {
+  const { data, charId, name } = setup();
+  takeMissions(data, { ...none(), shop: [wind(1210, 2)] }, charId, name, NOW);
+  const saved = cleanMissionMarks(JSON.parse(JSON.stringify(data.missionMarks)));
+  assert.deepEqual(saved.Main.shop, { weekMs: WEEK, totals: { "0:1210": 2 } });
+  popUndo(data, charId);
+  data.missionMarks = saved;
+  takeMissions(data, { ...none(), shop: [wind(1210, 2)] }, charId, name, NOW + 60_000);
+  assert.equal(count(data, charId, seeded("Odyle Energy (Wind Breeze Shop)")), 0);
+});
+
+// ── Runs (weekly-auto F2) ──────────────────────────────────────────────────────────────────────────────
+import { runTask } from "../domain/missions.ts";
+const run = (event: number, name: string, atMs = NOW) => ({ owner: "Main", event, name, atMs });
+function withGoals(data: ReturnType<typeof defaultData>) {
+  for (const [n, target] of [["Daily Dungeon", 14], ["Nightmare Tickets", 14], ["Ascension Trial", 3]] as const)
+    data.tasks.find((t) => t.cadence === "weekly" && t.name === n)!.goals = [{ target }];
+}
+
+test("each kind of run counts its task once", () => {
+  const { data, charId, name } = setup();
+  withGoals(data);
+  const runs = [run(12479, "BossChallenge_MapEvent"), run(12727, "Dungeon_Awaken_001_04_MapEvent"),
+    run(14026, "DungeonWave_0001_MapEvent", NOW + 1), run(14147, "Dungeon_Daily_0002_MapEvent", NOW + 2)];
+  const r = takeMissions(data, { ...none(), runs }, charId, name, NOW + 10);
+  assert.deepEqual(r.ticked.map((t) => t.name).sort(), ["Ascension Trial", "Daily Dungeon", "Nightmare Tickets"]);
+  assert.equal(count(data, charId, seeded("Daily Dungeon")), 2);
+  assert.equal(count(data, charId, seeded("Nightmare Tickets")), 1);
+  takeMissions(data, { ...none(), runs }, charId, name, NOW + 20);
+  assert.equal(count(data, charId, seeded("Daily Dungeon")), 2, "the same runs again count nothing");
+});
+
+test("Sub, Prepare and Shugo events are no run for a task", () => {
+  for (const n of ["Dungeon_Awaken_001_04_Sub_MapEvent", "DungeonWave_0001_Sub_MapEvent", "SF_Masquerade_01_D_Prepare_MapEvent", "SF_Masquerade_01_D_MapEvent", "DaevaHunter_D1_1_MapEvent"])
+    assert.equal(runTask(n), null, n);
+  assert.equal(runTask("BossChallenge_MapEvent"), "Nightmare Tickets");
+});
+
+test("a new week counts from 0: last week's runs stay out", () => {
+  const { data, charId, name } = setup();
+  withGoals(data);
+  takeMissions(data, { ...none(), runs: [run(1, "Dungeon_Daily_0002_MapEvent", WEEK - 60_000)] }, charId, name, NOW);
+  assert.equal(count(data, charId, seeded("Daily Dungeon")), 0);
+});
+
+// ── Attempts left and Shugo keys used (weekly-auto F3) ─────────────────────────────────────────────────
+import { attemptTask, cleanMissionMarks as clean } from "../domain/missions.ts";
+const att = (content: number, base: number | null, bonus: number | null, owner: string | null = "Main", msLeft: number | null = null) =>
+  ({ owner, content, base, bonus, msLeft, atMs: NOW });
+const keysTask = (data: ReturnType<typeof defaultData>) => data.tasks.find((t) => t.name === "Shugo Keys")!;
+
+test("a drop of the Shugo keys counts keys used; a rise doesn't; the first reading only marks", () => {
+  const { data, charId, name } = setup();
+  takeMissions(data, { ...none(), attempts: [att(1, 5, 16)] }, charId, name, NOW);
+  assert.equal(count(data, charId, keysTask(data).id), 0, "first reading: mark only");
+  const r = takeMissions(data, { ...none(), attempts: [att(1, 4, 16)] }, charId, name, NOW + 200);
+  assert.deepEqual(r.ticked.map((t) => t.name), ["Shugo Keys"]);
+  assert.equal(count(data, charId, keysTask(data).id), 1);
+  takeMissions(data, { ...none(), attempts: [att(1, 4, 16)] }, charId, name, NOW + 400);
+  takeMissions(data, { ...none(), attempts: [att(1, 7, 16)] }, charId, name, NOW + 600); // the daily +3
+  assert.equal(count(data, charId, keysTask(data).id), 1);
+  takeMissions(data, { ...none(), attempts: [att(1, 7, 15)] }, charId, name, NOW + 800); // a bonus key
+  assert.equal(count(data, charId, keysTask(data).id), 2);
+});
+
+test("attempts are kept per character name for the task rows; another character's are not taken", () => {
+  const { data, charId, name } = setup();
+  takeMissions(data, { ...none(), attempts: [att(101, 12, 24), att(13, null, null, "Main", 10_800_000), att(4, 3, null, "Alt")] }, charId, name, NOW);
+  const saved = clean(JSON.parse(JSON.stringify(data.missionMarks))).Main.attempts!;
+  assert.deepEqual(saved["101"], { base: 12, bonus: 24, atMs: NOW });
+  assert.deepEqual(saved["13"], { msLeft: 10_800_000, atMs: NOW });
+  assert.equal(saved["4"], undefined);
+  assert.equal(attemptTask(80_000_001), "Ascension Trial");
+  assert.equal(attemptTask(999), null);
+});
+
+test("review: on last week's list, only this week's purchases count", () => {
+  const { data, charId, name } = setup();
+  // Tuesday: list read, 2 bought; Wednesday after the reset: 1 more, no new list.
+  takeMissions(data, { ...none(), shop: [merchant(0x1ddce245, 3, 0, WEEK - 86_400_000, NOW, [[WEEK - 3_600_000, 2], [NOW, 1]])] }, charId, name, NOW);
+  assert.equal(count(data, charId, seeded("Lesser Abyssal Manastone (Abyss Shop)")), 1);
+});
+
+test("review: a Potential Stone purchase is one undo step", () => {
+  const { data, charId, name } = setup();
+  const stone = seeded("Potential Stone (Abyss Shop)");
+  takeMissions(data, { ...none(), shop: [merchant(0x1ddce259, 3, 0, NOW)] }, charId, name, NOW);
+  popUndo(data, charId);
+  assert.deepEqual([0, 1].map((i) => count(data, charId, stone, i)), [0, 0]);
+});
+
+test("review: a field the game left out is 0 (the last bonus key used counts)", () => {
+  const { data, charId, name } = setup();
+  takeMissions(data, { ...none(), attempts: [att(1, 4, 1)] }, charId, name, NOW);
+  takeMissions(data, { ...none(), attempts: [att(1, 4, null)] }, charId, name, NOW + 200);
+  assert.equal(count(data, charId, keysTask(data).id), 1);
+  assert.deepEqual(data.missionMarks.Main.attempts!["1"], { base: 4, bonus: 0, atMs: NOW });
+});
+
+test("review: keys used after a daily refill the companion didn't see still count (+3 a day, at most 21)", () => {
+  const { data, charId, name } = setup();
+  const DAY = 86_400_000;
+  data.missionMarks.Main = { refreshMs: 0, redeemed: 0, redeemMs: 0, buyMs: 0, attempts: { 1: { base: 5, bonus: 0, atMs: NOW - DAY } } };
+  takeMissions(data, { ...none(), attempts: [{ ...att(1, 7, null), atMs: NOW }] }, charId, name, NOW);
+  assert.equal(count(data, charId, keysTask(data).id), 1, "5 + 3 = 8, then 7: one key");
+  data.missionMarks.Main.attempts!["1"] = { base: 20, bonus: 0, atMs: NOW - 2 * DAY };
+  takeMissions(data, { ...none(), attempts: [{ ...att(1, 20, null), atMs: NOW + 1 }] }, charId, name, NOW + 1);
+  assert.equal(count(data, charId, keysTask(data).id), 2, "capped at 21: 21 → 20");
+});
+
+// ── Morph Odyle (weekly-auto additions) ────────────────────────────────────────────────────────────────
+test("a Morph craft sets the Morph Odyle goals, not the Content task of the same name", () => {
+  const { data, charId, name } = setup();
+  const morph = data.tasks.find((t) => t.category === "Morph" && t.name === "Odyle Energy")!;
+  const content = data.tasks.find((t) => t.category === "Content" && t.name === "Odyle Energy")!;
+  const craft = (recipe: number, bought: number) => ({ owner: "Main", shop: 1, goods: recipe, bought, buys: [] as [number, number][], listMs: NOW, resetMs: 0, atMs: NOW });
+  takeMissions(data, { ...none(), shop: [craft(32_070_001, 2), craft(32_070_002, 2)] }, charId, name, NOW);
+  assert.deepEqual([0, 1].map((i) => count(data, charId, morph.id, i)), [2, 2]);
+  assert.equal(data.progress[charId][content.id], undefined);
+});
+
+// ── Chaotic Outer Reshanta countdown (weekly-auto additions) ───────────────────────────────────────────
+import { chaoticLeft } from "../domain/missions.ts";
+import { settleChaotic } from "./missions.ts";
+
+test("Chaotic's time left counts down while inside, from the game's last number", () => {
+  const kept = { msLeft: 3 * 3_600_000, atMs: NOW };
+  assert.equal(chaoticLeft(kept, null, NOW + 600_000), 3 * 3_600_000, "outside: it stays");
+  assert.equal(chaoticLeft(kept, NOW, NOW + 600_000), 3 * 3_600_000 - 600_000, "inside since the game said it");
+  assert.equal(chaoticLeft(kept, NOW - 60_000, NOW + 60_000), 3 * 3_600_000 - 60_000, "inside from before: from the game's time");
+  assert.equal(chaoticLeft(kept, NOW, NOW + 4 * 3_600_000), 0, "never below 0");
+  assert.equal(chaoticLeft(undefined, NOW, NOW), null);
+});
+
+test("leaving the map or closing the game keeps the time left", () => {
+  const { data, charId, name } = setup();
+  takeMissions(data, { ...none(), attempts: [att(13, null, null, "Main", 3 * 3_600_000)] }, charId, name, NOW);
+  assert.equal(settleChaotic(data, "Main", NOW, NOW + 11 * 60_000), true);
+  assert.deepEqual(data.missionMarks.Main.attempts!["13"], { msLeft: 3 * 3_600_000 - 11 * 60_000, atMs: NOW + 11 * 60_000 });
+  assert.equal(settleChaotic(data, "Nobody", NOW, NOW + 1), false);
+});

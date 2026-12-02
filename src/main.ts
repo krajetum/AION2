@@ -7,9 +7,9 @@ import { allDone } from "./domain/tasks.ts";
 import { CADENCES } from "./domain/types.ts";
 import { charFor, eventsFrom, SUGGEST_MS, type MeterEvent } from "./domain/triggers.ts";
 import { autoTick } from "./app/auto.ts";
-import { takeMissions } from "./app/missions.ts";
+import { settleChaotic, takeMissions } from "./app/missions.ts";
 import { takeSeasonMissions } from "./app/season.ts";
-import { KINA_TASK } from "./domain/missions.ts";
+import { CHAOTIC_MAP, KINA_TASK } from "./domain/missions.ts";
 import type { Task } from "./domain/types.ts";
 import { RESET_CONFIG as C } from "./config.ts";
 import { checkNotifications, type Toast } from "./app/notifications.ts";
@@ -125,6 +125,7 @@ async function main() {
       live.track = { ...sampleTrack(track, latest.fight) };
       autoTrack(eventsFrom(last, latest, Date.now()), latest);
       gameMissions(latest);
+      chaoticClock(latest);
       // Entering the game or another character: the shared redeem codes still to use, and who gets the rewards.
       if (!latest.demo) remindCodes(latest.profile?.name);
       // The mascot lives your PvP with you: a cheer for a kill of yours, a sulk when you die (nothing from the first update).
@@ -218,6 +219,19 @@ function gameMissions(u: MeterUpdate) {
   if (cap && !ticked.some((t) => t.id === KINA_TASK) && s.channels.auto?.on && !(s.mutedUntil > Date.now()))
     toast(s, "Kina cap reached", `${u.profile?.name}: 1,000,000 Kina from mobs today`, ["auto", "check"]);
   return ticked;
+}
+
+/** Chaotic Outer Reshanta's time left counts down while the character is in it with the game running (the player's wish,
+ *  2026-12-02): leaving the map or the game closing keeps what is left; the game's next number (on entering) starts it again. */
+function chaoticClock(u: MeterUpdate) {
+  const char = u.demo ? undefined : charFor(ui.data.characters, u.profile?.name);
+  const inside = !!char && u.status === "connected" && u.position?.mapId === CHAOTIC_MAP;
+  const now = Date.now(), c = ui.chaotic;
+  if (c && (!inside || c.name !== char!.name)) {
+    if (settleChaotic(ui.data, c.name, c.since, now)) save();
+    ui.chaotic = null;
+  }
+  if (inside && !ui.chaotic) ui.chaotic = { name: char!.name, since: now };
 }
 
 /** Runs ticks the game made for a character and says them: a toast, the status line with Ctrl+Z, the party for a finished list. */
