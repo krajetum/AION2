@@ -51,9 +51,11 @@ export function setTaskEnabled(data: AppData, id: string, on: boolean) { findTas
 export function setTaskMinutes(data: AppData, id: string, v: string) {
   findTask(data, id).minutes = Math.max(0.5, Math.min(600, Math.round(+v * 2) / 2 || DEFAULT_MINUTES));
 }
-/** Planner priority: 1 low · 2 normal · 3 high. */
+/** Priority: 1 Optional · 2 Recommended · 3 Must; "" = none (the Planner then counts it as Recommended). */
 export function setTaskPriority(data: AppData, id: string, v: string) {
-  findTask(data, id).priority = Math.max(1, Math.min(3, +v || DEFAULT_PRIORITY));
+  const t = findTask(data, id);
+  if (v === "") delete t.priority;
+  else t.priority = Math.max(1, Math.min(3, +v || DEFAULT_PRIORITY));
 }
 
 /** A trigger that ticks the task when the meter sees it (once each). */

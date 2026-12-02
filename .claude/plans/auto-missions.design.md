@@ -275,7 +275,7 @@ export const PRIO = ["Optional", "Recommended", "Must"]; // format.ts, priority 
 **Tests:** `save-file.test.ts` "seed v6 sets the listed priorities where unset, a player's choice stays", "goal priority clamped 1-3 on
 load"; `app/tasks.test.ts` "a goal's priority kept, and across a goals edit"; browser: badges (Optional dimmed), Edit tasks selects, Planner.
 - [x] **T7.1** seed priorities + `Goal.priority` + normalize + `setGoalPriority` + `setTaskGoals` — `seed.ts`, `types.ts`, `save-file.ts`, `app/tasks.ts` — npm
-- [ ] **T7.2** badges + selects — `TaskRow.svelte`, `EditRow.svelte`, `format.ts`, `Planner.svelte` — browser
+- [x] **T7.2** badges + selects — `TaskRow.svelte`, `EditRow.svelte`, `format.ts`, `Planner.svelte` — browser
 
 ## Deferred (part 2)
 - Morph Odyle Energy ticked by the game: needs a recording of a Morph craft (see Open questions).

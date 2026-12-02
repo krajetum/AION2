@@ -15,7 +15,7 @@
   import { RESET_CONFIG } from "../../config.ts";
   import { DUTY_TASK, itemName, KINA_CAP, KINA_TASK, kinaToday } from "../../domain/missions.ts";
   import { lastBoundary } from "../../domain/time.ts";
-  import { num } from "../format.ts";
+  import { num, PRIO, PRIO_CLASS } from "../format.ts";
 
   let { t, hint = "" }: { t: Task; hint?: string } = $props();
 
@@ -47,9 +47,10 @@
 <div class="flex flex-wrap items-center gap-3 border-b py-2.5 last:border-0">
   <label class="flex min-w-0 flex-[1_1_240px] cursor-pointer items-center gap-3">
     <Checkbox bind:ref={box} checked={done} onCheckedChange={toggle} />
-    <span class="flex min-w-0 flex-col"><span class="font-medium break-words transition-colors {done ? 'text-hps' : ''}">{t.name}{#if done}<Badge variant="secondary" class="ml-2 text-hps">Done</Badge>{/if}</span>
+    <span class="flex min-w-0 flex-col"><span class="font-medium break-words transition-colors {done ? 'text-hps' : ''}">{t.name}{#if t.priority}<Badge variant="outline" class="ml-2 {PRIO_CLASS[t.priority - 1]}">{PRIO[t.priority - 1]}</Badge>{/if}{#if done}<Badge variant="secondary" class="ml-2 text-hps">Done</Badge>{/if}</span>
       {#if t.note}<small class="text-xs text-muted-foreground">{t.note}</small>{/if}{#if t.triggers?.length}<small class="text-xs text-muted-foreground">Auto: {t.triggers.map((x) => triggerLabel(x, ui.data.arena.maps)).join(" · ")}</small>{/if}{#if hint}<small class="text-xs text-muted-foreground">{hint}</small>{/if}{#if odyle}<small class="text-xs text-muted-foreground">In game: {odyle.basic} basic · {odyle.charged} charged</small>{/if}</span></label>
   {#if t.goals?.length}<div class="flex flex-wrap gap-3">{#each t.goals as g, i}{@const v = count(i)}{@const name = g.label ?? t.name}<div class="flex flex-col gap-1.5 text-xs {v >= g.target ? 'text-hps' : 'text-muted-foreground'}">
+      {#if g.priority}<Badge variant="outline" class="h-4 self-start px-1.5 text-[10px] {PRIO_CLASS[g.priority - 1]}">{PRIO[g.priority - 1]}</Badge>{/if}
       <div class="inline-flex h-8 items-center rounded-md border bg-secondary">{#if g.label}<span class="pl-2.5 pr-1">{g.label}</span>{/if}
         <Button variant="ghost" size="icon-sm" aria-label="Decrease {name}" onclick={() => step(i, -1)}>−</Button>
         <input data-slot="stepper-input" class="h-full w-12 bg-transparent text-right text-sm text-foreground tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
