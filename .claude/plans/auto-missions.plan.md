@@ -101,6 +101,17 @@ where the game itself says it.
   - Depends on: F1
 - [ ] **F5. Season missions** — after the season recording (not in this round: the player tests F1-F4 in beta first).
 
+- [ ] **F6. Follow the played character** (S) — a tick under the sidebar's Character select (the player, 2026-12-02 14:29: "Add"
+  then "Switch" by hand each time is annoying; ticks already go to the played character, only the view stays): when on, the view
+  switches to the character the game says you play (`App.svelte` `detected`, today offered only); a setting saved in `settings`.
+  - Acceptance (EARS):
+    - WHILE the tick is on WHEN the meter's profile names a character in the list THE app SHALL show that character's tasks.
+    - WHILE the tick is on WHEN the played character is not in the list THE app SHALL offer "Add" as today (never adds silently).
+    - WHILE the tick is off THE app SHALL offer "Switch" as today.
+  - Where: `domain/types.ts` / `save-file.ts` (setting, default off), `ui/App.svelte` (tick + effect).
+  - Tests: an `npm test` case on the setting's default / normalize; browser check of the tick and the switch with the demo meter.
+  - Depends on: none
+
 ## Deferred
 - **D1. A duties panel** (today's board with progress and rewards) · Why later: the player wants the ×5 task only · Revisit when: a name table exists.
 
