@@ -60,14 +60,22 @@
   // The winter theme (1 December to 6 January): the palette in app.css follows `data-season` on <html>.
   const winter = $derived(s.winterTheme && winterActive(winterNow(ui.now)));
   // Halloween (25 October to 1 November): colours only.
-  const season = $derived(winter ? "winter" : s.halloween && halloweenActive(winterNow(ui.now)) ? "halloween" : "");
+  // Puurfect (settings.appTheme): the cat palette all year, over the seasons' colours, the class accent and the snow (the
+  // player's wish); the Advent calendar keeps its own check. Mirrored into localStorage for the overlay windows (main.ts overlay()).
+  const puurfect = $derived(s.appTheme === "puurfect");
+  $effect(() => {
+    if (puurfect) document.documentElement.dataset.theme = "puurfect";
+    else delete document.documentElement.dataset.theme;
+    try { localStorage.setItem("aion2-theme", s.appTheme); } catch { /* overlays keep the default look */ }
+  });
+  const season = $derived(puurfect ? "" : winter ? "winter" : s.halloween && halloweenActive(winterNow(ui.now)) ? "halloween" : "");
   $effect(() => {
     if (season) document.documentElement.dataset.season = season;
     else delete document.documentElement.dataset.season;
   });
   // The accent follows the class you play (its emblem's colour, domain/meter.ts): the action colour, its fill dark
   // enough for a white label, and the tint and ink of the tags. Over the season's palette; off = the tokens as they are.
-  const accent = $derived(s.classAccent ? classColor(ui.meter?.profile?.job ?? "") : "");
+  const accent = $derived(s.classAccent && !puurfect ? classColor(ui.meter?.profile?.job ?? "") : "");
   $effect(() => {
     const root = document.documentElement.style;
     const set = { "--primary": accent, "--primary-fill": `color-mix(in srgb, ${accent} 55%, #000)`,
@@ -283,7 +291,7 @@
     </details>{/if}
   </aside>
 </div>
-{#if winter && s.snow}<Winter />{/if}
+{#if winter && s.snow && !puurfect}<Winter />{/if}
 {#if s.celebrate}<Confetti />{/if}
 <Mascot />
 <Palette bind:this={palette} />

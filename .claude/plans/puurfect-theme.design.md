@@ -99,7 +99,7 @@ const accent = $derived(s.classAccent && !puurfect ? classColor(…) : ""); // e
 `--star` / `--primary-ink` live in `style.css`'s `:root` (the `legacy` layer); the unlayered block in `app.css` wins (checked in review). `localStorage` access is wrapped in try/catch like `WIDE_KEY`; `html` = `document.documentElement`.
 
 **Errors & edge cases:**
-- Winter season + Puurfect: `winter` stays true for `Winter.svelte` (snow, `settings.snow`) and Home's Advent calendar (their own `winterActive` checks). Only `data-season` is skipped, so the aurora and frost (`style.css` `[data-season="winter"]`) are off.
+- Winter season + Puurfect: Home's Advent calendar keeps its own `winterActive` check. `data-season` is skipped, so the aurora and frost (`style.css` `[data-season="winter"]`) are off, and `Winter.svelte` (snow + New Year fireworks) is not mounted (`winter && s.snow && !puurfect`); the Settings snow switch is disabled while Puurfect is on.
 - Class accent on + Puurfect: the inline `--primary` properties are removed (the existing effect's `removeProperty` branch).
 - Reduced motion: no animations are added.
 
@@ -109,7 +109,7 @@ const accent = $derived(s.classAccent && !puurfect ? classColor(…) : ""); // e
 - Contrast ≥ 4.5:1 → checked at design time (white/fill 5.12, muted/bg 9.83, muted/card 9.16, faint/card 6.35) plus `--primary-foreground` on `--primary` (dark brown on caramel ≈ 9:1; white would be 2.1:1), re-checked from computed values in T2.1; `design.test.ts` passes (raw colours only in token blocks).
 
 **Tasks**
-- [ ] **T2.1** Token block in `app.css` + `App.svelte` derivations (theme attribute, season skip, accent skip, localStorage mirror) — files: `src/app.css`, `src/ui/App.svelte` — proves: `npm test` (design.test), UI check with screenshots of Home, DPS and Settings (Default vs Puurfect, and Puurfect in `?season=winter&day=12`).
+- [x] **T2.1** Token block in `app.css` + `App.svelte` derivations (theme attribute, season skip, accent skip, localStorage mirror) — files: `src/app.css`, `src/ui/App.svelte` — proves: `npm test` (design.test), UI check with screenshots of Home, DPS and Settings (Default vs Puurfect, and Puurfect in `?season=winter&day=12`).
 
 ### F3. Palette on the overlays
 **Interfaces**
@@ -244,7 +244,10 @@ Files: `public/sounds/puurfect/<name>.wav|mp3`, names from the plan's recording 
 - A four-legged cat at 48 px reads poorly → the player reviews the `--preview` GIF before T5.3; adjust in the script.
 
 ## Plan changes
-None.
+See Build changes.
+
+## Build changes
+- 2026-12-03 · T2.1 · No snow (nor New Year fireworks, same component and switch) while Puurfect is on; the Settings snow switch disabled; hint says so · the player's request during the build ("remove the snow when there is the new theme").
 
 ## Open questions
 - Which recordings the player provides (T6.1 waits for at least one file).

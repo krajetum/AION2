@@ -84,6 +84,21 @@
   --season-glow: linear-gradient(172deg, rgb(255 140 40 / .10), rgb(150 80 220 / .08) 30%, transparent 60%);
 }
 
+/* Puurfect (settings.appTheme, data-theme set in App.svelte and overlay() in main.ts): Calico night. Warm dark brown,
+   caramel primary with a dark label, cream text, a pink-nose star. After the seasons: it wins (no data-season is set anyway). */
+:root[data-theme="puurfect"] {
+  --background: #17110d; --card: #211812; --popover: #241a14; --sidebar: #1b140f;
+  --secondary: #2c2119; --muted: #281e17; --accent: #33271e; --sidebar-accent: #2c2119;
+  --border: #352a21; --input: #4a3a2d; --sidebar-border: #2c2119;
+  --foreground: #f6ece0; --card-foreground: #f6ece0; --popover-foreground: #f6ece0; --sidebar-foreground: #e3d6c6;
+  --secondary-foreground: #f6ece0; --accent-foreground: #f6ece0; --sidebar-accent-foreground: #f6ece0;
+  --muted-foreground: #cbb9a6; --faint-foreground: #ac9985;
+  --primary: #f0a35e; --primary-fill: #a65a1c; --ring: #f0a35e; --sidebar-primary: #f0a35e; --sidebar-ring: #f0a35e;
+  --primary-foreground: #17110d; --sidebar-primary-foreground: #17110d;
+  --primary-ink: #fff;
+  --star: #ff9fb5;
+}
+
 @theme inline {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);

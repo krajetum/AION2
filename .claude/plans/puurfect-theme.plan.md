@@ -25,7 +25,7 @@ The player wants a cat-inspired theme, "Puurfect", for the companion. It has two
   - Activation: a Settings pick (Display), always on, not by date.
   - Graphics: the cat palette + decorations + a cat mascot. No ambient effect.
   - Palette: "Calico night": warm dark brown, caramel/orange primary, cream text, pink-nose accent.
-  - Versus seasons: Puurfect wins the colours. Winter's snow (`settings.snow`) and the Advent calendar still work; the Winter/Halloween palettes and the winter aurora/frost do not apply while Puurfect is on.
+  - Versus seasons: Puurfect wins the colours. The Advent calendar still works; the Winter/Halloween palettes, the winter aurora/frost and the snow (with the New Year fireworks, the same switch) do not apply while Puurfect is on (the player's wish, 2026-12-03, during the build).
   - Decorations: paw prints on the sidebar, cat ears on Panel cards / the active nav item. No yarn progress bar, no paw cursor.
   - Mascot: one calico cat replaces the class mascot, with Daeva wings by faction (white Elyos / black Asmodian; white when unknown). Shown always, even out of game (still behind `settings.mascot`). It does every `ANIMS` animation.
   - Class accent: ignored while Puurfect is on.
@@ -47,7 +47,7 @@ Ordered: implement top to bottom.
   - Acceptance (EARS):
     - WHILE `appTheme` is "puurfect" THE main window SHALL use the Puurfect tokens (background, card, sidebar, border, foreground, muted, primary / primary-fill, ring, gold/star accent pink-nose) and SHALL NOT set `data-season`.
     - WHILE `appTheme` is "puurfect" THE class accent SHALL NOT override `--primary`.
-    - WHILE `appTheme` is "puurfect" in Winter THE snow (`settings.snow`) and the Advent calendar SHALL still work.
+    - WHILE `appTheme` is "puurfect" in Winter THE Advent calendar SHALL still work, and THE snow (and New Year fireworks) SHALL NOT show.
     - THE primary fill SHALL carry a white label at ≥ 4.5:1 contrast, and the muted text on the background SHALL be ≥ 4.5:1.
   - Where: `src/app.css` (a new `:root[data-theme="puurfect"]` block), `ui/App.svelte` (the season / accent derivations).
   - Tests: `design.test.ts` still passes (raw colours only in token blocks); UI check in the browser pane (`web-ui`), screenshots of Home, DPS and Settings in Default vs Puurfect, and in Puurfect with `?season=winter` (snow shown, colours Puurfect).
