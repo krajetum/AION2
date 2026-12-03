@@ -289,21 +289,27 @@ function overlay(page: typeof Overlay) {
   mount(EditFrame, { target: frame, props: { label: location.hash.slice(1) } });
   // Background opacity from Settings (the window itself is transparent).
   onOpacity((o) => document.documentElement.style.setProperty("--ov-alpha", `${o}%`));
-  // The app theme (Puurfect): the main window mirrors settings.appTheme into localStorage (App.svelte); colours only.
+  followTheme();
+}
+
+// The app theme (Puurfect) in a window without the save file (overlays, the HUD panel): the main window mirrors
+// settings.appTheme into localStorage (App.svelte), followed live through the `storage` event; colours only.
+function followTheme() {
   const html = document.documentElement;
-  const applyTheme = () => {
+  const apply = () => {
     let t: string | null = null;
     try { t = localStorage.getItem("aion2-theme"); } catch { /* default look */ }
     if (t === "puurfect") html.dataset.theme = t; else delete html.dataset.theme;
   };
-  applyTheme();
-  addEventListener("storage", (e) => { if (e.key === "aion2-theme") applyTheme(); });
+  apply();
+  addEventListener("storage", (e) => { if (e.key === "aion2-theme") apply(); });
 }
 
 // The "Edit overlays" panel: its own card on a transparent window.
 function hudPanel() {
   for (const el of [document.documentElement, document.body]) el.style.background = "transparent";
   app.textContent = "";
+  followTheme();
   mount(HudPanel, { target: app });
 }
 

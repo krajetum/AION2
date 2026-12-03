@@ -285,7 +285,8 @@
     .side .tab .count { display: none; }
     .side .tab .badge { position: absolute; top: 0; right: 0; min-width: 16px; line-height: 16px; padding: 0 4px; }
     main { padding: 0 16px 40px; }
-    .topbar { margin: 0 -16px 16px; padding: 0 16px; grid-template-columns: minmax(0, 1fr) auto; }
-    .search-btn { grid-column: 1; }
+    .topbar { margin: 0 -16px 16px; padding: 0 16px; grid-template-columns: auto minmax(0, 1fr) auto; }
+    .search-btn { grid-column: 2; }
+    .patreon-btn span { display: none; }
   }
 }

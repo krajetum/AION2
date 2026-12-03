@@ -35,7 +35,6 @@
   let anim = $state<Anim>("idle"), frame = $state(0), hop = $state(0), shake = $state(0);
   let animStart = 0;
   // Where the frame is in its sheet (px) and how big the sheet is drawn: the cat's 32 px cells at 3x fill SIZE.
-  const cell = $derived(puurfect ? catCell(anim, frame) : [frame, ANIMS[anim].row]);
   const sheetSize = $derived(puurfect ? `${CAT.cols * SIZE}px ${CAT.rowFrames.length * SIZE}px` : `${SHEET_COLS * SIZE}px ${sheetRows(winter) * SIZE}px`);
   // The cat has no thrown frames: its curled frame, turned a quarter each frame.
   const turn = $derived(puurfect && anim === "thrown" ? ` rotate(${-90 * frame}deg)` : "");
@@ -44,6 +43,7 @@
   let festFrame = $state(0), snowmanFrame = $state(0);
   const extraFrame = (name: keyof typeof EXTRAS, ms: number) => Math.floor(ms / 1000 * EXTRAS[name].fps) % EXTRAS[name].frames;
   let sleeping = $state(false), lastInput = Date.now(); // the last pointer move or key in the companion's window
+  const cell = $derived(puurfect ? (sleeping ? catCell("sad", 3) : catCell(anim, frame)) : [frame, ANIMS[anim].row]);
   const awake = () => { lastInput = Date.now(); };
 
   // Winter snowballs: the snow on it, the balls in flight (the player's at it, its own back) and how they are drawn.

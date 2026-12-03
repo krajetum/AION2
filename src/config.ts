@@ -46,10 +46,10 @@ export const RAID_PLAN = {
   ],
 };
 
-/** The crowd Worker (server/): shared boss timers and cube spots.
- *  `VITE_CROWD_URL=http://localhost:8787 npm run dev` points the browser preview at `wrangler dev`. */
 /** The app's Patreon page: the top bar's Patreon button and the Credits page. */
 export const PATREON_URL = "https://www.patreon.com/krajetum/join";
+/** The crowd Worker (server/): shared boss timers and cube spots.
+ *  `VITE_CROWD_URL=http://localhost:8787 npm run dev` points the browser preview at `wrangler dev`. */
 export const CROWD_URL = "https://aion2-companion.krajetum.workers.dev";
 
 /** Sentry crash reports (infra/sentry.ts), sent only when the player turns them on in Settings.
