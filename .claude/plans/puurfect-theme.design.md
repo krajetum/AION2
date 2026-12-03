@@ -1,6 +1,6 @@
 # Puurfect theme (cats): design
 
-Status: building · Plan: puurfect-theme.plan.md · Designed: 2026-12-03
+Status: built · Plan: puurfect-theme.plan.md · Designed: 2026-12-03
 
 ## Overview
 A new setting, `settings.appTheme` ("default" | "puurfect"), picked in Settings › Display › Themes. While it is "puurfect":

@@ -1,6 +1,6 @@
 # Puurfect theme (cats)
 
-Status: designed · Type: feature · Planned: 2026-12-03 · Design: puurfect-theme.design.md
+Status: built · Type: feature · Planned: 2026-12-03 · Design: puurfect-theme.design.md
 
 ## Problem
 The player wants a cat-inspired theme, "Puurfect", for the companion. It has two parts: a visual theme (colours, decorations, a cat mascot) picked in Settings and usable any day of the year, and a Puurfect sound theme of cat sounds the player records.
