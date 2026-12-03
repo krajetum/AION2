@@ -3,7 +3,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { NativeSelect, NativeSelectOption } from "$lib/components/ui/native-select/index.js";
-  import { EVENTS, RESET_CONFIG as C } from "../config.ts";
+  import { EVENTS, PATREON_URL, RESET_CONFIG as C } from "../config.ts";
   import { activePlan, planLeft } from "../app/planner.ts";
   import { addCharacter } from "../app/characters.ts";
   import { addTrigger } from "../app/tasks.ts";
@@ -43,6 +43,7 @@
   import Settings from "./pages/Settings.svelte";
   import Wiki from "./pages/Wiki.svelte";
   import Trophies from "./pages/Trophies.svelte";
+  import Credits from "./pages/Credits.svelte";
   import Spark from "./parts/Spark.svelte";
   import { tally, trophies } from "../domain/trophies.ts";
   import TaskList from "./pages/TaskList.svelte";
@@ -60,14 +61,22 @@
   // The winter theme (1 December to 6 January): the palette in app.css follows `data-season` on <html>.
   const winter = $derived(s.winterTheme && winterActive(winterNow(ui.now)));
   // Halloween (25 October to 1 November): colours only.
-  const season = $derived(winter ? "winter" : s.halloween && halloweenActive(winterNow(ui.now)) ? "halloween" : "");
+  // Puurfect (settings.appTheme): the cat palette all year, over the seasons' colours, the class accent and the snow (the
+  // player's wish); the Advent calendar keeps its own check. Mirrored into localStorage for the overlay windows (main.ts overlay()).
+  const puurfect = $derived(s.appTheme === "puurfect");
+  $effect(() => {
+    if (puurfect) document.documentElement.dataset.theme = "puurfect";
+    else delete document.documentElement.dataset.theme;
+    try { localStorage.setItem("aion2-theme", s.appTheme); } catch { /* overlays keep the default look */ }
+  });
+  const season = $derived(puurfect ? "" : winter ? "winter" : s.halloween && halloweenActive(winterNow(ui.now)) ? "halloween" : "");
   $effect(() => {
     if (season) document.documentElement.dataset.season = season;
     else delete document.documentElement.dataset.season;
   });
   // The accent follows the class you play (its emblem's colour, domain/meter.ts): the action colour, its fill dark
   // enough for a white label, and the tint and ink of the tags. Over the season's palette; off = the tokens as they are.
-  const accent = $derived(s.classAccent ? classColor(ui.meter?.profile?.job ?? "") : "");
+  const accent = $derived(s.classAccent && !puurfect ? classColor(ui.meter?.profile?.job ?? "") : "");
   $effect(() => {
     const root = document.documentElement.style;
     const set = { "--primary": accent, "--primary-fill": `color-mix(in srgb, ${accent} 55%, #000)`,
@@ -148,7 +157,7 @@
   }
 
   function badge(t: Tab) {
-    if (t === "home" || t === "settings" || t === "news" || t === "dps" || t === "wiki" || t === "enhance" || t === "players" || t === "guild") return "";
+    if (t === "home" || t === "settings" || t === "credits" || t === "news" || t === "dps" || t === "wiki" || t === "enhance" || t === "players" || t === "guild") return "";
     if (t === "trophies") { const n = tally(trophies(ui.data, ui.fights, ui.charId, hour, SEASON_FILE)); return `${n.earned}/${n.total}`; }
     if (t === "map") return ui.data.map.points.length ? num(ui.data.map.points.length) : "";
     if (t === "pets") {
@@ -216,13 +225,14 @@
     </details>{/each}
     {@render tab("wiki")}
     {@render tab("trophies")}
-    <div class="side-foot">{@render tab("news")}{@render tab("settings")}</div>
+    <div class="side-foot">{@render tab("news")}{@render tab("settings")}{@render tab("credits")}</div>
   </nav>
   {#snippet tab(t: Tab)}{@const b = badge(t)}{@const I = ICON[t]}<button class="tab" title={PAGE[t][0]} aria-current={t === ui.tab ? "page" : undefined} onclick={() => go(t)}>
     <I /><span class="lbl">{PAGE[t][0]}</span>{#if t === "news"}{#if unread}<span class="badge">{unread}</span>{/if}{:else if b}<span class="count">{b}</span>{/if}</button>{/snippet}
 
   <main>
     <header class="topbar">
+      <a class="patreon-btn" href={PATREON_URL} target="_blank" rel="noopener" title="Support the app on Patreon"><ICON.credits /><span>Patreon</span></a>
       <button class="search-btn" data-slot="search" title="Open a page, switch character or tick a task (Ctrl+K)" onclick={() => palette?.open()}>
         <ICON.search /><span>Go to a page, character or task…</span><kbd>Ctrl K</kbd></button>
       {#if meter}<span class="status-pill {meter}"><span class="dot"></span>{METER_TEXT[meter]}</span>{/if}
@@ -244,7 +254,7 @@
     {#each ui.data.news.filter((n) => !n.read && isImportant(n)) as n (n.gid)}<div class="banner info"><a href={n.url} target="_blank" rel="noopener" onclick={() => markRead(n.gid)}>{n.title}</a>
       <Button variant="ghost" size="icon-sm" aria-label="Dismiss" title="Dismiss" onclick={() => markRead(n.gid)}><ICON.close /></Button></div>{/each}
     <!-- A page fades in when it opens (not with "reduce motion"). -->
-    {#key ui.tab}<div in:fade={{ duration: still ? 0 : 120 }}>{#if ui.tab === "home"}<Home />{:else if ui.tab === "settings"}<Settings />{:else if ui.tab === "news"}<News />{:else if ui.tab === "season"}<Season />{:else if ui.tab === "crafting"}<Crafting />{:else if ui.tab === "enhance"}<Enhance />{:else if ui.tab === "dps"}<Dps />{:else if ui.tab === "fights"}<Fights />{:else if ui.tab === "arena"}<Arena />{:else if ui.tab === "players"}<Players />{:else if ui.tab === "guild"}<Guild />{:else if ui.tab === "bosses"}<Bosses />{:else if ui.tab === "map"}<MapPage />{:else if ui.tab === "pets"}<Pets />{:else if ui.tab === "plan"}<Planner />{:else if ui.tab === "wiki"}<Wiki />{:else if ui.tab === "trophies"}<Trophies />{:else}<TaskList cad={ui.tab} />{/if}</div>{/key}
+    {#key ui.tab}<div in:fade={{ duration: still ? 0 : 120 }}>{#if ui.tab === "home"}<Home />{:else if ui.tab === "settings"}<Settings />{:else if ui.tab === "news"}<News />{:else if ui.tab === "season"}<Season />{:else if ui.tab === "crafting"}<Crafting />{:else if ui.tab === "enhance"}<Enhance />{:else if ui.tab === "dps"}<Dps />{:else if ui.tab === "fights"}<Fights />{:else if ui.tab === "arena"}<Arena />{:else if ui.tab === "players"}<Players />{:else if ui.tab === "guild"}<Guild />{:else if ui.tab === "bosses"}<Bosses />{:else if ui.tab === "map"}<MapPage />{:else if ui.tab === "pets"}<Pets />{:else if ui.tab === "plan"}<Planner />{:else if ui.tab === "wiki"}<Wiki />{:else if ui.tab === "trophies"}<Trophies />{:else if ui.tab === "credits"}<Credits />{:else}<TaskList cad={ui.tab} />{/if}</div>{/key}
   </main>
 
   <aside class="inspector" aria-label="Timers">
@@ -283,7 +293,7 @@
     </details>{/if}
   </aside>
 </div>
-{#if winter && s.snow}<Winter />{/if}
+{#if winter && s.snow && !puurfect}<Winter />{/if}
 {#if s.celebrate}<Confetti />{/if}
 <Mascot />
 <Palette bind:this={palette} />

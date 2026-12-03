@@ -83,8 +83,12 @@ export interface Settings {
   snow: boolean;             // its falling snow and New Year fireworks
   halloween: boolean;        // the Halloween theme, 25 October to 1 November (colours only)
   classAccent: boolean;      // the accent colour follows the class you play (domain/meter.ts CLASS_COLORS)
+  appTheme: AppTheme;        // the app's look, picked in Settings › Display › Themes ("puurfect" = the cat theme)
   celebrate: boolean;        // confetti and the mascot's cheer when a list is finished or a personal best falls
 }
+
+/** A theme the player picks (not by date): "puurfect" = the cat theme. */
+export type AppTheme = "default" | "puurfect";
 
 /** One undo step: the progress of each touched task before the change (null = it had none). */
 export interface UndoEntry { charId: string; label: string; at: number; before: Record<string, Progress | null> }

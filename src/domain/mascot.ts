@@ -62,6 +62,31 @@ export function sheetFor(job: string, gender: Gender, serverId: number): string 
   return `${cls.toLowerCase()}-${gender}-${faction(serverId) === "Asmodian" ? "asmo" : "elyos"}`;
 }
 
+/** The Puurfect theme's cat: "Little Black Cat - Pixel Art Asset Pack" by Aichan_owo (itch.io), its sheet used as it is
+ *  (its licence allows no edits, so no wings and no baked effects): 462 x 766 px, cells 33 wide and 32 high (measured on the
+ *  file, 2026-12-03), one row per animation of the pack, frames from the left; `rowFrames` = each row's frame count, the
+ *  pack's list (Stand to Sit … Jump out the box); `dy` = px to show a row lower, so the standing cat's feet sit on one line
+ *  (the art drifts up to 2 px from row to row). Shown at 4x in a square box: the cells' last column is always empty. */
+export const CAT = { src: "little-black-cat", w: 33, h: 32, cols: 14, width: 462, height: 766,
+  rowFrames: [4, 4, 4, 5, 5, 5, 5, 4, 8, 4, 3, 7, 3, 7, 13, 6, 8, 3, 5, 3, 2, 4, 2, 5],
+  dy: [-1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, -1, -1, -1, -1, -1, -1, -1] } as const;
+const SIT = 1, SLEEP = 4, STAND = 6, EAT = 7, WALK = 8, STEALTH = 11, JUMP = 13, ATTACK = 14, LOOP_ATTACK = 15;
+const cells = (row: number, cols: number[]): [number, number][] => cols.map((c) => [c, row]);
+/** Each mascot animation → the pack's cells, as many as ANIMS' frames. thrown = the curled cat turned by the app.
+ *  The winter rows have none (the cat gets no winter look): idle's. */
+const CAT_FRAMES: Partial<Record<Anim, [number, number][]>> = {
+  idle: cells(STAND, [0, 1, 2, 3]), walk: cells(WALK, [0, 1, 3, 4, 5, 7]), shout: cells(ATTACK, [1, 2, 2, 1]),
+  happy: cells(EAT, [0, 1, 2, 3, 2, 1]), celebrate: cells(LOOP_ATTACK, [0, 1, 2, 3, 4, 5]), sad: cells(SLEEP, [0, 1, 2, 3]),
+  held: cells(JUMP, [5, 6, 5, 6]), thrown: cells(SLEEP, [0, 0, 0, 0]), dizzy: cells(SIT, [0, 1, 2, 3]), land: cells(JUMP, [2, 1, 0]),
+  rift: cells(STEALTH, [0, 2, 4, 6]), fight: cells(ATTACK, [1, 2, 3, 5, 7, 10]),
+};
+export const catCell = (anim: Anim, frame: number): [number, number] => { const f = CAT_FRAMES[anim] ?? CAT_FRAMES.idle!; return f[frame % f.length]; };
+/** The background-position (px) of a frame on the sheet drawn `scale` times its size. */
+export const catPos = (anim: Anim, frame: number, scale: number): [number, number] => {
+  const [col, row] = catCell(anim, frame);
+  return [0 - col * CAT.w * scale, (CAT.dy[row] - row * CAT.h) * scale];
+};
+
 // --- mood: what the app tells it ---------------------------------------------------------------------------------
 
 /** How long it shouts after an alert, and cheers or sulks after a cube is opened. */
