@@ -40,6 +40,9 @@
   import PlayerCompare from "../parts/PlayerCompare.svelte";
   import Kpi from "../parts/Kpi.svelte";
   import { ui } from "../state.svelte.ts";
+  import { act } from "../actions.ts";
+  import { charKey, isMine } from "../../domain/keep.ts";
+  import { setKeep } from "../../app/keep.ts";
 
   const REGION_NAMES: Record<string, string> = { eu: "Europe", nae: "NA East", naw: "NA West", la: "Latin America", as: "Asia" };
   const mine = ui.meter?.profile?.serverId ?? 0;
@@ -155,6 +158,14 @@
   // "Other": the next character opened from the search becomes the second side (kept when another one is opened).
   let pickingCompare = $state(false), compareFromOther = false;
   function pickOther() { pickingCompare = true; resultsOpen = true; compareError = ""; }
+  // Keep (Upgrades): only on the player's own characters; the lines kept on the item now in that slot.
+  const keepFor = (c: Found | null) => c && isMine(c.name, c.serverId, ui.data, me ? { name: me.name, serverId: me.serverId } : null) ? {
+    lines: (p: { slotName: string; name: string }) => {
+      const k = ui.data.keptLines[charKey(c.name, c.serverId)]?.[p.slotName];
+      return k && k.item === p.name ? k.lines : [];
+    },
+    toggle: (p: { slotName: string; name: string }, line: string) => act(() => setKeep(ui.data, c.name, c.serverId, p.slotName, p.name, line)),
+  } : undefined;
   const isMe = (c: Found | null) => !!c && !!me && c.serverId === me.serverId && c.name.toLowerCase() === me.name.toLowerCase();
   function compareWith(c: Found) {
     compareB?.dispose();
@@ -259,7 +270,7 @@
   {:else if tab === "skills"}
     <SkillsTab {sheet} {genus} mine={isMe(open)} />
   {:else if tab === "upgrades"}
-    <UpgradeCards up={sheet.upgrades} reading={sheet.reading} className={sheet.className} players={CARRY.players[sheet.className] ?? 0} source={CARRY} ranks={RANKS} />
+    <UpgradeCards up={sheet.upgrades} reading={sheet.reading} className={sheet.className} players={CARRY.players[sheet.className] ?? 0} source={CARRY} ranks={RANKS} keep={keepFor(open)} />
   {:else if tab === "dae"}
     {#if profile.boards?.length}<DaevanionBoards boards={profile.boards} read={sheet.boards} failed={sheet.boardsError} />{:else}<p class="hint">No Daevanion board read.</p>{/if}
   {:else if tab === "compare"}

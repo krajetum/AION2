@@ -27,7 +27,7 @@
 <div class="info">
   <div class="blk">
     <h4>What a line is worth</h4>
-    {#if ranked}<p>Your static's rank tables: <b>S = 100</b>, <b>A = 80</b>, <b>B = 60</b>, <b>C = 20</b>, a line the table doesn't list = 0. Inside one rank, 1 less for each line ranked above it (their order). Skill lines keep your best-in-slot choice and are worth B (the tables' "Main Passive"); a skill not in it = 0. Rings: Might S, Precision B, Attack B, and the class's best-in-slot ring skills A at any level (a level past 20 still scales); any other active skill on a ring is kept (it can't be drawn again, so it narrows the draw) but not aimed at.</p>
+    {#if ranked}<p>Your static's rank tables: <b>S = 100</b>, <b>A = 80</b>, <b>B = 60</b>, <b>C = 20</b>, a line the table doesn't list = 0. Inside one rank, 1 less for each line ranked above it (their order). Skill lines keep your best-in-slot choice and are worth B (the tables' "Main Passive"); a skill not in it = 0. Rings: Might S, Precision B, Attack B, and the class's best-in-slot ring skills A at any level (a level past 20 still scales); any other active skill on a ring is kept (it can't be drawn again, so it narrows the draw) but not aimed at. On your own characters a line you <b>Keep</b> counts as 100 and is never rerolled; take it back with × under the steps, or under "Already ideal".</p>
     {:else}<p>The share of top players of your class carrying the line on that slot (kisk.app); skill lines, their % in your best-in-slot list.</p>{/if}
     <p>A line worth less than <b>{KEEP}</b> is rerolled. What a reroll can land, in tiers: <b>Best</b> ≥ 90, <b>Good</b> ≥ 70, <b>Fine</b> ≥ {KEEP}.</p>
   </div>
