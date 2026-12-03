@@ -64,7 +64,7 @@ Ordered: implement top to bottom.
 
 - [ ] **F4. Decorations** (M): paw prints on the sidebar, cat ears on Panel cards and the active nav item; original CSS/SVG.
   - Acceptance (EARS):
-    - WHILE `appTheme` is "puurfect" THE sidebar SHALL show a faint paw-print pattern behind its links, and Panel cards and the active nav item SHALL show two small ears on their top edge.
+    - WHILE `appTheme` is "puurfect" THE sidebar SHALL show a faint paw-print pattern behind its links, and titled Panel cards SHALL show the player's two pink ears on their top corners; the menu SHALL show none (changed during the build, 2026-12-03).
     - THE decorations SHALL not take the pointer, cover text, or change layout (no shift in card size or position).
     - WHILE `appTheme` is "default" THE app SHALL look exactly as today.
   - Where: `src/app.css` `@layer components` (or the Panel component / the sidebar markup in `App.svelte`), inline SVG data URLs using token colours.
