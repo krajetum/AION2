@@ -7,7 +7,7 @@
   // today's Advent door, a sparkler at New Year, a snowman by it while it sleeps; a click throws a snowball at it and
   // every 5 hits cover it a bit more until it is a snowman, which it shakes off (or you do) and throws one back.
   import { ANIMS, animOf, asleep, arrived, countShakes, eventsNow, EXTRAS, flightMs, FRAME, frameAt, grab, hitSnow, incoming, layersOf, mood, newBody, noSnow,
-    outgoing, release, SHAKE_OFF_MS, SHAKES_DIZZY, CAT, catCell, sheetFor, sheetRows, SHEET_COLS, snowballAt, SNOWBALL_RELEASE_MS, snowStuck, snowTick, step,
+    outgoing, release, SHAKE_OFF_MS, SHAKES_DIZZY, CAT, catPos, sheetFor, sheetRows, SHEET_COLS, snowballAt, SNOWBALL_RELEASE_MS, snowStuck, snowTick, step,
     throwSnowball, throwVelocity, wakeCocoa, winterSheet, type Anim, type Body, type Sample, type Throw } from "../../domain/mascot.ts";
   import { newYearShow, winterOn } from "../../domain/holiday.ts";
   import { RESET_CONFIG } from "../../config.ts";
@@ -15,7 +15,7 @@
   import { ui } from "../state.svelte.ts";
   import { winterNow } from "../winter.ts";
 
-  const SCALE = 2, SIZE = FRAME * SCALE;
+  const SCALE = 2, CAT_SCALE = 4;
 
   // The stage is the window right of the sidebar (232 px, the 52 px icon rail when narrow: style.css), so the mascot
   // never stands on the page links.
@@ -30,12 +30,14 @@
   // The winter look: a different picture of the same mascot (switching it doesn't drop it in again).
   // The cat has no winter sheet or winter rows: no winter look, cocoa, skates or snowballs for it.
   const winter = $derived(!puurfect && winterOn(ui.data.settings.winterTheme, winterNow(ui.now)));
+  // Its box: a class mascot's 48 px frame at 2x, the cat's 32 px cell at 4x.
+  const SIZE = $derived(puurfect ? CAT.h * CAT_SCALE : FRAME * SCALE);
 
   let body = $state<Body | null>(null);
   let anim = $state<Anim>("idle"), frame = $state(0), hop = $state(0), shake = $state(0);
   let animStart = 0;
-  // Where the frame is in its sheet (px) and how big the sheet is drawn: the cat's 32 px cells at 3x fill SIZE.
-  const sheetSize = $derived(puurfect ? `${CAT.cols * SIZE}px ${CAT.rowFrames.length * SIZE}px` : `${SHEET_COLS * SIZE}px ${sheetRows(winter) * SIZE}px`);
+  // How big the sheet is drawn.
+  const sheetSize = $derived(puurfect ? `${CAT.width * CAT_SCALE}px ${CAT.height * CAT_SCALE}px` : `${SHEET_COLS * SIZE}px ${sheetRows(winter) * SIZE}px`);
   // The cat has no thrown frames: its curled frame, turned a quarter each frame.
   const turn = $derived(puurfect && anim === "thrown" ? ` rotate(${-90 * frame}deg)` : "");
   // The events (time zone math): once a second, not every frame.
@@ -43,7 +45,8 @@
   let festFrame = $state(0), snowmanFrame = $state(0);
   const extraFrame = (name: keyof typeof EXTRAS, ms: number) => Math.floor(ms / 1000 * EXTRAS[name].fps) % EXTRAS[name].frames;
   let sleeping = $state(false), lastInput = Date.now(); // the last pointer move or key in the companion's window
-  const cell = $derived(puurfect ? (sleeping ? catCell("sad", 3) : catCell(anim, frame)) : [frame, ANIMS[anim].row]);
+  // Where the frame is in its sheet (px).
+  const pos = $derived(puurfect ? catPos(sleeping ? "sad" : anim, sleeping ? 3 : frame, CAT_SCALE) : [-frame * SIZE, -ANIMS[anim].row * SIZE]);
   const awake = () => { lastInput = Date.now(); };
 
   // Winter snowballs: the snow on it, the balls in flight (the player's at it, its own back) and how they are drawn.
@@ -187,7 +190,7 @@
   <button class="mascot" aria-label="Mascot: drag it, throw it, shake it" title="" style:left="{body.x + shake}px" style:bottom="{body.y + hop}px"
     style:width="{SIZE}px" style:height="{SIZE}px" style:background-image="url(/mascots/{winterSheet(sheet, winter)}.png)"
     style:background-size={sheetSize}
-    style:background-position="-{cell[0] * SIZE}px -{cell[1] * SIZE}px" style:transform="scaleX({body.dir}){turn}"
+    style:background-position="{pos[0]}px {pos[1]}px" style:transform="scaleX({body.dir}){turn}"
     class:held={body.state === "held"} class:asleep={sleeping} onpointerdown={pointerdown} onpointermove={pointermove} onpointerup={pointerup} onpointercancel={pointerup}></button>
   {#if cover >= 0}{@render extra("snowcover", cover, body.x + shake, body.y + hop, body.dir)}{/if}
   {#each balls as ball, i (i)}{@render extra("snowball-fx", ball.frame, ball.x, ball.y, ball.dir)}{/each}

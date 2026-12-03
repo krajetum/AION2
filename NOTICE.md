@@ -43,7 +43,7 @@ It is distributed WITHOUT ANY WARRANTY; see `LICENSE` for the full text.
 
 - **Oreo, the Puurfect theme's cat** (`public/mascots/little-black-cat.png`): "Little Black Cat - Pixel Art Asset Pack" by
   Aichan_owo (https://aichan-owo.itch.io/little-black-cat-pixel-art-asset-pack). Credit: "Aichan_owo - itch.io".
-  The sheet is the pack's file unchanged (the app only scales it on screen). Excluded from this project's GPL-3.0 license:
+  The sheet is the pack's "Sprite Sheet Cat - Aichan_owo.png", byte for byte, renamed (the app only scales it on screen). Excluded from this project's GPL-3.0 license:
   its author's licence allows use in personal and commercial projects with credit, and forbids selling, redistributing
   or editing the files on their own, use with blockchain/crypto and training AI on them.
 
