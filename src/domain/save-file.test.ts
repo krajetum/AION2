@@ -153,6 +153,15 @@ test("seed v7: the run and key tasks get their weekly goals where they have none
   assert.equal(SEED_VERSION, 7);
 });
 
+test("save file: keptLines defaults to {} and is cleaned", () => {
+  assert.deepEqual(defaultData().keptLines, {});
+  const old = defaultData() as unknown as Record<string, unknown>;
+  delete old.keptLines;
+  assert.deepEqual(normalize(old).keptLines, {});
+  assert.deepEqual(normalize({ ...defaultData(), keptLines: { "a@1": { Ring1: { item: "X", lines: ["HP"] } }, bad: 1 } }).keptLines,
+    { "a@1": { Ring1: { item: "X", lines: ["HP"] } } });
+});
+
 test("save file: appTheme: old saves and junk values become default, puurfect is kept", () => {
   const theme = (appTheme?: unknown) => normalize({ tasks: [], characters: [{ id: "c", name: "Main" }], settings: { appTheme } }).settings.appTheme;
   assert.equal(theme("puurfect"), "puurfect");

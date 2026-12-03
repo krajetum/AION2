@@ -8,6 +8,7 @@ import type { Board, Equipment, Found, ItemDetail, Piece, Profile } from "../../
 import { bisLines, bisSlot, checkBis, type BisTable } from "../../domain/bis.ts";
 import type { RankFile } from "../../domain/reroll.ts";
 import { buildUpgrades, type Upgrades } from "../../domain/upgrades.ts";
+import { charKey } from "../../domain/keep.ts";
 import { boardOf, equipmentOf, itemOf, profileOf, within } from "../../infra/armory.ts";
 import { ui } from "../state.svelte.ts";
 
@@ -45,8 +46,11 @@ export class CharacterSheet {
     const read = this.all.filter((p) => this.details[p.slot] !== undefined || this.errors[p.slot] !== undefined).length;
     return this.eq && read < this.all.length ? { read, total: this.all.length } : null;
   });
+  // The kept lines are read inside the derived, so a Keep toggle (a change on ui.data's proxy) redraws the plans at once.
   readonly upgrades: Upgrades = $derived(buildUpgrades(this.eq, this.details, this.className,
-    { bis: BIS.classes, mine: ui.data.bis, carry: CARRY.classes, ranks: RANKS }));
+    { bis: BIS.classes, mine: ui.data.bis, carry: CARRY.classes, ranks: RANKS },
+    this.#kept()));
+  #kept() { return ui.data.keptLines?.[charKey(this.found.name, this.found.serverId)] ?? {}; }
   /** Best-in-slot lines the pieces have, of every piece's ideal lines. */
   readonly bisCount: { has: number; total: number } = $derived.by(() => {
     let has = 0, total = 0;
