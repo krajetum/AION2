@@ -20,9 +20,6 @@ export const ARCANA_POOL: Record<string, number> = { Arcana1: 22, Arcana2: 6, Ar
 export const TRANSMUTE = [{ fixed: 1, crystals: 5, kina: 2_000_000 }, { fixed: 2, crystals: 15, kina: 5_000_000 }];
 export const ARCANA_SKILLS = 4;
 export const ARCANA_LEVELS = 5;
-/** The level the main active skills are taken to. */
-export const SKILL_TARGET = 20;
-
 const choose = (n: number, k: number) => {
   if (k < 0 || k > n) return 0;
   let r = 1;
@@ -44,8 +41,9 @@ export const CRAFTED: Record<string, number> = { Arcana1: 2 };
 export interface ArcanaPlan {
   have: string[]; missing: string[]; pool: number;
   craft: boolean; // the Chalice: transmute with 2 picked; the others: farm one with the right skills
-  covered: string[]; // the list's actives at 20 or more without this arcana: not needed on it
-  wasted: { name: string; levels: number; why: "over" | "other" }[]; // levels on it that do nothing: an active past 20, or extra levels on a skill not wanted
+  // Extra levels on a skill the list doesn't want. Levels past 20 on a wanted skill are never wasted: they still scale and free other
+  // pieces for other lines (the player, 2026-12-03; until then they were, and every piece holding the skill saw itself as the surplus).
+  wasted: { name: string; levels: number }[];
   options: TransmuteOption[];
   levels: number | null; // chance the 5 random levels give the list's levels (+4 / +3 / +1 / +1), on an arcana with all of them
 }
@@ -71,8 +69,7 @@ export function arcanaPlan(slot: string, held: { name: string; level?: number | 
   const skills = held.map((h) => h.name), craft = slot in CRAFTED;
   const here = (name: string) => held.find((h) => h.name === name)?.level ?? 0;
   const list = ideal.slice(0, ARCANA_SKILLS).map((l) => l.stat);
-  const covered = list.filter((n) => totals[n] && !totals[n].passive && totals[n].level - here(n) >= SKILL_TARGET);
-  const want = list.filter((n) => !covered.includes(n));
+  const want = list;
   const levelOf = (l: { value?: string }) => Number(String(l.value ?? "").replace(/[^\d]/g, "")) || 0;
   const have = want.filter((s) => skills.includes(s)), missing = want.filter((s) => !skills.includes(s));
   const options: TransmuteOption[] = [];
@@ -90,10 +87,8 @@ export function arcanaPlan(slot: string, held: { name: string; level?: number | 
   }
   const levels = levelChance(ideal.map(levelOf));
   const wasted = held.flatMap((h): ArcanaPlan["wasted"] => {
-    const t = totals[h.name], l = h.level ?? 0;
-    if (!want.includes(h.name) && !covered.includes(h.name)) return l > 1 ? [{ name: h.name, levels: l - 1, why: "other" }] : [];
-    const over = t && !t.passive ? Math.min(l, t.level - SKILL_TARGET) : 0;
-    return over > 0 ? [{ name: h.name, levels: over, why: "over" }] : [];
+    const l = h.level ?? 0;
+    return !want.includes(h.name) && l > 1 ? [{ name: h.name, levels: l - 1 }] : [];
   });
-  return { have, missing, pool, craft, covered, wasted, options, levels };
+  return { have, missing, pool, craft, wasted, options, levels };
 }

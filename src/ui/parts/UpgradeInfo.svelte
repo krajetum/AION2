@@ -3,7 +3,7 @@
   import type { Piece } from "../../domain/armory.ts";
   import { bisSlot } from "../../domain/bis.ts";
   import { ADD_LINE, KEEP, REROLL_CHECKED, REROLL_POOLS, chanceOf, type PiecePlan } from "../../domain/reroll.ts";
-  import { ARCANA_LEVELS, ARCANA_POOL, SKILL_TARGET, TRANSMUTE, TRANSMUTE_CHECKED } from "../../domain/arcana.ts";
+  import { ARCANA_LEVELS, ARCANA_POOL, TRANSMUTE, TRANSMUTE_CHECKED } from "../../domain/arcana.ts";
 
   let { example, ranked, ranks, source, className, players }: {
     example: { p: Piece; plan: PiecePlan } | null; ranked: boolean;
@@ -27,7 +27,7 @@
 <div class="info">
   <div class="blk">
     <h4>What a line is worth</h4>
-    {#if ranked}<p>Your static's rank tables: <b>S = 100</b>, <b>A = 80</b>, <b>B = 60</b>, <b>C = 20</b>, a line the table doesn't list = 0. Inside one rank, 1 less for each line ranked above it (their order). Skill lines keep your best-in-slot choice and are worth B (the tables' "Main Passive"); a skill not in it = 0. Rings: Might S, Precision B, Attack B, and every active skill still under {SKILL_TARGET} (without the ring's own +1) A: a +1 on a skill already at {SKILL_TARGET} does nothing.</p>
+    {#if ranked}<p>Your static's rank tables: <b>S = 100</b>, <b>A = 80</b>, <b>B = 60</b>, <b>C = 20</b>, a line the table doesn't list = 0. Inside one rank, 1 less for each line ranked above it (their order). Skill lines keep your best-in-slot choice and are worth B (the tables' "Main Passive"); a skill not in it = 0. Rings: Might S, Precision B, Attack B, and the class's best-in-slot ring skills A at any level (a level past 20 still scales); any other active skill on a ring is kept (it can't be drawn again, so it narrows the draw) but not aimed at.</p>
     {:else}<p>The share of top players of your class carrying the line on that slot (kisk.app); skill lines, their % in your best-in-slot list.</p>{/if}
     <p>A line worth less than <b>{KEEP}</b> is rerolled. What a reroll can land, in tiers: <b>Best</b> ≥ 90, <b>Good</b> ≥ 70, <b>Fine</b> ≥ {KEEP}.</p>
   </div>
@@ -62,12 +62,12 @@
 
   <div class="blk">
     <h4>Arcana</h4>
-    <p>The main active skills go to level <b>{SKILL_TARGET}</b> (the profile's levels already hold every bonus), the main passives as high as they go. A skill already at {SKILL_TARGET} without this arcana (gear lines, the other arcana) isn't needed on it, so what to look for depends on what you have; the cards' skills are one example build. Levels past {SKILL_TARGET}, or extra levels on a skill not wanted, do nothing. Arcana can't be rerolled.</p>
+    <p>Every skill of the list is wanted on its arcana whatever its level: a level past 20 still scales and frees other pieces for other lines. Only extra levels on a skill the list doesn't want do nothing. The cards' skills are one example build. Arcana can't be rerolled.</p>
     <p>The Chalice is crafted with Transmute, its 2 main skills picked ({chalice.crystals} crystals + {chalice.kina.toLocaleString()} Kina), since one dropping with the right ones out of every skill of the class takes great luck; the others are farmed. A transmute draws the 4 skills again: the picked ones for sure, the other 2 from the {ARCANA_POOL.Arcana1 - 2} skills left, all equally likely, no repeats; it starts again at +0. From the game's Arcana window ({TRANSMUTE_CHECKED}). The chance that k of the g wanted ones come out among d drawn from n:</p>
     <p class="f">P(k) = C(g, k) × C(n − g, d − k) ÷ C(n, d)  (C = combinations)</p>
     <p>For the Templar's Chalice (n = 20, d = 2, g = 2): all 4 = 1 ÷ C(20, 2) = 1 ÷ 190 ≈ 0.5%; at least one more = 1 − C(18, 2) ÷ 190 ≈ 19%. "Better" = more wanted skills than the arcana has now. The golden ones (4 of 5-6 skills) are farmed. Each of the {ARCANA_LEVELS} enhance levels adds +1 to one of the 4 skills at random:</p>
     <p class="f">chance of the levels e₁ … e₄ (above +1) = 5! ÷ (e₁! e₂! e₃! e₄!) ÷ 4⁵   (+4/+3/+1/+1: 10 ÷ 1,024 ≈ 1%)</p>
-    <p>Order: the Chalice first, then the arcana missing the most skills. "Already good" at the end: pieces with nothing to reroll, arcana with every skill wanted and no level wasted, skills at {SKILL_TARGET}.</p>
+    <p>Order: the Chalice first, then the arcana missing the most skills. "Already good" at the end: pieces with nothing to reroll, arcana with every skill wanted and no level wasted.</p>
   </div>
 
   <div class="blk">
