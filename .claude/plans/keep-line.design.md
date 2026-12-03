@@ -1,6 +1,6 @@
 # Keep a line: design
 
-Status: ready for implementation · Plan: keep-line.plan.md · Designed: 2026-12-03
+Status: built · Plan: keep-line.plan.md · Designed: 2026-12-03
 
 ## Overview
 A small pure module `domain/keep.ts` holds the player's kept lines per character (name + server) and slot, tied to the item's name.
@@ -51,8 +51,8 @@ export function buildUpgrades(eq, details, className, t: Tables, kept: Record<st
 - the score never passes 100 → `src/domain/upgrades.test.ts` "a kept line never pushes the score past 100"
 
 **Tasks**
-- [ ] **T1.1** tests red — `src/domain/upgrades.test.ts`; `KeptSlot` / `KeptLines` types created here in `src/domain/keep.ts`
-- [ ] **T1.2** `planPiece(…, canAdd, true, kept)`, `buildUpgrades` `kept` — `src/domain/reroll.ts`, `src/domain/upgrades.ts`
+- [x] **T1.1** tests red — `src/domain/upgrades.test.ts`; `KeptSlot` / `KeptLines` types created here in `src/domain/keep.ts`
+- [x] **T1.2** `planPiece(…, canAdd, true, kept)`, `buildUpgrades` `kept` — `src/domain/reroll.ts`, `src/domain/upgrades.ts`
 
 ### F2. Saved per character
 **Interfaces**
@@ -70,8 +70,8 @@ export function setKeep(data: AppData, name: string, serverId: number, slotName:
 **Tests:** `src/domain/keep.test.ts` "toggle on and off", "another item starts over", "cleanKept drops bad entries", "isMine"; `src/domain/save-file.test.ts` "keptLines defaults to {}"; `src/app/keep.test.ts` "setKeep saves under the character's key".
 
 **Tasks**
-- [ ] **T2.1** tests red — `src/domain/keep.test.ts`, `save-file.test.ts`
-- [ ] **T2.2** `domain/keep.ts`, `types.ts`, `save-file.ts` (`defaultData` + `normalize` `cleanKept`), `app/keep.ts`
+- [x] **T2.1** tests red — `src/domain/keep.test.ts`, `save-file.test.ts`
+- [x] **T2.2** `domain/keep.ts`, `types.ts`, `save-file.ts` (`defaultData` + `normalize` `cleanKept`), `app/keep.ts`
 
 ### F3. The button
 **Interfaces:** `UpgradeCards` props + `kept?: { mine: boolean; lines: (slotName: string) => string[]; toggle: (slotName: string, item: string, line: string) => void }`; `Players.svelte` builds it from `isMine(open…)` and `setKeep` + `save`; `sheet.svelte.ts` passes `ui.data.keptLines[charKey(...)]` to `buildUpgrades`.
@@ -79,7 +79,10 @@ export function setKeep(data: AppData, name: string, serverId: number, slotName:
 **Tests:** browser pane (`web-ui`, Demo Alt = the demo profile): keep Ring2's Block → its step disappears at once, the piece moves to "Already ideal" with "Kept by you: … Block ×", × brings it back, a reload keeps it.
 
 **Tasks**
-- [ ] **T3.1** `sheet.svelte.ts`, `UpgradeCards.svelte`, `Players.svelte`; "How it's scored" one line; CLAUDE.md
+- [x] **T3.1** `sheet.svelte.ts`, `UpgradeCards.svelte`, `Players.svelte`; "How it's scored" one line; CLAUDE.md
+
+## Build changes
+- 2026-12-03, T3: Keep only on the steps (the lines marked to reroll), the plan's criterion narrowed (review); kept chips filtered by the piece's current lines.
 
 ## Risks
 - A kept weak line raises the piece's score → intended (the player's choice), said in "How it's scored".

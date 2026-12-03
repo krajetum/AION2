@@ -1,6 +1,6 @@
 # Keep a line: the player's own choice in Upgrades
 
-Status: designed · Design: keep-line.design.md · Type: feature · Planned: 2026-12-03
+Status: built · Design: keep-line.design.md · Type: feature · Planned: 2026-12-03
 
 ## Problem
 Players › Upgrades tells the player which lines to reroll by the static's ranks. A player who wants a line anyway (HP on a ring, a
@@ -38,7 +38,7 @@ want to do things their own way.
   - Depends on: F1
 - [ ] **F3. The button** (S) — on the opened card each line (step or kept) gets a Keep toggle, only for the player's own characters; kept lines show "Kept".
   - Acceptance (EARS):
-    - WHILE the opened character is one of the player's THE card SHALL show a Keep toggle on each line; otherwise none.
+    - WHILE the opened character is one of the player's THE card SHALL show a Keep toggle on each line marked to reroll, and an × on each kept line; otherwise none.
     - WHEN a line is kept THE card SHALL redraw from the new plan at once.
   - Where: `src/ui/parts/UpgradeCards.svelte`, `src/ui/pages/Players.svelte` (pass `mine`), `sheet.svelte.ts`
   - Tests: browser pane (`web-ui`, Demo Alt = the demo meter's character): keep the ring's Block, the step disappears.

@@ -26,7 +26,8 @@
   let { up, reading, className, players, source, ranks, keep }: { up: Upgrades; reading: { read: number; total: number } | null; className: string; players: number;
     source: { source: string; sourceUrl: string; captured: string }; ranks?: { tiers: Record<string, number>; source: string; captured: string };
     keep?: { lines: (p: Piece) => string[]; toggle: (p: Piece, line: string) => void } } = $props();
-  const keptOf = (p: Piece) => keep?.lines(p) ?? [];
+  // Only lines the piece still has: a kept line rerolled away in game drops out of the chips too (the plan already ignores it).
+  const keptOf = (x: GearPlan) => (keep?.lines(x.p) ?? []).filter((l) => x.lines.includes(l));
 
   // The lines it can land, in tiers: the static's S / A / B (worth 100 / 80 / 60, a skill line B, A on rings), or kisk's carry shares.
   const TIERS = [{ name: "Best", min: 90 }, { name: "Good", min: 70 }, { name: "Fine", min: KEEP }];
@@ -66,9 +67,9 @@
   const arcanaDoneTitle = (a: ArcanaItem) => `${a.p.name} · ${ARCANA_KINDS[a.slot] ?? "Arcana"} · every skill wanted, no level wasted: ${a.held.map((h) => `${h.name} +${h.level ?? "?"}`).join(", ")}`;
 </script>
 
-{#snippet keptRow(p: Piece)}{@const k = keptOf(p)}{#if keep && k.length}<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+{#snippet keptRow(x: GearPlan)}{@const k = keptOf(x)}{#if keep && k.length}<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
   <span class="text-xs text-muted-foreground">Kept by you:</span>
-  {#each k as l (l)}<button type="button" data-slot="chip" class="chip" title="Let {l} go: back to the ranks' plan" onclick={() => keep.toggle(p, l)}>{l}<small>×</small></button>{/each}
+  {#each k as l (l)}<button type="button" data-slot="chip" class="chip" title="Let {l} go: back to the ranks' plan" aria-label="Let {l} go" onclick={() => keep.toggle(x.p, l)}>{l}<small aria-hidden="true">×</small></button>{/each}
 </div>{/if}{/snippet}
 
 {#snippet icon(p: Piece)}{@const I = slotIcon(bisSlot(p.slotName))}<span class="relative grid size-8 shrink-0 place-items-center rounded-md bg-muted">
@@ -119,7 +120,7 @@
               <span class="flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums">{pct(s.chance)} a try{#if keep}<Button variant="ghost" size="sm" class="h-6 px-2 text-xs" title="Keep {s.line} on this piece: never rerolled, counted as a good line" onclick={() => keep.toggle(x.p, s.line)}><Pin class="size-3.5" />Keep</Button>{/if}</span>
             </li>{/each}
           </ol>{/if}
-          {@render keptRow(x.p)}
+          {@render keptRow(x)}
           {#if want.length}<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             <span class="text-xs text-muted-foreground">Lands any of:</span>
             {#each want as l (l.stat)}<span class="chip {tierOf(l.pct ?? 100).toLowerCase()}" title={why(l, x.ranked)}>{l.stat}{l.skill ? " +1" : ""}<small>{label(l, x.ranked)}</small></span>{/each}
@@ -170,7 +171,7 @@
     {#each up.done as x (x.p.slot)}<span title={doneTitle(x)} aria-label={doneTitle(x)}>{@render icon(x.p)}</span>{/each}
     {#each arcanaDone as a (a.p.slot)}<span title={arcanaDoneTitle(a)} aria-label={arcanaDoneTitle(a)}>{@render icon(a.p)}</span>{/each}
   </div>
-  {#each up.done.filter((x) => keptOf(x.p).length) as x (x.p.slot)}<div class="flex flex-wrap items-center gap-1.5 text-xs"><span class="text-muted-foreground">{x.p.name}</span>{@render keptRow(x.p)}</div>{/each}{/if}
+  {#each up.done.filter((x) => keptOf(x).length) as x (x.p.slot)}<div class="flex flex-wrap items-center gap-1.5 text-xs"><span class="text-muted-foreground">{x.p.name}</span>{@render keptRow(x)}</div>{/each}{/if}
 
   <p class="m-0 text-xs text-muted-foreground">{#if ranks}Lines ranked by {ranks.source} ({ranks.captured}); rings: Might S, Precision B, Attack B, the best-in-slot ring skills A at any level{:else}Lines worth top {className}s' shares: <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}){/if}</p>
 </div>
