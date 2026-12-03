@@ -70,7 +70,7 @@ UI: in Settings `sub === "themes"`, the Themes Panel's first row: `<label class=
 
 **Tasks**
 - [x] **T1.1** Test, then add `AppTheme` / `Settings.appTheme`, default + normalize — files: `domain/types.ts`, `domain/save-file.ts`, `domain/save-file.test.ts` — proves: the save-file test above.
-- [ ] **T1.2** "App theme" select in Settings › Display › Themes + hint sentence — files: `ui/pages/Settings.svelte` — proves: `npm run check`, UI check.
+- [x] **T1.2** "App theme" select in Settings › Display › Themes + hint sentence — files: `ui/pages/Settings.svelte` — proves: `npm run check`, UI check.
 
 ### F2. Calico night palette
 **Interfaces**

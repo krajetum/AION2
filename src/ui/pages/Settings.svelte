@@ -185,6 +185,9 @@
   </Panel>
 {:else if sub === "themes"}
   <Panel title="Themes">
+    <label class={ROW}><span>App theme</span><NativeSelect value={s.appTheme}
+      onchange={(e) => act(() => { s.appTheme = e.currentTarget.value === "puurfect" ? "puurfect" : "default"; })}>
+      <NativeSelectOption value="default">Default</NativeSelectOption><NativeSelectOption value="puurfect">Puurfect (cats)</NativeSelectOption></NativeSelect></label>
     {@render toggle("Accent colour of the class you play", s.classAccent, (on) => { s.classAccent = on; })}
     {@render toggle("Halloween theme (25 Oct – 1 Nov)", s.halloween, (on) => { s.halloween = on; })}
     {@render toggle("Winter theme and Advent calendar (1 Dec – 6 Jan)", s.winterTheme, (on) => { s.winterTheme = on; })}
@@ -192,7 +195,8 @@
     <p class="hint">From 1 December to 6 January the app dresses for winter: a night-blue palette, an aurora on the sidebar, an Advent
       calendar on Home with a Christmas cracker joke behind each door, snow piling up along the bottom of the window and fireworks
       at midnight on New Year's Eve. "Reduce motion" in Windows stops the snow and fireworks. The class accent takes the colour of
-      your class's emblem once the game says who you play; Halloween is a week of dusk purple and pumpkin orange.</p>
+      your class's emblem once the game says who you play; Halloween is a week of dusk purple and pumpkin orange.
+      Puurfect, a cat theme, replaces the seasonal colours and the class accent all year; snow and the Advent calendar stay.</p>
   </Panel>
 {:else if sub === "windows"}
   <Panel title="Overlays">
