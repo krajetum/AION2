@@ -130,7 +130,7 @@ Overlays already use the legacy aliases (`--ground`, `--surface`, `--gold`), whi
 - THE overlays SHALL get no ears or paw prints → same check, visual.
 
 **Tasks**
-- [ ] **T3.1** `applyTheme` + `storage` listener in `overlay()` — files: `src/main.ts` — proves: `npx tsc --noEmit`.
+- [x] **T3.1** `applyTheme` + `storage` listener in `overlay()` — files: `src/main.ts` — proves: `npx tsc --noEmit`.
 - [ ] **T3.2** Live check in the desktop app (ADR-1's fallback if `storage` doesn't cross windows) — files: none or `src/main.ts` — proves: the tauri dev check above.
 
 ### F4. Decorations

@@ -289,6 +289,15 @@ function overlay(page: typeof Overlay) {
   mount(EditFrame, { target: frame, props: { label: location.hash.slice(1) } });
   // Background opacity from Settings (the window itself is transparent).
   onOpacity((o) => document.documentElement.style.setProperty("--ov-alpha", `${o}%`));
+  // The app theme (Puurfect): the main window mirrors settings.appTheme into localStorage (App.svelte); colours only.
+  const html = document.documentElement;
+  const applyTheme = () => {
+    let t: string | null = null;
+    try { t = localStorage.getItem("aion2-theme"); } catch { /* default look */ }
+    if (t === "puurfect") html.dataset.theme = t; else delete html.dataset.theme;
+  };
+  applyTheme();
+  addEventListener("storage", (e) => { if (e.key === "aion2-theme") applyTheme(); });
 }
 
 // The "Edit overlays" panel: its own card on a transparent window.
