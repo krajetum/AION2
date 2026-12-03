@@ -25,16 +25,15 @@ test("golden arcana: farmed, no transmute", () => {
   assert.deepEqual(parch.missing, ["Judgment", "Punishment", "Annihilate"]);
 });
 
-test("actives at 20 elsewhere aren't wanted here; levels past 20 or on skills not wanted are wasted", () => {
-  // Randronirk 2026-11-27: Judgment 21 = 14 + Chalice 2 + Parchment 4 + ring 1.
+test("levels past 20 are never wasted; extra levels on skills not wanted are", () => {
+  // Randronirk 2026-11-27: Judgment 21 = 14 + Chalice 2 + Parchment 4 + ring 1. Past 20 still scales (the player, 2026-12-03).
   const totals = { Judgment: { level: 21, passive: false }, "Vicious Strike": { level: 15, passive: false }, Fury: { level: 18, passive: true }, "Impact Hit": { level: 17, passive: true } };
   const chalice = arcanaPlan("Arcana1", [{ name: "Judgment", level: 2 }, { name: "Punishment", level: 2 }, { name: "Pummel", level: 2 }, { name: "Poach", level: 3 }], TEMPLAR_CHALICE, totals)!;
-  assert.deepEqual(chalice.covered, []); // 21 - 2 = 19: still needed here
-  assert.deepEqual(chalice.wasted.map((w) => [w.name, w.levels, w.why]), [["Judgment", 1, "over"], ["Punishment", 1, "other"], ["Pummel", 1, "other"], ["Poach", 2, "other"]]);
+  assert.deepEqual(chalice.wasted, [{ name: "Punishment", levels: 1 }, { name: "Pummel", levels: 1 }, { name: "Poach", levels: 2 }]);
   const parch = arcanaPlan("Arcana2", [{ name: "Judgment", level: 4 }], [{ stat: "Judgment" }, { stat: "Vicious Strike" }], { Judgment: { level: 24, passive: false } })!;
-  assert.deepEqual(parch.covered, ["Judgment"]);
+  assert.deepEqual(parch.have, ["Judgment"]);
   assert.deepEqual(parch.missing, ["Vicious Strike"]);
-  assert.deepEqual(parch.wasted, [{ name: "Judgment", levels: 4, why: "over" }]);
+  assert.deepEqual(parch.wasted, []);
 });
 
 test("an arcana with every ideal skill has nothing to transmute; a shorter list is all of it", () => {

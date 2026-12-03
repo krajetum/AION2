@@ -16,7 +16,6 @@
   import type { Snippet } from "svelte";
   import type { Piece } from "../../domain/armory.ts";
   import { ADD_LINE, KEEP, type PiecePlan, type RankedLine, type Worth } from "../../domain/reroll.ts";
-  import { SKILL_TARGET } from "../../domain/arcana.ts";
   import { ARCANA_KINDS, bisSlot, slotLabel } from "../../domain/bis.ts";
   import type { ArcanaItem, GearPlan, Upgrades } from "../../domain/upgrades.ts";
   import { slotIcon } from "../icons.ts";
@@ -50,9 +49,6 @@
 
   const arcanaTodo = $derived(up.arcana.filter((x) => x.plan.missing.length || x.plan.wasted.length));
   const arcanaDone = $derived(up.arcana.filter((x) => !x.plan.missing.length && !x.plan.wasted.length));
-  // The skills the arcana lists ask for that are already where they should be: actives at 20.
-  const skillsDone = $derived([...new Set(up.arcana.flatMap((x) => x.ideal.slice(0, 4).map((l) => l.stat)))]
-    .flatMap((n) => (up.totals[n] && !up.totals[n].passive && up.totals[n].level >= SKILL_TARGET ? [{ name: n, level: up.totals[n].level }] : [])));
   const toImprove = $derived(up.todo.length + arcanaTodo.length);
   const total = $derived(up.plans.length + up.arcana.length);
   const tries = $derived(up.todo.reduce((n, x) => n + Math.ceil(x.plan.tries), 0));
@@ -141,8 +137,8 @@
       <li class="up grade-edge-{x.p.grade} rounded-lg border bg-card">
         {@render card(key, null, x.p, body)}
         {#if on}<div class="flex flex-col gap-2.5 border-t px-3 py-3">
-          <div class="flex flex-wrap gap-x-1.5 gap-y-1">{#each x.ideal.slice(0, 4) as l (l.stat)}{@const held = x.held.find((h) => h.name === l.stat)}{@const t = up.totals[l.stat]}{@const cov = plan.covered.includes(l.stat)}
-            <span class="chip {cov ? 'fine' : held ? '' : 'fine'}" class:cov title={cov ? `At ${SKILL_TARGET} without this arcana (gear lines and the other arcana): not needed here` : held ? `On this arcana at +${held.level ?? "?"}` : "Missing"}>{held && !cov ? "✓ " : ""}{l.stat}{#if held?.level != null}<small>+{held.level}</small>{/if}{#if t}<small>Lv {t.level}{t.passive ? "" : ` / ${SKILL_TARGET}`}</small>{/if}{#if cov}<small>not needed</small>{/if}</span>{/each}</div>
+          <div class="flex flex-wrap gap-x-1.5 gap-y-1">{#each x.ideal.slice(0, 4) as l (l.stat)}{@const held = x.held.find((h) => h.name === l.stat)}{@const t = up.totals[l.stat]}
+            <span class="chip {held ? '' : 'fine'}" title={held ? `On this arcana at +${held.level ?? "?"}` : "Missing"}>{held ? "✓ " : ""}{l.stat}{#if held?.level != null}<small>+{held.level}</small>{/if}{#if t}<small>Lv {t.level}</small>{/if}</span>{/each}</div>
           {#if plan.options.length}<ol class="m-0 flex list-none flex-col gap-1 p-0">
             {#each plan.options as o, k (o.fixed.length)}<li class="step" class:first={k === 0}>
               <span class="n">{o.fixed.length}</span>
@@ -152,21 +148,20 @@
           </ol>{/if}
           {#if !plan.missing.length}<p class="note"><CircleCheck class="size-3.5 shrink-0" /><span>Every best-in-slot skill.</span></p>
           {:else if !plan.craft}<p class="note"><Sprout class="size-3.5 shrink-0" /><span>Farm a {kind} with {or(plan.missing)}: with 4 skills out of {plan.pool}, one drops with the right ones often enough, a transmute costs too much for its odds.</span></p>{/if}
-          {#if plan.wasted.length}<p class="note"><RotateCcw class="size-3.5 shrink-0" /><span>Levels doing nothing: {plan.wasted.map((w) => w.why === "over" ? `${w.name} ${w.levels} past ${SKILL_TARGET}` : `${w.name} +${w.levels} (not wanted here)`).join(", ")}.{!plan.missing.length ? ` Find another ${kind} with the same skills and feed this one into it: it takes all the XP and draws the levels again.` : ""}</span></p>{/if}
+          {#if plan.wasted.length}<p class="note"><RotateCcw class="size-3.5 shrink-0" /><span>Levels doing nothing: {plan.wasted.map((w) => `${w.name} +${w.levels} (not wanted here)`).join(", ")}.{!plan.missing.length ? ` Find another ${kind} with the same skills and feed this one into it: it takes all the XP and draws the levels again.` : ""}</span></p>{/if}
         </div>{/if}
       </li>{/each}
   </ol>{/if}
   {#if up.notUnique.length}<p class="hint m-0">Only a Unique arcana can be transmuted: {up.notUnique.join(", ")}.</p>{/if}
   {/if}
 
-  {#if up.done.length || arcanaDone.length || skillsDone.length}<h3 class="mt-2 mb-0 flex items-center gap-1.5 text-sm font-semibold"><CircleCheck class="size-4 text-[var(--ok-ink)]" />Already ideal</h3>
+  {#if up.done.length || arcanaDone.length}<h3 class="mt-2 mb-0 flex items-center gap-1.5 text-sm font-semibold"><CircleCheck class="size-4 text-[var(--ok-ink)]" />Already ideal</h3>
   <div class="flex flex-wrap gap-2">
     {#each up.done as x (x.p.slot)}<span title={doneTitle(x)} aria-label={doneTitle(x)}>{@render icon(x.p)}</span>{/each}
     {#each arcanaDone as a (a.p.slot)}<span title={arcanaDoneTitle(a)} aria-label={arcanaDoneTitle(a)}>{@render icon(a.p)}</span>{/each}
-  </div>
-  {#if skillsDone.length}<p class="m-0 text-xs text-muted-foreground">Skills at {SKILL_TARGET} with gear and arcana (more on them does nothing): {skillsDone.map((s) => `${s.name} Lv ${s.level}`).join(", ")}.</p>{/if}{/if}
+  </div>{/if}
 
-  <p class="m-0 text-xs text-muted-foreground">{#if ranks}Lines ranked by {ranks.source} ({ranks.captured}); rings: Might S, Precision B, Attack B, active skills under {SKILL_TARGET} A{:else}Lines worth top {className}s' shares: <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}){/if}</p>
+  <p class="m-0 text-xs text-muted-foreground">{#if ranks}Lines ranked by {ranks.source} ({ranks.captured}); rings: Might S, Precision B, Attack B, the best-in-slot ring skills A at any level{:else}Lines worth top {className}s' shares: <a class="underline" href={source.sourceUrl} target="_blank" rel="noopener">{source.source}</a> ({source.captured}){/if}</p>
 </div>
 
 <style>
@@ -185,7 +180,6 @@
   .chip.good { color: var(--chart-4); background: color-mix(in srgb, var(--chart-4) 14%, transparent); border-color: color-mix(in srgb, var(--chart-4) 30%, transparent); }
   .chip.fine { color: var(--muted-foreground); background: color-mix(in srgb, var(--foreground) 6%, transparent); border-color: color-mix(in srgb, var(--foreground) 12%, transparent); }
   .chip small { color: var(--muted-foreground); font-weight: 400; }
-  .chip.cov { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted-foreground) 60%, transparent); }
   .note { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--fs-xs); color: var(--muted-foreground); }
   .note :global(svg) { margin-top: 1px; }
   .legend { display: inline-flex; gap: 10px; font-size: var(--fs-xs); color: var(--muted-foreground); }

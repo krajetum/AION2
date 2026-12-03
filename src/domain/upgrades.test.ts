@@ -71,14 +71,14 @@ test("ranks.json: rings ranked Might S, Precision B, Attack B, every active skil
 
 const TR: Tables = { ...T, ranks: { ...T.ranks, slots: { ...T.ranks.slots, Ring: [["Might", "S"], ["Precision", "B"], ["Attack", "B"]] }, skillRank: { Ring: "A" } } };
 
-test("rings: the static's ranks, Block and Critical Hit rerolled, actives under 20 worth A", () => {
+test("rings: BiS skills at any level worth A, other actives kept, weak lines rerolled", () => {
   const ring = piece(14, "Ring1");
+  // Attack Preparation is 21 in the profile: levels never count on rings. It isn't in the BiS ring list: kept, not aimed at.
   const up = buildUpgrades(eqOf([], [ring], []), { 14: detail(["Natural MP Regen", "Attack", "Block"], [["Overhead Slam", 1], ["Attack Preparation", 1]]) }, "Gladiator", TR);
   const r = up.plans[0];
-  assert.deepEqual(r.plan.missing.sort(), ["Might", "Precision"]); // no Block / Critical Hit; Attack Preparation is 21 already
-  // Attack Preparation is 21 with this ring's +1, 20 without: its +1 does nothing, so it is rerolled too.
-  assert.equal(r.plan.lines.find((l) => l.line === "Attack Preparation")!.worth, 0);
-  assert.equal(r.plan.steps.length, 2); // two wanted lines (Might, Precision) for three junk ones
+  assert.deepEqual(r.plan.missing.sort(), ["Might", "Precision"]); // no Block / Critical Hit; only the BiS ring skills among skills
+  assert.equal(r.plan.lines.find((l) => l.line === "Attack Preparation")!.worth, 50);
+  assert.deepEqual(r.plan.steps.map((s) => s.line).sort(), ["Block", "Natural MP Regen"]);
   assert.equal(r.plan.lines.find((l) => l.line === "Overhead Slam")!.worth, 80);
   assert.equal(r.ranked!["Overhead Slam"].rank, "A");
   assert.equal(r.ranked!.Might.rank, "S");
@@ -90,22 +90,27 @@ test("rings: no actives in the profile, the best-in-slot ring skills at A", () =
   assert.ok(r.ideal.some((l) => l.stat === "Overhead Slam" && l.pct === 80));
 });
 
-test("Randronirk 2026-11-27: ring actives already at 20 aren't wanted; Block / Critical Hit never a hit", () => {
+test("Randronirk 2026-12-03: rings with 2 BiS skills, Might and Attack come after worse earrings", () => {
   const json = (f: string) => JSON.parse(readFileSync(new URL(`../assets/${f}`, import.meta.url), "utf8"));
   const tables: Tables = { bis: json("bis.json").classes, mine: {}, carry: json("carry.json").classes, ranks: json("ranks.json") };
-  // The profile's active levels that day (every bonus included).
-  const levels: [string, number][] = [["Vicious Strike", 15], ["Pummel", 20], ["Poach", 12], ["Shield Smite", 16], ["Judgment", 21], ["Flash Rampage", 4],
+  // Skills past 20 (Pummel and Judgment 21 with the arcana): never wasted, so never rerolled off a ring.
+  const levels: [string, number][] = [["Vicious Strike", 15], ["Pummel", 21], ["Poach", 12], ["Shield Smite", 16], ["Judgment", 21], ["Flash Rampage", 4],
     ["Debilitating Smash", 11], ["Warding Strike", 14], ["Shield Rush", 18], ["Annihilate", 14], ["Punishment", 20], ["Defiance", 1]];
-  const ring = piece(15, "Ring2"), neck = piece(12, "Necklace");
-  const eq = { ...eqOf([], [ring, neck], []), active: levels.map(([name, level], i) => ({ id: i, name, icon: "", level, equipped: false })) };
+  const ring1 = piece(14, "Ring1"), ring2 = piece(15, "Ring2"), ear = piece(12, "Earring1");
+  const eq = { ...eqOf([], [ring1, ring2, ear], []), active: levels.map(([name, level], i) => ({ id: i, name, icon: "", level, equipped: false })) };
   const up = buildUpgrades(eq, {
-    15: detail(["Natural MP Regen", "Attack", "Accuracy"], [["Shield Rush", 1], ["Punishment", 1], ["Vicious Strike", 1]]),
-    12: detail(["HP", "Accuracy", "Combat Speed"], [["Punishing Benediction", 1]]),
+    14: detail(["Might", "Attack", "HP"], [["Vicious Strike", 1], ["Pummel", 1]]),
+    15: detail(["Might", "Attack", "Precision"], [["Judgment", 1], ["Pummel", 1]]),
+    12: detail(["Natural MP Regen", "MP", "Might"], [["Fury", 1]]),
   }, "Templar", tables);
-  const r = up.plans.find((x) => x.p.slotName === "Ring2")!;
-  assert.ok(!r.plan.missing.includes("Judgment") && !r.plan.missing.includes("Pummel")); // already 20+
-  assert.ok(!r.plan.missing.includes("Block") && !r.plan.missing.includes("Critical Hit"));
-  assert.equal(r.plan.lines.find((l) => l.line === "Punishment")!.worth, 80); // 20 with this ring's +1: still needed
-  // Rerolls into 7 learned actives under 20 still pay most: the ring stays ahead of the necklace (the player's rule).
-  assert.deepEqual(up.todo.map((x) => x.p.slotName), ["Ring2", "Necklace"]);
+  const of = (slot: string) => up.plans.find((x) => x.p.slotName === slot)!;
+  assert.deepEqual(of("Ring1").plan.steps.map((s) => s.line), ["HP"]);
+  assert.equal(of("Ring2").plan.steps.length, 0);
+  for (const r of [of("Ring1"), of("Ring2")]) for (const s of ["Pummel", "Judgment", "Vicious Strike"]) {
+    const l = r.plan.lines.find((x) => x.line === s);
+    if (l) assert.equal(l.worth, 80, `${s} on ${r.p.slotName}`);
+  }
+  assert.equal(up.todo[0].p.slotName, "Earring1");
+  // Ring2: nothing to reroll (a Philosopher's Stone line can still be added): last.
+  assert.equal(up.plans.at(-1)!.p.slotName, "Ring2");
 });
