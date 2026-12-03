@@ -1,6 +1,7 @@
 // Save-file rules: the default data and the migration of old or imported saves. Pure.
 import { cleanPresets, defaultPresets, PRESET_COUNT } from "./hud.ts";
 import { cleanBis } from "./bis.ts";
+import { cleanKept } from "./keep.ts";
 import { cleanCrafting, emptyCrafting } from "./crafting.ts";
 import { cleanMarks, emptyMarks } from "./codes.ts";
 import { CHANNELS, cleanLeads, isTheme, LEAD_CHANNELS, SOUND_THEMES } from "./alerts.ts";
@@ -32,6 +33,7 @@ export function defaultData(): AppData {
     bosses: [],
     bossAlerts: {},
     bis: {},
+    keptLines: {},
     bossDefaulted: [],
     bossNames: {},
     arena: { matches: [], maps: {}, kills: [] },
@@ -137,6 +139,7 @@ export function normalize(raw: any): AppData {
     news: Array.isArray(raw.news) ? raw.news : [],
     bosses: Array.isArray(raw.bosses) ? raw.bosses : [],
     bis: cleanBis(raw.bis),
+    keptLines: cleanKept(raw.keptLines),
     bossDefaulted: Array.isArray(raw.bossDefaulted) ? raw.bossDefaulted.filter((n: unknown) => Number.isInteger(n)) : [],
     bossNames: Object.fromEntries(Object.entries(raw.bossNames ?? {}).filter(([, v]) => typeof v === "string" && v.trim()) as [string, string][]),
     bossAlerts: Object.fromEntries(Object.entries(raw.bossAlerts ?? {}).map(([id, a]: [string, any]) =>
