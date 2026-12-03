@@ -152,3 +152,12 @@ test("seed v7: the run and key tasks get their weekly goals where they have none
   assert.equal(out.find((t) => t.name === "Nightmare Tickets")!.note, "1x under 1 min", "notes stay");
   assert.equal(SEED_VERSION, 7);
 });
+
+test("save file: appTheme: old saves and junk values become default, puurfect is kept", () => {
+  const theme = (appTheme?: unknown) => normalize({ tasks: [], characters: [{ id: "c", name: "Main" }], settings: { appTheme } }).settings.appTheme;
+  assert.equal(theme("puurfect"), "puurfect");
+  assert.equal(theme("nope"), "default");
+  assert.equal(theme(3), "default");
+  assert.equal(theme(), "default");
+  assert.equal(defaultData().settings.appTheme, "default");
+});

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVENTS } from "../config.ts";
-import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, throwSnowball, SNOWBALL_MS, SNOWBALL_SPEED, incoming, outgoing, snowballAt, flightMs, arrived, WALK_SPEED, wakeCocoa, type Body } from "./mascot.ts";
+import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, CAT, catCell, catPos, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, throwSnowball, SNOWBALL_MS, SNOWBALL_SPEED, incoming, outgoing, snowballAt, flightMs, arrived, WALK_SPEED, wakeCocoa, type Body } from "./mascot.ts";
 
 const T = 1_000_000;
 
@@ -295,4 +295,22 @@ test("cocoa on waking: on the ground only", () => {
   assert.equal(wakeCocoa({ ...idleDue(), state: "walk" }, T)!.act, "cocoa");
   assert.equal(wakeCocoa({ ...idleDue(), state: "held" }, T), null);
   assert.equal(wakeCocoa({ ...idleDue(), state: "air" }, T), null);
+});
+
+test("the cat: every animation has ANIMS' frames, each a cell the pack's sheet has", () => {
+  for (const [anim, a] of Object.entries(ANIMS) as [keyof typeof ANIMS, (typeof ANIMS)[keyof typeof ANIMS]][]) {
+    for (let f = 0; f < a.frames; f++) {
+      const [col, row] = catCell(anim, f);
+      assert.ok(row >= 0 && row < CAT.rowFrames.length, `${anim} ${f}: row ${row}`);
+      assert.ok(col >= 0 && col < CAT.rowFrames[row], `${anim} ${f}: column ${col} past row ${row}'s ${CAT.rowFrames[row]} frames`);
+    }
+  }
+  assert.deepEqual(catCell("walk", 0), [0, 8]);
+  // The pack's sheet: 462 x 766, 33 x 32 px cells; rows nudged so the cat's feet line up (jump's row sits a pixel higher).
+  assert.deepEqual(catPos("walk", 0, 4), [0, -8 * 32 * 4]);
+  assert.deepEqual(catPos("walk", 1, 4), [-33 * 4, -8 * 32 * 4]);
+  assert.deepEqual(catPos("land", 0, 4), [-2 * 33 * 4, -(13 * 32 - 1) * 4]);
+  assert.equal(CAT.dy.length, CAT.rowFrames.length);
+  assert.equal(CAT.cols * CAT.w, CAT.width);
+  assert.deepEqual(catCell("idle", 4), catCell("idle", 0)); // loops
 });

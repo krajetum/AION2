@@ -97,6 +97,7 @@ export function defaultData(): AppData {
       halloween: true,
       classAccent: false,
       celebrate: true,
+      appTheme: "default",
     },
   };
 }
@@ -163,6 +164,7 @@ export function normalize(raw: any): AppData {
     history: cleanHistory(raw.history),
     settings: { ...d.settings, ...rs, warnHours: { ...d.settings.warnHours, ...rs.warnHours }, channels,
       mascotGender: rs.mascotGender === "f" ? "f" : "m",
+      appTheme: rs.appTheme === "puurfect" ? "puurfect" : "default",
       followPlaying: rs.followPlaying === true,
       overlayPresets: cleanPresets(rs.overlayPresets),
       overlayPreset: Number.isInteger(rs.overlayPreset) && rs.overlayPreset >= 0 && rs.overlayPreset < PRESET_COUNT ? rs.overlayPreset : 0,

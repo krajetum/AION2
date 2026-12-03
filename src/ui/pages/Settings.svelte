@@ -178,21 +178,25 @@
   <Panel title="Mascot">
     {@render toggle("Show the mascot", s.mascot, (on) => { s.mascot = on; })}
     {@render toggle("Confetti and cheers (a list finished, a personal best, a PvP kill)", s.celebrate, (on) => { s.celebrate = on; })}
-    <label class={ROW}><span>Gender</span><NativeSelect value={s.mascotGender} disabled={!s.mascot}
+    <label class={ROW}><span>Gender</span><NativeSelect value={s.mascotGender} disabled={!s.mascot || s.appTheme === "puurfect"}
       onchange={(e) => act(() => { s.mascotGender = e.currentTarget.value === "f" ? "f" : "m"; })}>
       <NativeSelectOption value="m">Male</NativeSelectOption><NativeSelectOption value="f">Female</NativeSelectOption></NativeSelect></label>
-    <p class="hint">The little character of the class you play walks along the bottom of the window once the game says who you are (white wings for Elyos, black for Asmodians). It shouts with the alerts, clings on while the Spacetime Rift is open, fights a wisp for the Dimensional Invasion's first 3 minutes, gets a lantern critter's visit for the Shugo Festival's first 3 minutes (event times: General › Reset times), hops when a hidden cube is in view, cheers when you open it and sulks when someone else does. Drag it, throw it, shake it.</p>
+    <p class="hint">The little character of the class you play walks along the bottom of the window once the game says who you are (white wings for Elyos, black for Asmodians). It shouts with the alerts, clings on while the Spacetime Rift is open, fights a wisp for the Dimensional Invasion's first 3 minutes, gets a lantern critter's visit for the Shugo Festival's first 3 minutes (event times: General › Reset times), hops when a hidden cube is in view, cheers when you open it and sulks when someone else does. Drag it, throw it, shake it. With the Puurfect theme (Themes) Oreo, Aichan_owo's little black cat, takes its place, also when the game isn't running.</p>
   </Panel>
 {:else if sub === "themes"}
   <Panel title="Themes">
+    <label class={ROW}><span>App theme</span><NativeSelect value={s.appTheme}
+      onchange={(e) => act(() => { s.appTheme = e.currentTarget.value === "puurfect" ? "puurfect" : "default"; })}>
+      <NativeSelectOption value="default">Default</NativeSelectOption><NativeSelectOption value="puurfect">Puurfect (cats)</NativeSelectOption></NativeSelect></label>
     {@render toggle("Accent colour of the class you play", s.classAccent, (on) => { s.classAccent = on; })}
     {@render toggle("Halloween theme (25 Oct – 1 Nov)", s.halloween, (on) => { s.halloween = on; })}
     {@render toggle("Winter theme and Advent calendar (1 Dec – 6 Jan)", s.winterTheme, (on) => { s.winterTheme = on; })}
-    {@render toggle("Snow and New Year fireworks", s.snow, (on) => { s.snow = on; }, !s.winterTheme)}
+    {@render toggle("Snow and New Year fireworks", s.snow, (on) => { s.snow = on; }, !s.winterTheme || s.appTheme === "puurfect")}
     <p class="hint">From 1 December to 6 January the app dresses for winter: a night-blue palette, an aurora on the sidebar, an Advent
       calendar on Home with a Christmas cracker joke behind each door, snow piling up along the bottom of the window and fireworks
       at midnight on New Year's Eve. "Reduce motion" in Windows stops the snow and fireworks. The class accent takes the colour of
-      your class's emblem once the game says who you play; Halloween is a week of dusk purple and pumpkin orange.</p>
+      your class's emblem once the game says who you play; Halloween is a week of dusk purple and pumpkin orange.
+      Puurfect, a cat theme, replaces the seasonal colours, the class accent and the snow all year; the Advent calendar stays.</p>
   </Panel>
 {:else if sub === "windows"}
   <Panel title="Overlays">
