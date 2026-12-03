@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { Equipment, ItemDetail, Piece } from "./armory.ts";
 import { buildUpgrades, type Tables } from "./upgrades.ts";
+import { rankTable } from "./reroll.ts";
 
 // Tables as literals (node --test takes no Vite JSON imports): a Gladiator's weapon, ring and Chalice.
 const T: Tables = {
@@ -108,4 +109,12 @@ test("Randronirk 2026-11-27: ring actives already at 20 aren't wanted; Block / C
   assert.equal(r.plan.lines.find((l) => l.line === "Punishment")!.worth, 80); // 20 with this ring's +1: still needed
   // Rerolls into 7 learned actives under 20 still pay most: the ring stays ahead of the necklace (the player's rule).
   assert.deepEqual(up.todo.map((x) => x.p.slotName), ["Ring2", "Necklace"]);
+});
+
+test("gloves: Perfect Chance is S, right after Combat Speed (the player, 2026-12-03)", () => {
+  const ranks = JSON.parse(readFileSync(new URL("../assets/ranks.json", import.meta.url), "utf8"));
+  const t = rankTable(ranks, "Gloves")!;
+  assert.equal(t.worth["Combat Speed"], 100);
+  assert.equal(t.worth["Perfect Chance"], 99);
+  assert.equal(t.ranked["Perfect Chance"].rank, "S");
 });

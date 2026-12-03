@@ -13,7 +13,7 @@
     "Earring": [["Might", "S"], ["Attack", "A"], ["Move Speed", "A"], ["Precision", "A"], ["Critical Hit", "C", "not worth a Philosopher's Stone"]],
     "Helmet": [["Double Chance", "S"], ["Attack increase", "S"], ["Attack", "A"], ["Critical Hit", "B", "priority depends on your stats"]],
     "Pants": [["Attack increase", "S"], ["Damage Tolerance", "S", "the strongest tolerance stat at the moment"], ["Attack", "A"], ["Perfect Chance", "B", "a priority next seasons"]],
-    "Gloves": [["Combat Speed", "S"], ["Attack", "A"], ["Critical Hit", "B", "priority depends on your stats"], ["Accuracy", "B"]],
+    "Gloves": [["Combat Speed", "S"], ["Perfect Chance", "S", "one of the best stats (the player, 2026-12-03)"], ["Attack", "A"], ["Critical Hit", "B", "priority depends on your stats"], ["Accuracy", "B"]],
     "Cape": [["Double Chance", "S"], ["Attack increase", "S"], ["Attack", "A"], ["Critical Hit", "B", "priority depends on your stats"], ["Accuracy", "C"]],
     "Boots": [["Move Speed", "S"], ["Attack", "A"], ["Critical Hit", "B", "priority depends on your stats"], ["Perfect Chance", "C"]],
     "Ring": [["Might", "S"], ["Precision", "B"], ["Attack", "B"]],
