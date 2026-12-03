@@ -152,3 +152,12 @@ test("seed v7: the run and key tasks get their weekly goals where they have none
   assert.equal(out.find((t) => t.name === "Nightmare Tickets")!.note, "1x under 1 min", "notes stay");
   assert.equal(SEED_VERSION, 7);
 });
+
+test("save file: keptLines defaults to {} and is cleaned", () => {
+  assert.deepEqual(defaultData().keptLines, {});
+  const old = defaultData() as unknown as Record<string, unknown>;
+  delete old.keptLines;
+  assert.deepEqual(normalize(old).keptLines, {});
+  assert.deepEqual(normalize({ ...defaultData(), keptLines: { "a@1": { Ring1: { item: "X", lines: ["HP"] } }, bad: 1 } }).keptLines,
+    { "a@1": { Ring1: { item: "X", lines: ["HP"] } } });
+});

@@ -4,6 +4,7 @@ import type { Equipment, ItemDetail, Piece } from "./armory.ts";
 import { bisLines, bisSlot, type BisLine, type BisTable } from "./bis.ts";
 import { ARMOUR_SLOTS, armourPassives, planPiece, rankPlans, rankSkills, rankTable, statNamesOf, worthLines, type PiecePlan, type RankFile, type RankedLine, type Worth } from "./reroll.ts";
 import { arcanaPlan, type ArcanaPlan, type SkillTotals } from "./arcana.ts";
+import type { KeptSlot } from "./keep.ts";
 
 /** bis = the bundled best-in-slot lists, mine = the player's (AppData.bis), carry = kisk's carry shares, ranks = the static's tables. */
 export interface Tables { bis: BisTable; mine: BisTable; carry: Record<string, Record<string, Record<string, number>>>; ranks: RankFile }
@@ -12,7 +13,8 @@ export interface ArcanaItem { p: Piece; slot: string; held: { name: string; leve
 /** plans = every piece with a plan, the most worth per next try first; todo = something to reroll or add; done = the rest. */
 export interface Upgrades { plans: GearPlan[]; todo: GearPlan[]; done: GearPlan[]; arcana: ArcanaItem[]; notUnique: string[]; totals: SkillTotals }
 
-export function buildUpgrades(eq: Equipment | null, details: Record<number, ItemDetail | null>, className: string, t: Tables): Upgrades {
+/** kept = the character's kept lines by `Piece.slotName` (Ring1 / Ring2, never the best-in-slot slot), only for the item now there. */
+export function buildUpgrades(eq: Equipment | null, details: Record<number, ItemDetail | null>, className: string, t: Tables, kept: Record<string, KeptSlot> = {}): Upgrades {
   if (!eq) return { plans: [], todo: [], done: [], arcana: [], notUnique: [], totals: {} };
   const all = [...eq.gear, ...eq.accessories, ...eq.arcana];
   const linesOf = (slot: string | null) => (slot ? bisLines(t.bis, t.mine, className, slot) : null);
@@ -34,7 +36,8 @@ export function buildUpgrades(eq: Equipment | null, details: Record<number, Item
     const ranked = ranks && skillRank ? { ...Object.fromEntries(skills.map((s) => [s.stat, { rank: skillRank }])), ...ranks.ranked } : ranks?.ranked ?? null;
     const canAdd = ![...d.sub, ...d.skills].some((x) => x.added);
     const lines = [...d.sub.map((x) => x.name), ...d.skills.map((x) => x.name)];
-    const plan = planPiece(slot, lines, ideal, 4000, canAdd);
+    const k = kept[p.slotName], keep = k && k.item === p.name ? k.lines : [];
+    const plan = planPiece(slot, lines, ideal, 4000, canAdd, true, keep);
     return plan ? [{ p, plan, ideal, lines, ranked }] : [];
   }));
   // Every skill's level with its bonuses (the profile's), for what the arcana still need.
