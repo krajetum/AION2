@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVENTS } from "../config.ts";
-import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, catSheet, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, throwSnowball, SNOWBALL_MS, SNOWBALL_SPEED, incoming, outgoing, snowballAt, flightMs, arrived, WALK_SPEED, wakeCocoa, type Body } from "./mascot.ts";
+import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, CAT, catCell, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, throwSnowball, SNOWBALL_MS, SNOWBALL_SPEED, incoming, outgoing, snowballAt, flightMs, arrived, WALK_SPEED, wakeCocoa, type Body } from "./mascot.ts";
 
 const T = 1_000_000;
 
@@ -297,8 +297,14 @@ test("cocoa on waking: on the ground only", () => {
   assert.equal(wakeCocoa({ ...idleDue(), state: "air" }, T), null);
 });
 
-test("catSheet: white wings without a server, black on an Asmodian one", () => {
-  assert.equal(catSheet(), "cat-elyos");
-  assert.equal(catSheet(1301), "cat-elyos");
-  assert.equal(catSheet(2318), "cat-asmo");
+test("the cat: every animation has ANIMS' frames, each a cell the pack's sheet has", () => {
+  for (const [anim, a] of Object.entries(ANIMS) as [keyof typeof ANIMS, (typeof ANIMS)[keyof typeof ANIMS]][]) {
+    for (let f = 0; f < a.frames; f++) {
+      const [col, row] = catCell(anim, f);
+      assert.ok(row >= 0 && row < CAT.rowFrames.length, `${anim} ${f}: row ${row}`);
+      assert.ok(col >= 0 && col < CAT.rowFrames[row], `${anim} ${f}: column ${col} past row ${row}'s ${CAT.rowFrames[row]} frames`);
+    }
+  }
+  assert.deepEqual(catCell("walk", 0), [0, 8]);
+  assert.deepEqual(catCell("idle", 4), catCell("idle", 0)); // loops
 });

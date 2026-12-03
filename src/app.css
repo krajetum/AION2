@@ -209,6 +209,12 @@
     height: 52px; margin: 0 -24px 20px; padding: 0 24px; background: color-mix(in srgb, var(--background) 85%, transparent);
     backdrop-filter: blur(8px); border-bottom: 1px solid var(--border);
   }
+  .patreon-btn {
+    grid-column: 1; justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--radius-lg);
+    background: var(--primary-fill); color: var(--primary-ink); font-size: var(--fs-md); font-weight: 600; text-decoration: none;
+  }
+  .patreon-btn:hover { filter: brightness(1.1); }
+  .patreon-btn svg { width: 16px; height: 16px; }
   .search-btn {
     grid-column: 2; display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px 0 10px; border: 1px solid var(--input);
     border-radius: var(--radius-lg); background: var(--secondary); color: var(--muted-foreground); font-size: var(--fs-md); cursor: pointer;

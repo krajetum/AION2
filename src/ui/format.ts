@@ -24,6 +24,7 @@ export const PAGE: Record<Tab, [string, string]> = {
   trophies: ["Trophies", "Badges for what you have done, counted from what the app keeps."],
   news: ["News", "Official announcements from Steam."],
   settings: ["Settings", "Characters, notifications and data."],
+  credits: ["Credits", "The people and projects this app is built on, and how to support it."],
 };
 export const LABEL: Record<Cadence, string> = { daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

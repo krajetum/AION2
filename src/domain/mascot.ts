@@ -7,7 +7,7 @@ import { nextEvent } from "./time.ts";
 
 /** One frame of a sheet, px. */
 export const FRAME = 48;
-/** Each animation's row in the sheet, frame count and speed (frames per second). Must match scripts/mascots.py ORDER (and scripts/mascot-cat.py's rows, the first 12). */
+/** Each animation's row in the sheet, frame count and speed (frames per second). Must match scripts/mascots.py ORDER. */
 export const ANIMS = {
   idle: { row: 0, frames: 4, fps: 4 },
   walk: { row: 1, frames: 6, fps: 8 },
@@ -62,8 +62,22 @@ export function sheetFor(job: string, gender: Gender, serverId: number): string 
   return `${cls.toLowerCase()}-${gender}-${faction(serverId) === "Asmodian" ? "asmo" : "elyos"}`;
 }
 
-/** The Puurfect theme's cat (scripts/mascot-cat.py): black wings on an Asmodian server, white otherwise (none known too). */
-export const catSheet = (serverId = 0): string => (faction(serverId) === "Asmodian" ? "cat-asmo" : "cat-elyos");
+/** The Puurfect theme's cat: "Little Black Cat - Pixel Art Asset Pack" by Aichan_owo (itch.io), its sheet used as it is
+ *  (its licence allows no edits, so no wings and no baked effects): 32 px cells, one row per animation of the pack, frames
+ *  from the left; `rowFrames` = each row's frame count, the pack's list (Stand to Sit … Jump out the box). Shown at 3x (= SIZE). */
+export const CAT = { src: "little-black-cat", cell: 32, cols: 14,
+  rowFrames: [4, 4, 4, 5, 5, 5, 5, 4, 8, 4, 3, 7, 3, 7, 13, 6, 8, 3, 5, 3, 2, 4, 2, 5] } as const;
+const SIT = 1, SLEEP = 4, STAND = 6, EAT = 7, WALK = 8, STEALTH = 11, JUMP = 13, ATTACK = 14, LOOP_ATTACK = 15;
+const cells = (row: number, cols: number[]): [number, number][] => cols.map((c) => [c, row]);
+/** Each mascot animation → the pack's cells, as many as ANIMS' frames. thrown = the curled cat turned by the app.
+ *  The winter rows have none (the cat gets no winter look): idle's. */
+const CAT_FRAMES: Partial<Record<Anim, [number, number][]>> = {
+  idle: cells(STAND, [0, 1, 2, 3]), walk: cells(WALK, [0, 1, 3, 4, 5, 7]), shout: cells(ATTACK, [1, 2, 2, 1]),
+  happy: cells(EAT, [0, 1, 2, 3, 2, 1]), celebrate: cells(LOOP_ATTACK, [0, 1, 2, 3, 4, 5]), sad: cells(SLEEP, [0, 1, 2, 3]),
+  held: cells(JUMP, [5, 6, 5, 6]), thrown: cells(SLEEP, [0, 0, 0, 0]), dizzy: cells(SIT, [0, 1, 2, 3]), land: cells(JUMP, [2, 1, 0]),
+  rift: cells(STEALTH, [0, 2, 4, 6]), fight: cells(ATTACK, [1, 2, 3, 5, 7, 10]),
+};
+export const catCell = (anim: Anim, frame: number): [number, number] => { const f = CAT_FRAMES[anim] ?? CAT_FRAMES.idle!; return f[frame % f.length]; };
 
 // --- mood: what the app tells it ---------------------------------------------------------------------------------
 

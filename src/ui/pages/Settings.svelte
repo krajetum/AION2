@@ -178,10 +178,10 @@
   <Panel title="Mascot">
     {@render toggle("Show the mascot", s.mascot, (on) => { s.mascot = on; })}
     {@render toggle("Confetti and cheers (a list finished, a personal best, a PvP kill)", s.celebrate, (on) => { s.celebrate = on; })}
-    <label class={ROW}><span>Gender</span><NativeSelect value={s.mascotGender} disabled={!s.mascot}
+    <label class={ROW}><span>Gender</span><NativeSelect value={s.mascotGender} disabled={!s.mascot || s.appTheme === "puurfect"}
       onchange={(e) => act(() => { s.mascotGender = e.currentTarget.value === "f" ? "f" : "m"; })}>
       <NativeSelectOption value="m">Male</NativeSelectOption><NativeSelectOption value="f">Female</NativeSelectOption></NativeSelect></label>
-    <p class="hint">The little character of the class you play walks along the bottom of the window once the game says who you are (white wings for Elyos, black for Asmodians). It shouts with the alerts, clings on while the Spacetime Rift is open, fights a wisp for the Dimensional Invasion's first 3 minutes, gets a lantern critter's visit for the Shugo Festival's first 3 minutes (event times: General › Reset times), hops when a hidden cube is in view, cheers when you open it and sulks when someone else does. Drag it, throw it, shake it.</p>
+    <p class="hint">The little character of the class you play walks along the bottom of the window once the game says who you are (white wings for Elyos, black for Asmodians). It shouts with the alerts, clings on while the Spacetime Rift is open, fights a wisp for the Dimensional Invasion's first 3 minutes, gets a lantern critter's visit for the Shugo Festival's first 3 minutes (event times: General › Reset times), hops when a hidden cube is in view, cheers when you open it and sulks when someone else does. Drag it, throw it, shake it. With the Puurfect theme (Themes) Oreo, Aichan_owo's little black cat, takes its place, also when the game isn't running.</p>
   </Panel>
 {:else if sub === "themes"}
   <Panel title="Themes">

@@ -39,6 +39,14 @@ It is distributed WITHOUT ANY WARRANTY; see `LICENSE` for the full text.
   wreath, star, Santa, campfire, red present, tree; Kenney's "Holiday Pack 2016", roguelike tilesheet
   (https://opengameart.org/content/holiday-pack-2016, www.kenney.nl): orange, teal and green presents.
 
+## Art under its author's licence, not under GPL-3.0
+
+- **Oreo, the Puurfect theme's cat** (`public/mascots/little-black-cat.png`): "Little Black Cat - Pixel Art Asset Pack" by
+  Aichan_owo (https://aichan-owo.itch.io/little-black-cat-pixel-art-asset-pack). Credit: "Aichan_owo - itch.io".
+  The sheet is the pack's file unchanged (the app only scales it on screen). Excluded from this project's GPL-3.0 license:
+  its author's licence allows use in personal and commercial projects with credit, and forbids selling, redistributing
+  or editing the files on their own, use with blockchain/crypto and training AI on them.
+
 ## NCSOFT material, not under GPL-3.0
 
 - **World map** (`src/assets/ncsoft/world-map.webp`): stitched from AION 2 screenshots, © NCSOFT.
