@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { Equipment, ItemDetail, Piece } from "./armory.ts";
 import { buildUpgrades, type Tables } from "./upgrades.ts";
+import { rankTable } from "./reroll.ts";
 
 // Tables as literals (node --test takes no Vite JSON imports): a Gladiator's weapon, ring and Chalice.
 const T: Tables = {
@@ -139,4 +140,12 @@ test("a kept line never pushes the score past 100", () => {
   const r = buildUpgrades(eqOf([], [ring], []), { 15: detail(["Might", "Attack", "Precision", "Block", "HP"]) }, "Gladiator", TR,
     { Ring2: { item: ring.name, lines: ["Block", "HP"] } }).plans[0];
   assert.ok(r.plan.score <= 100, `score ${r.plan.score}`);
+});
+
+test("gloves: Perfect Chance is S, right after Combat Speed (the player, 2026-12-03)", () => {
+  const ranks = JSON.parse(readFileSync(new URL("../assets/ranks.json", import.meta.url), "utf8"));
+  const t = rankTable(ranks, "Gloves")!;
+  assert.equal(t.worth["Combat Speed"], 100);
+  assert.equal(t.worth["Perfect Chance"], 99);
+  assert.equal(t.ranked["Perfect Chance"].rank, "S");
 });
