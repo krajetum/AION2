@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVENTS } from "../config.ts";
-import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, throwSnowball, SNOWBALL_MS, SNOWBALL_SPEED, incoming, outgoing, snowballAt, flightMs, arrived, WALK_SPEED, wakeCocoa, type Body } from "./mascot.ts";
+import { animOf, ANIMS, asleep, SLEEP_MS, countShakes, cueOf, eventsNow, FIGHT_MS, frameAt, grab, lastStart, mood, newBody, release, sheetFor, catSheet, SHEET_COLS, SHEET_ROWS, sheetRows, step, throwVelocity, WINTER_ANIMS, winterSheet, EXTRAS, COCOA_CHANCE, COCOA_MS, SKATE_CHANCE, SKATE_SPEED, GIFT_MS, noSnow, hitSnow, layersOf, snowStuck, shakeOff, snowTick, SHAKE_OFF_MS, SNOW_MELT_MS, throwSnowball, SNOWBALL_MS, SNOWBALL_SPEED, incoming, outgoing, snowballAt, flightMs, arrived, WALK_SPEED, wakeCocoa, type Body } from "./mascot.ts";
 
 const T = 1_000_000;
 
@@ -295,4 +295,10 @@ test("cocoa on waking: on the ground only", () => {
   assert.equal(wakeCocoa({ ...idleDue(), state: "walk" }, T)!.act, "cocoa");
   assert.equal(wakeCocoa({ ...idleDue(), state: "held" }, T), null);
   assert.equal(wakeCocoa({ ...idleDue(), state: "air" }, T), null);
+});
+
+test("catSheet: white wings without a server, black on an Asmodian one", () => {
+  assert.equal(catSheet(), "cat-elyos");
+  assert.equal(catSheet(1301), "cat-elyos");
+  assert.equal(catSheet(2318), "cat-asmo");
 });

@@ -7,7 +7,7 @@ import { nextEvent } from "./time.ts";
 
 /** One frame of a sheet, px. */
 export const FRAME = 48;
-/** Each animation's row in the sheet, frame count and speed (frames per second). Must match scripts/mascots.py ORDER. */
+/** Each animation's row in the sheet, frame count and speed (frames per second). Must match scripts/mascots.py ORDER (and scripts/mascot-cat.py's rows, the first 12). */
 export const ANIMS = {
   idle: { row: 0, frames: 4, fps: 4 },
   walk: { row: 1, frames: 6, fps: 8 },
@@ -61,6 +61,9 @@ export function sheetFor(job: string, gender: Gender, serverId: number): string 
   if (!cls) return null;
   return `${cls.toLowerCase()}-${gender}-${faction(serverId) === "Asmodian" ? "asmo" : "elyos"}`;
 }
+
+/** The Puurfect theme's cat (scripts/mascot-cat.py): black wings on an Asmodian server, white otherwise (none known too). */
+export const catSheet = (serverId = 0): string => (faction(serverId) === "Asmodian" ? "cat-asmo" : "cat-elyos");
 
 // --- mood: what the app tells it ---------------------------------------------------------------------------------
 
