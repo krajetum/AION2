@@ -251,6 +251,7 @@ See Build changes.
 - 2026-12-03 · T4.1 · Ears only on titled Panels (`data-panel` when `title` or `head`, as the plan says), painted `--input` 36×10 px at top -9 px (`--border` was invisible on the background); every decoration rule unlayered in one block (simpler than splitting `@layer components` / unlayered) · UI check.
 - 2026-12-03 · T4.1 · Cat ears = original 14×20 pixel ears in the style of a picture the player showed (white rim, pink inside; `src/assets/puurfect/ear-left.png`, `ear-right.png` = its mirror), on the two top corners of titled Panels (6 px in, 9 px above the edge: they stay in the 10-12 px gap between cards); none on the sidebar menu · the player's request after seeing the first ears; the picture itself was from the web with no licence, so not used.
 - 2026-12-03 · T5.2 · The drawn cat was rejected ("ugly"); the player will provide a cat sprite later. T5.2-T5.3 wait for it; `catSheet` (T5.1) stays. The rejected script is kept outside the repo, in the session notes folder.
+- 2026-12-03 · T4.1 · No cat ears at all: the player asked to remove them from the cards. F4 = the paw prints only; `data-panel` and the ear images removed · the player's request.
 
 ## Open questions
 - Which recordings the player provides (T6.1 waits for at least one file).

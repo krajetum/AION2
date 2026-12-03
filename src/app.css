@@ -99,20 +99,12 @@
   --star: #ff9fb5;
 }
 
-/* Puurfect decorations: paw prints on the sidebar (an SVG mask painted with a token), cat ears on the top corners of titled
-   Panels (Panel.svelte data-panel; original 14x20 pixel ears, src/assets/puurfect/, drawn for this app). None on the menu; they never take the pointer.
-   Unlayered: `overflow: visible` has to beat the Card's overflow-hidden utility so the ears can stand above its edge. */
+/* Puurfect decoration: paw prints behind the sidebar's links (an SVG mask painted with a token); never takes the pointer. */
 :root[data-theme="puurfect"] .side { isolation: isolate; }
 :root[data-theme="puurfect"] .side::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--primary); opacity: .06;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='64'%3E%3Cg fill='black' transform='translate(16 18) rotate(-12)'%3E%3Cellipse cx='0' cy='4' rx='6' ry='5'/%3E%3Ccircle cx='-7' cy='-4' r='2.6'/%3E%3Ccircle cx='-2.6' cy='-8.5' r='2.6'/%3E%3Ccircle cx='2.6' cy='-8.5' r='2.6'/%3E%3Ccircle cx='7' cy='-4' r='2.6'/%3E%3C/g%3E%3Cg fill='black' transform='translate(40 50) rotate(12)'%3E%3Cellipse cx='0' cy='4' rx='6' ry='5'/%3E%3Ccircle cx='-7' cy='-4' r='2.6'/%3E%3Ccircle cx='-2.6' cy='-8.5' r='2.6'/%3E%3Ccircle cx='2.6' cy='-8.5' r='2.6'/%3E%3Ccircle cx='7' cy='-4' r='2.6'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 56px 64px repeat;
 }
-:root[data-theme="puurfect"] [data-panel] { position: relative; overflow: visible; }
-:root[data-theme="puurfect"] [data-panel]::before, :root[data-theme="puurfect"] [data-panel]::after {
-  content: ""; position: absolute; z-index: 1; top: -9px; width: 14px; height: 20px; pointer-events: none; background: no-repeat; image-rendering: pixelated;
-}
-:root[data-theme="puurfect"] [data-panel]::before { left: 6px; background-image: url("./assets/puurfect/ear-left.png"); }
-:root[data-theme="puurfect"] [data-panel]::after { right: 6px; background-image: url("./assets/puurfect/ear-right.png"); }
 
 @theme inline {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
