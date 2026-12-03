@@ -216,7 +216,7 @@ The settings "Gender" select is `disabled={!s.mascot || s.appTheme === "puurfect
 - [x] **T5.1** Test, then `catSheet` — files: `domain/mascot.ts`, `domain/mascot.test.ts` — proves: "catSheet…" test.
 - [x] **T5.2** `domain/mascot.ts` `CAT` / `catCell`: each ANIMS animation as cells of Aichan_owo's unmodified "Little Black Cat" sheet (`public/mascots/little-black-cat.png`, 32 px cells, shown at 3x = `SIZE`) — files: `domain/mascot.ts`, `mascot.test.ts` — proves: "every animation has ANIMS' frames, each a cell the pack's sheet has".
 - [x] **T5.3** `Mascot.svelte`, `Empty.svelte` pick the cat; Settings Gender disabled + mascot hint rewritten — files: `ui/parts/Mascot.svelte`, `ui/parts/Empty.svelte`, `ui/pages/Settings.svelte` — proves: `npm run check`, UI check.
-- [ ] **T5.4** CLAUDE.md: `appTheme`, `data-theme`, `aion2-theme`, `CAT` / `catCell`, the Credits page and the Patreon button in the Layout notes — files: `CLAUDE.md` — proves: review.
+- [x] **T5.4** CLAUDE.md: `appTheme`, `data-theme`, `aion2-theme`, `CAT` / `catCell`, the Credits page and the Patreon button in the Layout notes — files: `CLAUDE.md` — proves: review.
 
 ### F6. Puurfect sound theme
 **Interfaces**
