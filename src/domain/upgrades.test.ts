@@ -114,3 +114,29 @@ test("Randronirk 2026-12-03: rings with 2 BiS skills, Might and Attack come afte
   // Ring2: nothing to reroll (a Philosopher's Stone line can still be added): last.
   assert.equal(up.plans.at(-1)!.p.slotName, "Ring2");
 });
+
+test("a kept line is worth 100 and never rerolled", () => {
+  const ring = piece(15, "Ring2");
+  const d = { 15: detail(["Might", "Attack", "Block"], [["Overhead Slam", 1]]) };
+  const before = buildUpgrades(eqOf([], [ring], []), d, "Gladiator", TR).plans[0];
+  assert.deepEqual(before.plan.steps.map((s) => s.line), ["Block"]);
+  const up = buildUpgrades(eqOf([], [ring], []), d, "Gladiator", TR, { Ring2: { item: ring.name, lines: ["Block"] } });
+  const r = up.plans[0];
+  assert.equal(r.plan.steps.length, 0);
+  assert.equal(r.plan.lines.find((l) => l.line === "Block")!.worth, 100);
+  assert.equal(r.plan.next, 0);
+});
+
+test("a keep on another item is ignored", () => {
+  const ring = piece(15, "Ring2");
+  const r = buildUpgrades(eqOf([], [ring], []), { 15: detail(["Might", "Attack", "Block"]) }, "Gladiator", TR,
+    { Ring2: { item: "Some Older Ring", lines: ["Block"] } }).plans[0];
+  assert.deepEqual(r.plan.steps.map((s) => s.line), ["Block"]);
+});
+
+test("a kept line never pushes the score past 100", () => {
+  const ring = piece(15, "Ring2");
+  const r = buildUpgrades(eqOf([], [ring], []), { 15: detail(["Might", "Attack", "Precision", "Block", "HP"]) }, "Gladiator", TR,
+    { Ring2: { item: ring.name, lines: ["Block", "HP"] } }).plans[0];
+  assert.ok(r.plan.score <= 100, `score ${r.plan.score}`);
+});

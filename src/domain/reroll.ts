@@ -158,7 +158,10 @@ export interface PiecePlan {
  * The plan for one piece: `lines` = its bonus lines and skills by name, `ideal` = the class's lines for the slot with
  * their best-in-slot %. Null when the slot has no known draw or no ideal lines.
  */
-export function planPiece(slot: string, lines: string[], allIdeal: Worth[], resetDraws = 4000, canAdd = false, keepOwnSkills = true): PiecePlan | null {
+/** A line the player keeps (Players › Upgrades' Keep, `keep.ts`): a good line whatever the ranks say. */
+export const KEPT_WORTH = 100;
+
+export function planPiece(slot: string, lines: string[], allIdeal: Worth[], resetDraws = 4000, canAdd = false, keepOwnSkills = true, kept: string[] = []): PiecePlan | null {
   const pool = REROLL_POOLS[slot];
   if (!pool || !allIdeal.length || !lines.length) return null;
   const inDraw = (l: Worth) => Object.keys(pool.stats).some((k) => norm(k) === norm(l.stat)) || (!!l.skill && pool.skills.count > 0);
@@ -166,8 +169,10 @@ export function planPiece(slot: string, lines: string[], allIdeal: Worth[], rese
   // A ring's skill lines are the player's own pick (the arcana's skills, the luck of the rolls): kept, worth KEEP.
   // keepOwnSkills false (the static's ranks name the ring skills wanted): a skill not among them is rerolled like any line.
   const ownSkill = (l: string) => keepOwnSkills && slot === "Ring" && !Object.keys(pool.stats).some((k) => norm(k) === norm(l));
-  const valueOf = (l: string) => Math.max(worth.get(norm(l)) ?? 0, ownSkill(l) ? KEEP : 0);
-  const best = [...worth.values()].sort((a, b) => b - a).slice(0, lines.length).reduce((a, b) => a + b, 0);
+  const keptSet = new Set(kept.map(norm).filter((k) => lines.some((l) => norm(l) === k)));
+  const valueOf = (l: string) => keptSet.has(norm(l)) ? KEPT_WORTH : Math.max(worth.get(norm(l)) ?? 0, ownSkill(l) ? KEEP : 0);
+  // The best the line count could hold: the kept lines count among the top values, so a kept line never pushes the score past 100.
+  const best = [...worth.values(), ...[...keptSet].map(() => KEPT_WORTH)].sort((a, b) => b - a).slice(0, lines.length).reduce((a, b) => a + b, 0);
   const have = lines.map(norm);
   const wanted = allIdeal.filter((l) => (l.pct ?? 100) >= KEEP && !have.includes(norm(l.stat)));
   const missing = wanted.filter(inDraw);
