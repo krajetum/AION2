@@ -681,12 +681,12 @@
    ]
   },
   {
-   "id": 244211100,
+   "id": 244211500,
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Daeva of Extraordinary Deeds",
    "task": "Defeat {n} Abyss boss monster{s}",
-   "confirmed": false,
+   "confirmed": true,
    "steps": [
     { "target": 1, "trophies": 140, "coins": 260, "ap": 2000 },
     { "target": 3, "trophies": 150, "coins": 270, "ap": 2000 },
@@ -740,12 +740,12 @@
    ]
   },
   {
-   "id": 244211500,
+   "id": 244211100,
    "tab": "Challenge",
    "cadence": "weekly",
    "name": "Pride of Asmodae",
    "task": "Kill {n} Elyos players in Verteron",
-   "confirmed": false,
+   "confirmed": true,
    "steps": [
     { "target": 5, "trophies": 160, "coins": 350, "ap": 2000 },
     { "target": 10, "trophies": 170, "coins": 360, "ap": 2000 },
