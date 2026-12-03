@@ -213,7 +213,7 @@ The settings "Gender" select is `disabled={!s.mascot || s.appTheme === "puurfect
 - WHILE default THE mascot SHALL behave as today → existing `sheetFor` tests unchanged.
 
 **Tasks**
-- [ ] **T5.1** Test, then `catSheet` — files: `domain/mascot.ts`, `domain/mascot.test.ts` — proves: "catSheet…" test.
+- [x] **T5.1** Test, then `catSheet` — files: `domain/mascot.ts`, `domain/mascot.test.ts` — proves: "catSheet…" test.
 - [ ] **T5.2** `scripts/mascot-cat.py` + generated `public/mascots/cat-elyos.png`, `cat-asmo.png` (checked with `--preview` GIF by the player) — files: `scripts/mascot-cat.py`, `public/mascots/cat-*.png`, `mascot.test.ts` (sheet size) — proves: "the cat sheets exist with the ANIMS size".
 - [ ] **T5.3** `Mascot.svelte`, `Empty.svelte` pick the cat; Settings Gender disabled + mascot hint rewritten — files: `ui/parts/Mascot.svelte`, `ui/parts/Empty.svelte`, `ui/pages/Settings.svelte` — proves: `npm run check`, UI check.
 - [ ] **T5.4** CLAUDE.md: `scripts/mascot-cat.py` under Commands, `appTheme` / `catSheet` / `data-theme` in the Layout notes (mascot.ts, app.css, App.svelte) — files: `CLAUDE.md` — proves: review.
@@ -249,6 +249,8 @@ See Build changes.
 ## Build changes
 - 2026-12-03 · T2.1 · No snow (nor New Year fireworks, same component and switch) while Puurfect is on; the Settings snow switch disabled; hint says so · the player's request during the build ("remove the snow when there is the new theme").
 - 2026-12-03 · T4.1 · Ears only on titled Panels (`data-panel` when `title` or `head`, as the plan says), painted `--input` 36×10 px at top -9 px (`--border` was invisible on the background); every decoration rule unlayered in one block (simpler than splitting `@layer components` / unlayered) · UI check.
+- 2026-12-03 · T4.1 · Cat ears = original 14×20 pixel ears in the style of a picture the player showed (white rim, pink inside; `src/assets/puurfect/ear-left.png`, `ear-right.png` = its mirror), on the two top corners of titled Panels (6 px in, 9 px above the edge: they stay in the 10-12 px gap between cards); none on the sidebar menu · the player's request after seeing the first ears; the picture itself was from the web with no licence, so not used.
+- 2026-12-03 · T5.2 · The drawn cat was rejected ("ugly"); the player will provide a cat sprite later. T5.2-T5.3 wait for it; `catSheet` (T5.1) stays. The rejected script is kept outside the repo, in the session notes folder.
 
 ## Open questions
 - Which recordings the player provides (T6.1 waits for at least one file).
