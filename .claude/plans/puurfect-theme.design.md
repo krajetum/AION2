@@ -164,7 +164,7 @@ The ears on the active nav item use `--primary` (they sit on the sidebar). Ears 
 - WHILE default THE app SHALL look as today → `design.test.ts` passes; Default screenshots match the current look.
 
 **Tasks**
-- [ ] **T4.1** `data-panel` on Panel's Card + paw-print and ear CSS — files: `src/lib/components/app/Panel.svelte`, `src/app.css` — proves: `npm test`, `npm run check`, UI check above.
+- [x] **T4.1** `data-panel` on Panel's Card + paw-print and ear CSS — files: `src/lib/components/app/Panel.svelte`, `src/app.css` — proves: `npm test`, `npm run check`, UI check above.
 
 ### F5. Cat mascot
 **Interfaces**
@@ -248,6 +248,7 @@ See Build changes.
 
 ## Build changes
 - 2026-12-03 · T2.1 · No snow (nor New Year fireworks, same component and switch) while Puurfect is on; the Settings snow switch disabled; hint says so · the player's request during the build ("remove the snow when there is the new theme").
+- 2026-12-03 · T4.1 · Ears only on titled Panels (`data-panel` when `title` or `head`, as the plan says), painted `--input` 36×10 px at top -9 px (`--border` was invisible on the background); every decoration rule unlayered in one block (simpler than splitting `@layer components` / unlayered) · UI check.
 
 ## Open questions
 - Which recordings the player provides (T6.1 waits for at least one file).

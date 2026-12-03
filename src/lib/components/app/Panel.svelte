@@ -10,7 +10,7 @@
   } = $props();
 </script>
 
-<Card.Root class={cn("mb-3 gap-3 scroll-mt-16", cls)} {id}>
+<Card.Root data-panel={title || head ? "" : undefined} class={cn("mb-3 gap-3 scroll-mt-16", cls)} {id}>
   {#if title || head || actions || count !== ""}<Card.Header class="flex flex-wrap items-center gap-2">
     <Card.Title class="text-sm font-semibold">{#if head}{@render head()}{:else}{title}{/if}</Card.Title>
     {#if count !== ""}<span class="text-xs text-muted-foreground tabular-nums">{count}</span>{/if}
