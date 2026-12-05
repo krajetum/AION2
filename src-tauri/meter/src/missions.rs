@@ -24,6 +24,8 @@
 //! 84 56 <n u8> n x (<counter u32> <value u32> <ms u64> <steps redeemed u8>)       counters: the redeems' above, season missions
 //! 83 56 <n varint> n x (the same 17 bytes) ...                                  every counter, at login (just before `11 56`)
 //! 86 56 00 00 <mission u32> 01                                                  a season mission's step redeemed
+//! 8a 56 00 00 04 <tab u32> 00 01 <tab u32> 00 <n u8> n x (<mission u32> <steps u8>)  "Collect All Rewards" on a tab
+//!       (tab 24020<T+1>11; steps = the card's steps redeemed now, the whole count; recordings of 2026-12-03 21:19 and 21:40)
 //! rewards = <n u8> n x (<item u32> <amount varint> 00 <chance u32: 1e8 = 100%> 00 00 00 00)
 //! ```
 //!
@@ -326,6 +328,7 @@ fn read(s: &mut State, frame: &[u8], now_ms: i64) {
                 s.season_redeems.push((id, now_ms));
             }
         }
+        [0x8a, 0x56] => collect_all(s, body, now_ms),
         [0x1b, 0x56] => bag(s, body, now_ms),
         [0x11, 0x56] => {
             // Entering the world: the currencies as they are, and nothing of the character before.
@@ -547,6 +550,29 @@ fn push<T>(list: &mut Vec<T>, x: T) {
 }
 
 /// Redeems whose burst is over: what they gave and whose they were.
+/// "Collect All Rewards": each card listed gets the steps sent (the whole count, so a resend changes nothing).
+/// A card the meter has no counter for yet waits for the next table or counter.
+fn collect_all(s: &mut State, b: &[u8], now_ms: i64) {
+    let Some(&n) = b.get(14) else { return };
+    if b.len() != 15 + 5 * n as usize {
+        return;
+    }
+    let Some(x) = s.out.season.as_mut() else { return };
+    for k in 0..n as usize {
+        let i = 15 + 5 * k;
+        let (Some(id), Some(&steps)) = (u32_at(b, i), b.get(i + 4)) else { return };
+        if !is_season_id(id) {
+            continue;
+        }
+        if let Some(c) = x.counters.iter_mut().find(|c| c.id == id) {
+            c.steps = steps;
+            x.at_ms = now_ms;
+        }
+        // A single redeem of it waiting now is in this count already.
+        s.counter_ms.insert(id, now_ms);
+    }
+}
+
 fn settle(s: &mut State, now_ms: i64) {
     // A season step redeemed: +1 unless the game's own counter for it came within its burst (it says the steps itself).
     let (ready, wait): (Vec<(u32, i64)>, Vec<(u32, i64)>) = std::mem::take(&mut s.season_redeems).into_iter().partition(|r| now_ms - r.1 > REDEEM_BURST_MS);
@@ -783,6 +809,32 @@ mod tests {
         // The game's next counter for it says its own steps: it stands.
         read(&mut s, &hex("18845601301a7f0ee8030000000000000000000000"), 171_000);
         assert_eq!(counter(&s, 243_210_800), Some((1_000, 0)));
+    }
+
+    #[test]
+    fn collect_all_sets_each_cards_steps() {
+        let mut s = State::default();
+        feed(&mut s, "o", 163_672);
+        // Challenge's "Collect All Rewards" (recording of 2026-12-03 21:19): Shooting 10, Baptism 4, Pride 2, Festival 1.
+        read(&mut s, &hex("298a560000043f2b510e00013f2b510e0004d45c8e0e0a385d8e0e049c5d8e0e02f45f8e0e01"), 170_000);
+        assert_eq!(counter(&s, 244_210_900).map(|c| c.1), Some(10));
+        assert_eq!(counter(&s, 244_211_000).map(|c| c.1), Some(4));
+        assert_eq!(counter(&s, 244_211_100).map(|c| c.1), Some(2));
+        assert_eq!(counter(&s, 244_211_700).map(|c| c.1), Some(1));
+        // The next one (21:40) sends the whole count again: Baptism 5 (not +5), Extraordinary Deeds 2 (steps 1 and 2 at once).
+        read(&mut s, &hex("1f8a560000043f2b510e00013f2b510e0002385d8e0e052c5f8e0e02"), 171_000);
+        assert_eq!(counter(&s, 244_211_000).map(|c| c.1), Some(5));
+        assert_eq!(counter(&s, 244_211_500).map(|c| c.1), Some(2));
+        assert_eq!(counter(&s, 244_211_700).map(|c| c.1), Some(1));
+        assert_eq!(counter(&s, 244_210_900).map(|c| c.1), Some(10));
+        // A single redeem of a card a moment before: not counted again on top.
+        read(&mut s, &hex("0a865600009c5d8e0e01"), 172_000);
+        read(&mut s, &hex("1a8a560000043f2b510e00013f2b510e00019c5d8e0e03"), 172_200);
+        settle(&mut s, 174_000);
+        assert_eq!(counter(&s, 244_211_100).map(|c| c.1), Some(3));
+        // A body of the wrong length: nothing.
+        read(&mut s, &hex("1b8a560000043f2b510e00013f2b510e0002d45c8e0e01"), 175_000);
+        assert_eq!(counter(&s, 244_210_900).map(|c| c.1), Some(10));
     }
 
     #[test]

@@ -174,3 +174,10 @@ test("a quest's task: the game's text with the next step's target", () => {
   assert.equal(taskText(home, 0), "Spend 1 h in the Abyss", "minutes as the window shows them");
   assert.equal(taskText(FILE!.cards.find((c) => c.name === "Pride of Asmodae")!, 2), "Kill 15 Elyos players in Verteron");
 });
+
+test("ids from the collect-all recordings (2026-12-03)", () => {
+  // Collect All sent each card's steps: 244211100 -> 2 (Pride, step 3/10), 244211500 -> 2 (Extraordinary Deeds, 3 bosses of 1/3/5).
+  const name = (id: number) => FILE!.cards.find((c) => c.id === id)?.name;
+  assert.equal(name(244211100), "Pride of Asmodae");
+  assert.equal(name(244211500), "Daeva of Extraordinary Deeds");
+});
