@@ -5,29 +5,10 @@ import { faction } from "./servers.ts";
 import { EVENTS, type GameEvent } from "../config.ts";
 import { nextEvent } from "./time.ts";
 
-/** One frame of a sheet, px. */
-export const FRAME = 48;
-/** Each animation's row in the sheet, frame count and speed (frames per second). Must match scripts/mascots.py ORDER. */
-export const ANIMS = {
-  idle: { row: 0, frames: 4, fps: 4 },
-  walk: { row: 1, frames: 6, fps: 8 },
-  shout: { row: 2, frames: 4, fps: 9 },
-  happy: { row: 3, frames: 6, fps: 10 },
-  celebrate: { row: 4, frames: 6, fps: 8 },
-  sad: { row: 5, frames: 4, fps: 3 },
-  held: { row: 6, frames: 4, fps: 6 },
-  thrown: { row: 7, frames: 4, fps: 12 },
-  dizzy: { row: 8, frames: 4, fps: 6 },
-  land: { row: 9, frames: 3, fps: 8 },
-  rift: { row: 10, frames: 4, fps: 10 },
-  fight: { row: 11, frames: 6, fps: 8 },
-  // The winter sheet's own rows (`-winter.png`, scripts/mascots.py --winter), after the normal ones.
-  cocoa: { row: 12, frames: 6, fps: 4 },
-  skate: { row: 13, frames: 6, fps: 8 },
-  gift: { row: 14, frames: 6, fps: 6 },
-  sparkler: { row: 15, frames: 4, fps: 10 },
-  snowball: { row: 16, frames: 6, fps: 10 },
-} as const;
+/** The animations a mascot plays, in its sheet's order: each atlas (src/assets/mascots/, domain/mascot-atlas.ts) has a tag
+ *  per name (a missing one plays idle). The winter ones last (the class sheets' `-winter.png` rows). */
+export const ANIMS = ["idle", "walk", "shout", "happy", "celebrate", "sad", "held", "thrown", "dizzy", "land", "rift", "fight",
+  "cocoa", "skate", "gift", "sparkler", "snowball"] as const;
 /** Animations played once (they hold their last frame): the states end before they would loop. */
 export const ONCE = ["land", "snowball"] as const;
 export const WINTER_ANIMS = ["cocoa", "skate", "gift", "sparkler", "snowball"] as const;
@@ -39,19 +20,9 @@ export const EXTRAS = {
   // (0 legs, 1 + body, 2 + head, 3 blinking, 4-6 bursting off).
   snowman: { frames: 4, fps: 2 }, "snowball-fx": { frames: 6, fps: 12 }, snowcover: { frames: 7, fps: 8 },
 } as const;
-export type Anim = keyof typeof ANIMS;
-export const SHEET_COLS = Math.max(...Object.values(ANIMS).map((a) => a.frames));
-/** Rows of the normal sheet; the winter sheet adds WINTER_ANIMS. */
-export const SHEET_ROWS = 12;
-export const sheetRows = (winter: boolean) => (winter ? SHEET_ROWS + WINTER_ANIMS.length : SHEET_ROWS);
+export type Anim = (typeof ANIMS)[number];
 /** The sheet drawn: its winter version while the winter theme is on (`holiday.ts` `winterOn`). */
 export const winterSheet = (sheet: string, winter: boolean) => (winter ? `${sheet}-winter` : sheet);
-
-/** The frame of an animation at a time since it started: loops, except `land` which stops on its last frame. */
-export function frameAt(anim: Anim, ms: number): number {
-  const a = ANIMS[anim], i = Math.floor(Math.max(0, ms) / 1000 * a.fps);
-  return anim === "land" ? Math.min(i, a.frames - 1) : i % a.frames;
-}
 
 export const CLASSES = ["Assassin", "Gladiator", "Templar", "Ranger", "Sorcerer", "Spiritmaster", "Cleric", "Chanter"];
 export type Gender = "m" | "f";
@@ -65,30 +36,9 @@ export function sheetFor(job: string, gender: Gender, serverId: number): string 
 }
 
 /** The Puurfect theme's cat: "Little Black Cat - Pixel Art Asset Pack" by Aichan_owo (itch.io), its sheet used as it is
- *  (its licence allows no edits, so no wings and no baked effects): 462 x 766 px, cells 33 wide and 32 high (measured on the
- *  file, 2026-12-03), one row per animation of the pack, frames from the left; `rowFrames` = each row's frame count, the
- *  pack's list (Stand to Sit … Jump out the box); `dy` = px to show a row lower, so the standing cat's feet sit on one line
- *  (the art drifts up to 2 px from row to row). Shown at 4x in a square box: the cells' last column is always empty. */
+ *  (its licence allows no edits: never redraw, recolour or cut it); its cells and feet are described by
+ *  src/assets/mascots/little-black-cat.json (scripts/mascot-legacy-atlas.mjs). */
 export const CAT_SHEET = "little-black-cat";
-export const CAT = { src: CAT_SHEET, w: 33, h: 32, cols: 14, width: 462, height: 766,
-  rowFrames: [4, 4, 4, 5, 5, 5, 5, 4, 8, 4, 3, 7, 3, 7, 13, 6, 8, 3, 5, 3, 2, 4, 2, 5],
-  dy: [-1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, -1, -1, -1, -1, -1, -1, -1] } as const;
-const SIT = 1, SLEEP = 4, STAND = 6, EAT = 7, WALK = 8, STEALTH = 11, JUMP = 13, ATTACK = 14, LOOP_ATTACK = 15;
-const cells = (row: number, cols: number[]): [number, number][] => cols.map((c) => [c, row]);
-/** Each mascot animation → the pack's cells, as many as ANIMS' frames. thrown = the curled cat turned by the app.
- *  The winter rows have none (the cat gets no winter look): idle's. */
-const CAT_FRAMES: Partial<Record<Anim, [number, number][]>> = {
-  idle: cells(STAND, [0, 1, 2, 3]), walk: cells(WALK, [0, 1, 3, 4, 5, 7]), shout: cells(ATTACK, [1, 2, 2, 1]),
-  happy: cells(EAT, [0, 1, 2, 3, 2, 1]), celebrate: cells(LOOP_ATTACK, [0, 1, 2, 3, 4, 5]), sad: cells(SLEEP, [0, 1, 2, 3]),
-  held: cells(JUMP, [5, 6, 5, 6]), thrown: cells(SLEEP, [0, 0, 0, 0]), dizzy: cells(SIT, [0, 1, 2, 3]), land: cells(JUMP, [2, 1, 0]),
-  rift: cells(STEALTH, [0, 2, 4, 6]), fight: cells(ATTACK, [1, 2, 3, 5, 7, 10]),
-};
-export const catCell = (anim: Anim, frame: number): [number, number] => { const f = CAT_FRAMES[anim] ?? CAT_FRAMES.idle!; return f[frame % f.length]; };
-/** The background-position (px) of a frame on the sheet drawn `scale` times its size. */
-export const catPos = (anim: Anim, frame: number, scale: number): [number, number] => {
-  const [col, row] = catCell(anim, frame);
-  return [0 - col * CAT.w * scale, (CAT.dy[row] - row * CAT.h) * scale];
-};
 
 // --- mood: what the app tells it ---------------------------------------------------------------------------------
 

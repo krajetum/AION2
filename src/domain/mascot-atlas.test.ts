@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { advance, frameIndex, LEGACY_CLASS, MASCOT_ATLASES, msToFrame, parseAseprite, sequence, sheetAtlas, stepIndex, tagFor, tagMs, type Atlas } from "./mascot-atlas.ts";
-import { ANIMS, CAT_SHEET, catCell, EXTRAS, ONCE, SNOWBALL_RELEASE_MS } from "./mascot.ts";
+import { ANIMS, CAT_SHEET, EXTRAS, ONCE, SNOWBALL_RELEASE_MS } from "./mascot.ts";
 
 const fr = (x: number, ms = 100, w = 64, h = 64) => ({ frame: { x, y: 0, w, h }, duration: ms });
 const meta = (extra: object = {}) => ({ size: { w: 256, h: 64 }, ...extra });
@@ -143,8 +143,8 @@ const LEGACY: [string, number, number, number][] = [
   ["cocoa", 12, 6, 4], ["skate", 13, 6, 8], ["gift", 14, 6, 6], ["sparkler", 15, 4, 10], ["snowball", 16, 6, 10],
 ];
 
-test("the reference rows are today's ANIMS", () => {
-  assert.deepEqual(LEGACY.map(([n, row, frames, fps]) => [n, { row, frames, fps }]), Object.entries(ANIMS));
+test("the reference rows are ANIMS, in order", () => {
+  assert.deepEqual(LEGACY.map(([n]) => n), [...ANIMS]);
 });
 
 test("legacy class atlases: every tag has today's rects, frame count, durations and frame at each frame's midpoint", () => {
@@ -191,15 +191,19 @@ test("cat atlas: walk 0 → cell (0, 8) feet y 32; walk 1 → col 1; land 0 → 
   assert.equal(frameIndex(a, "idle", tagMs(a, "idle") + 1), frameIndex(a, "idle", 1));
   assert.deepEqual(at("sleep", 0).rect, { x: 3 * 33, y: 4 * 32, w: 33, h: 32 });
   assert.equal(tagFor(a, "cocoa"), "idle");
-  // Every animation's cells as catCell gives them, durations from ANIMS' fps.
-  for (const [name, x] of Object.entries(ANIMS).slice(0, 12)) {
+  // Every normal animation: the class rows' frame counts and speeds, each a cell the pack's sheet has (its rows' frame
+  // counts, the pack's list), feet on one line (dy: the art drifts up to 2 px from row to row).
+  const ROW_FRAMES = [4, 4, 4, 5, 5, 5, 5, 4, 8, 4, 3, 7, 3, 7, 13, 6, 8, 3, 5, 3, 2, 4, 2, 5];
+  const DY = [-1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, -1, -1, -1, -1, -1, -1, -1];
+  for (const [name, , frames, fps] of LEGACY.slice(0, 12)) {
     const seq = sequence(a.tags[name]);
-    assert.equal(seq.length, x.frames, name);
-    seq.forEach((i, f) => {
-      const [col, row] = catCell(name as keyof typeof ANIMS, f);
-      assert.deepEqual([a.frames[i].rect.x / 33, a.frames[i].rect.y / 32], [col, row], `${name} ${f}`);
-      assert.ok(Math.abs(a.frames[i].ms - 1000 / x.fps) <= 1);
-    });
+    assert.equal(seq.length, frames, name);
+    for (const i of seq) {
+      const { rect, feet, ms } = a.frames[i], col = rect.x / 33, row = rect.y / 32;
+      assert.ok(row < ROW_FRAMES.length && col < ROW_FRAMES[row], `${name}: cell (${col}, ${row})`);
+      assert.deepEqual(feet, { x: 16, y: 32 - DY[row] });
+      assert.ok(Math.abs(ms - 1000 / fps) <= 1);
+    }
   }
 });
 
