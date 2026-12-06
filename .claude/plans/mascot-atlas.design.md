@@ -242,6 +242,10 @@ of 64 px, a tag per ANIMS name with its frames and per-frame `duration`, `repeat
 - 2026-12-06 · T2.4 · `Empty.svelte` draws idle's first frame at half the sheet's scale (class 1x = 48 px, cat 2x = 64 px),
   not 2x for both: today's look kept (the player's pick). `Atlas` gains `size` (meta.size, else the frames' extent) for the
   CSS background size.
+- 2026-12-06 · T3.1 / T3.5 · `CLAUDE.md` edits were blocked for the build session (permission classifier): the exact text
+  waits in the session notes (`mascot-atlas-claude-md.md`) for the player to apply; T3.5 stays open until then.
+- 2026-12-06 · T3.3 · winter look and winter ways only for a sheet with a winter atlas (`sheetAtlas(…, true)` differs), so
+  Mascot.svelte has no `puurfect` branch for them; pixi chunk 980 kB (279 kB gzip), out of the main bundle.
 - 2026-12-06 · T1.2 · a JSON with no tags gets one `default` tag over every frame (so `first` always names a tag).
 
 ## Open questions
