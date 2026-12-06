@@ -246,6 +246,10 @@ of 64 px, a tag per ANIMS name with its frames and per-frame `duration`, `repeat
   waits in the session notes (`mascot-atlas-claude-md.md`) for the player to apply; T3.5 stays open until then.
 - 2026-12-06 · T3.3 · winter look and winter ways only for a sheet with a winter atlas (`sheetAtlas(…, true)` differs), so
   Mascot.svelte has no `puurfect` branch for them; pixi chunk 980 kB (279 kB gzip), out of the main bundle.
+- 2026-12-06 · review · `destroy()` no longer calls `Assets.unload` (ADR-5): it could destroy a sheet a new stage was still
+  loading; the few small PNGs stay in Pixi's cache. A slot whose texture isn't loaded is hidden (not a stale sprite); the
+  canvas follows a change of device pixel ratio; WebGL failing clears the sheet (no physics loop with nothing drawn);
+  `advance` re-resolves a tag after an atlas swap; a test checks every bundled atlas (parses, snowball release < `SNOWBALL_MS`).
 - 2026-12-06 · T1.2 · a JSON with no tags gets one `default` tag over every frame (so `first` always names a tag).
 
 ## Open questions

@@ -93,7 +93,9 @@ export function advance(p: Play | null, wanted: string, now: number, a: Atlas): 
     const tr = `${p.anim}>${wanted}`;
     return a.tags[tr] ? { anim: wanted, tag: tr, start: now } : { anim: wanted, tag: tagFor(a, wanted), start: now };
   }
-  if (p.tag.includes(">") && a.tags[p.tag]) {
+  // The atlas changed under it (winter on / off): a tag it lacks, or a fallback where the anim now has its own tag.
+  if (!a.tags[p.tag] || (!p.tag.includes(">") && p.tag !== tagFor(a, wanted))) return { anim: wanted, tag: tagFor(a, wanted), start: p.start };
+  if (p.tag.includes(">")) {
     const ms = tagMs(a, p.tag);
     if (now - p.start >= ms) return { anim: wanted, tag: tagFor(a, wanted), start: p.start + ms };
   }

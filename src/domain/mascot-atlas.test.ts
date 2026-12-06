@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { advance, frameIndex, LEGACY_CLASS, MASCOT_ATLASES, msToFrame, parseAseprite, sequence, sheetAtlas, stepIndex, tagFor, tagMs, type Atlas } from "./mascot-atlas.ts";
-import { ANIMS, CAT_SHEET, EXTRAS, ONCE, SNOWBALL_RELEASE_MS } from "./mascot.ts";
+import { ANIMS, CAT_SHEET, EXTRAS, ONCE, SNOWBALL_MS, SNOWBALL_RELEASE_MS } from "./mascot.ts";
 
 const fr = (x: number, ms = 100, w = 64, h = 64) => ({ frame: { x, y: 0, w, h }, duration: ms });
 const meta = (extra: object = {}) => ({ size: { w: 256, h: 64 }, ...extra });
@@ -241,5 +241,24 @@ test("the template's example.json parses and has every ANIMS tag", () => {
       assert.deepEqual(a.frames[i].rect, { x: f * 64, y: row * 64, w: 64, h: 64 });
       assert.equal(a.frames[i].ms, Math.round(1000 / fps));
     });
+  }
+});
+
+test("advance moves off a tag the atlas doesn't hold or a fallback once the anim's own tag exists (atlas swapped)", () => {
+  const normal = atlas(2, [["idle", 0, 1]]), winter = atlas(4, [["idle", 0, 1], ["cocoa", 2, 3]]);
+  const p = advance(null, "cocoa", 0, normal);
+  assert.equal(p.tag, "idle");
+  assert.deepEqual(advance(p, "cocoa", 500, winter), { anim: "cocoa", tag: "cocoa", start: 0 });
+  const gone = { anim: "walk", tag: "idle>walk", start: 0 };
+  assert.deepEqual(advance(gone, "walk", 50, normal), { anim: "walk", tag: "idle", start: 0 });
+});
+
+test("every bundled atlas parses, MASCOT_ATLASES' atlases exist, a snowball tag releases before the throw ends", () => {
+  const stems = readdirSync(new URL("../assets/mascots/", import.meta.url)).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
+  for (const m of Object.values(MASCOT_ATLASES)) assert.ok(stems.includes(m.atlas), m.atlas);
+  assert.ok(stems.includes(LEGACY_CLASS.atlas));
+  for (const stem of stems) {
+    const a = file(stem);
+    if (a.tags.snowball) assert.ok(msToFrame(a, "snowball", 4) < SNOWBALL_MS, `${stem}: the ball leaves after the throw ends`);
   }
 });

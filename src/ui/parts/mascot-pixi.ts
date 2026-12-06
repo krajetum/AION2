@@ -78,10 +78,12 @@ export async function createStage(host: HTMLElement): Promise<MascotStage | null
   return {
     draw(scene) {
       if (dead) return;
+      // Moved to a screen with another scale: render at its density.
+      if ((devicePixelRatio || 1) !== app.renderer.resolution) app.renderer.resize(app.renderer.width, app.renderer.height, devicePixelRatio || 1);
       const H = app.renderer.height;
       scene.sprites.forEach((p, n) => {
         const { c, s } = slot(n), f = p.atlas.frames[p.frame], t = f && textureOf(p.png, p.atlas, p.frame);
-        c.visible = true;
+        c.visible = !!t; // not loaded (or failed): nothing here rather than a pooled slot's old sprite
         if (!t) return;
         const k = p.box / p.atlas.cell.h;
         // The container sits on the box's centre (the spin's pivot); the feet go to the box's bottom centre.
@@ -112,9 +114,9 @@ export async function createStage(host: HTMLElement): Promise<MascotStage | null
       if (dead) return;
       dead = true;
       for (const t of frames.values()) t.destroy(false);
-      const urls = [...sheets.keys()];
+      // ponytail: the sheets stay in Pixi's Assets cache (a few small PNGs): unloading could destroy one a new stage is
+      // loading (Assets.unload waits for the pending load, then destroys it). Unload them if mascots ever get large.
       app.destroy(true, { children: true });
-      void P.Assets.unload(urls).catch(() => {});
     },
   };
 }

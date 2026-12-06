@@ -34,18 +34,19 @@
     && sheetAtlas(wanted, true, haveAtlas).atlas !== sheetAtlas(wanted, false, haveAtlas).atlas);
   const look = $derived(wanted ? sheetAtlas(wanted, winter, haveAtlas) : null);
   const atlas = $derived(look ? atlasOf(look.atlas) : null);
-  // No atlas (a missing or bad JSON: atlasOf warned) = no mascot.
-  const sheet = $derived(atlas ? wanted : null);
+  // No atlas (a missing or bad JSON: atlasOf warned) or no renderer (WebGL failed: warned) = no mascot.
+  let broken = $state(false);
+  const sheet = $derived(atlas && !broken ? wanted : null);
   // Its box: the cell's height at the sheet's scale (a class mascot's 48 px at 2x, the cat's 32 px at 4x).
   const SIZE = $derived(atlas && look ? atlas.cell.h * look.scale : 96);
 
   // The renderer (mascot-pixi.ts): made while a sheet applies, destroyed when none does or on unmount.
-  let host = $state<HTMLDivElement>(), stage = $state<MascotStage | null>(null);
+  let host = $state<HTMLDivElement>(), stage = $state.raw<MascotStage | null>(null);
   const on = $derived(!!sheet);
   $effect(() => {
     if (!on || !host) return;
     let gone = false, made: MascotStage | null = null;
-    createStage(host).then((s) => { if (gone) s?.destroy(); else { made = s; stage = s; } });
+    createStage(host).then((s) => { if (gone) s?.destroy(); else if (!s) broken = true; else { made = s; stage = s; } });
     return () => { gone = true; made?.destroy(); stage = null; };
   });
   $effect(() => { stage?.resize(width, height); });
