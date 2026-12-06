@@ -1,0 +1,49 @@
+{ "frames": [
+  {"frame":{"x":0,"y":0,"w":48,"h":48},"duration":125},
+  {"frame":{"x":48,"y":0,"w":48,"h":48},"duration":125},
+  {"frame":{"x":96,"y":0,"w":48,"h":48},"duration":125},
+  {"frame":{"x":144,"y":0,"w":48,"h":48},"duration":125},
+  {"frame":{"x":192,"y":0,"w":48,"h":48},"duration":125},
+  {"frame":{"x":240,"y":0,"w":48,"h":48},"duration":125},
+  {"frame":{"x":288,"y":0,"w":48,"h":48},"duration":125}
+],
+"meta": {
+ "app": "scripts/mascot-legacy-atlas.mjs",
+ "image": "snowcover.png",
+ "format": "RGBA8888",
+ "size": {
+  "w": 336,
+  "h": 48
+ },
+ "scale": "1",
+ "frameTags": [
+  {
+   "name": "snowcover",
+   "from": 0,
+   "to": 6,
+   "direction": "forward"
+  }
+ ],
+ "slices": [
+  {
+   "name": "feet",
+   "color": "#0000ffff",
+   "keys": [
+    {
+     "frame": 0,
+     "bounds": {
+      "x": 0,
+      "y": 0,
+      "w": 48,
+      "h": 48
+     },
+     "pivot": {
+      "x": 24,
+      "y": 48
+     }
+    }
+   ]
+  }
+ ]
+}
+}
