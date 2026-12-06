@@ -96,3 +96,8 @@ export function advance(p: Play | null, wanted: string, now: number, a: Atlas): 
   }
   return p;
 }
+
+export interface MascotSheet { atlas: string; scale: number; spinThrown?: boolean }
+export const LEGACY_CLASS: MascotSheet = { atlas: "", scale: 0 };
+export const MASCOT_ATLASES: Record<string, MascotSheet> = {};
+export const sheetAtlas = (_sheet: string, _winter: boolean, _have: (stem: string) => boolean): MascotSheet => { throw new Error("not built"); };

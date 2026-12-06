@@ -28,6 +28,8 @@ export const ANIMS = {
   sparkler: { row: 15, frames: 4, fps: 10 },
   snowball: { row: 16, frames: 6, fps: 10 },
 } as const;
+/** Animations played once (they hold their last frame): the states end before they would loop. */
+export const ONCE = ["land", "snowball"] as const;
 export const WINTER_ANIMS = ["cocoa", "skate", "gift", "sparkler", "snowball"] as const;
 /** The event companions (public/mascots/<name>.png, one row, drawn by scripts/mascot-extras.py): the foe it fights in the
  *  Dimensional Invasion (same speed as `fight`: hit as it strikes), the lantern critter of the Shugo Festival. */
@@ -67,7 +69,8 @@ export function sheetFor(job: string, gender: Gender, serverId: number): string 
  *  file, 2026-12-03), one row per animation of the pack, frames from the left; `rowFrames` = each row's frame count, the
  *  pack's list (Stand to Sit … Jump out the box); `dy` = px to show a row lower, so the standing cat's feet sit on one line
  *  (the art drifts up to 2 px from row to row). Shown at 4x in a square box: the cells' last column is always empty. */
-export const CAT = { src: "little-black-cat", w: 33, h: 32, cols: 14, width: 462, height: 766,
+export const CAT_SHEET = "little-black-cat";
+export const CAT = { src: CAT_SHEET, w: 33, h: 32, cols: 14, width: 462, height: 766,
   rowFrames: [4, 4, 4, 5, 5, 5, 5, 4, 8, 4, 3, 7, 3, 7, 13, 6, 8, 3, 5, 3, 2, 4, 2, 5],
   dy: [-1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, -1, -1, -1, -1, -1, -1, -1] } as const;
 const SIT = 1, SLEEP = 4, STAND = 6, EAT = 7, WALK = 8, STEALTH = 11, JUMP = 13, ATTACK = 14, LOOP_ATTACK = 15;

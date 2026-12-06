@@ -171,7 +171,7 @@ the UI uses `msToFrame` on the current atlas.
 - cat PNG → "little-black-cat.png is byte-identical (SHA-256 pinned)"
 
 **Tasks**
-- [ ] **T2.1** Equivalence + map tests (red: files missing) — files: `src/domain/mascot-atlas.test.ts`
+- [x] **T2.1** Equivalence + map tests (red: files missing) — files: `src/domain/mascot-atlas.test.ts`
 - [ ] **T2.2** Generator + generated JSONs — files: `scripts/mascot-legacy-atlas.mjs`, `src/assets/mascots/*.json` — proves: T2.1 green; rerun leaves git clean
 - [ ] **T2.3** `LEGACY_CLASS`, `MASCOT_ATLASES`, `sheetAtlas`, `CAT_SHEET`, `ONCE` (additive: old constants stay) + `src/ui/mascot-atlases.ts` — files: `mascot-atlas.ts`, `mascot.ts`, `ui/mascot-atlases.ts` — proves: `npm test`, `npm run check`
 - [ ] **T2.4** `Empty.svelte` from atlases (cat and class: frame 0 of idle, rect and size from the atlas, 2x) — files: `src/ui/parts/Empty.svelte` — proves: `npm run check`, web-ui empty page with Puurfect and without
