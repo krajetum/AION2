@@ -97,7 +97,17 @@ export function advance(p: Play | null, wanted: string, now: number, a: Atlas): 
   return p;
 }
 
+/** How a sheet is drawn: its atlas (src/assets/mascots/<atlas>.json), the scale on screen, and whether `thrown` is its
+ *  curled frame turned a quarter per frame (the cat has no thrown frames). */
 export interface MascotSheet { atlas: string; scale: number; spinThrown?: boolean }
-export const LEGACY_CLASS: MascotSheet = { atlas: "", scale: 0 };
-export const MASCOT_ATLASES: Record<string, MascotSheet> = {};
-export const sheetAtlas = (_sheet: string, _winter: boolean, _have: (stem: string) => boolean): MascotSheet => { throw new Error("not built"); };
+/** Every 48 px class sheet (scripts/mascots.py) shares one atlas, at 2x. */
+export const LEGACY_CLASS: MascotSheet = { atlas: "legacy-class", scale: 2 };
+/** Sheets with their own atlas; any other sheet is a class sheet. A migrated mascot = an entry here + its PNG and JSON. */
+export const MASCOT_ATLASES: Record<string, MascotSheet> = {
+  "little-black-cat": { atlas: "little-black-cat", scale: 4, spinThrown: true },
+};
+/** A sheet's atlas; in winter `<atlas>-winter` when `have` says it exists, else the normal one. */
+export function sheetAtlas(sheet: string, winter: boolean, have: (stem: string) => boolean): MascotSheet {
+  const m = MASCOT_ATLASES[sheet] ?? LEGACY_CLASS;
+  return winter && have(`${m.atlas}-winter`) ? { ...m, atlas: `${m.atlas}-winter` } : m;
+}
