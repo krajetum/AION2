@@ -6,16 +6,17 @@
   // Winter (holiday.ts winterOn): its winter sheet (hat, scarf, mittens), cocoa now and then, skates, a present on
   // today's Advent door, a sparkler at New Year, a snowman by it while it sleeps; a click throws a snowball at it and
   // every 5 hits cover it a bit more until it is a snowman, which it shakes off (or you do) and throws one back.
-  import { ANIMS, animOf, asleep, arrived, countShakes, eventsNow, EXTRAS, flightMs, FRAME, frameAt, grab, hitSnow, incoming, layersOf, mood, newBody, noSnow,
-    outgoing, release, SHAKE_OFF_MS, SHAKES_DIZZY, CAT, catPos, sheetFor, sheetRows, SHEET_COLS, snowballAt, SNOWBALL_RELEASE_MS, snowStuck, snowTick, step,
+  import { animOf, asleep, arrived, CAT_SHEET, countShakes, eventsNow, EXTRAS, flightMs, grab, hitSnow, incoming, layersOf, mood, newBody, noSnow,
+    outgoing, release, SHAKE_OFF_MS, SHAKES_DIZZY, sheetFor, snowballAt, snowStuck, snowTick, step,
     throwSnowball, throwVelocity, wakeCocoa, winterSheet, type Anim, type Body, type Sample, type Throw } from "../../domain/mascot.ts";
+  import { advance, frameIndex, msToFrame, sheetAtlas, stepIndex, type Play } from "../../domain/mascot-atlas.ts";
+  import { atlasOf, haveAtlas } from "../mascot-atlases.ts";
+  import { createStage, type MascotStage, type Placed } from "./mascot-pixi.ts";
   import { newYearShow, winterOn } from "../../domain/holiday.ts";
   import { RESET_CONFIG } from "../../config.ts";
   import { untrack } from "svelte";
   import { ui } from "../state.svelte.ts";
   import { winterNow } from "../winter.ts";
-
-  const SCALE = 2, CAT_SCALE = 4;
 
   // The stage is the window right of the sidebar (232 px, the 52 px icon rail when narrow: style.css), so the mascot
   // never stands on the page links.
@@ -23,40 +24,46 @@
   const side = $derived(winWidth <= 760 ? 52 : 232);
   const width = $derived(winWidth - side);
   const profile = $derived(ui.meter?.profile);
-  // Puurfect (settings.appTheme): Aichan_owo's black cat, also out of game, read from the pack's own sheet (CAT).
+  // Puurfect (settings.appTheme): Aichan_owo's black cat, also out of game, read from the pack's own sheet.
   const puurfect = $derived(ui.data.settings.appTheme === "puurfect");
-  const sheet = $derived(!ui.data.settings.mascot ? null : puurfect ? CAT.src
+  const wanted = $derived(!ui.data.settings.mascot ? null : puurfect ? CAT_SHEET
     : profile ? sheetFor(profile.job, ui.data.settings.mascotGender, profile.serverId) : null);
-  // The winter look: a different picture of the same mascot (switching it doesn't drop it in again).
-  // The cat has no winter sheet or winter rows: no winter look, cocoa, skates or snowballs for it.
-  const winter = $derived(!puurfect && winterOn(ui.data.settings.winterTheme, winterNow(ui.now)));
-  // Its box: a class mascot's 48 px frame at 2x, the cat's 32 px cell at 4x.
-  const SIZE = $derived(puurfect ? CAT.h * CAT_SCALE : FRAME * SCALE);
+  // The winter look (a different picture of the same mascot; switching it doesn't drop it in again) and its winter
+  // ways (cocoa, skates, snowballs) only for a sheet with a winter atlas: the cat has none.
+  const winter = $derived(!!wanted && winterOn(ui.data.settings.winterTheme, winterNow(ui.now))
+    && sheetAtlas(wanted, true, haveAtlas).atlas !== sheetAtlas(wanted, false, haveAtlas).atlas);
+  const look = $derived(wanted ? sheetAtlas(wanted, winter, haveAtlas) : null);
+  const atlas = $derived(look ? atlasOf(look.atlas) : null);
+  // No atlas (a missing or bad JSON: atlasOf warned) or no renderer (WebGL failed: warned) = no mascot.
+  let broken = $state(false);
+  const sheet = $derived(atlas && !broken ? wanted : null);
+  // Its box: the cell's height at the sheet's scale (a class mascot's 48 px at 2x, the cat's 32 px at 4x).
+  const SIZE = $derived(atlas && look ? atlas.cell.h * look.scale : 96);
+
+  // The renderer (mascot-pixi.ts): made while a sheet applies, destroyed when none does or on unmount.
+  let host = $state<HTMLDivElement>(), stage = $state.raw<MascotStage | null>(null);
+  const on = $derived(!!sheet);
+  $effect(() => {
+    if (!on || !host) return;
+    let gone = false, made: MascotStage | null = null;
+    createStage(host).then((s) => { if (gone) s?.destroy(); else if (!s) broken = true; else { made = s; stage = s; } });
+    return () => { gone = true; made?.destroy(); stage = null; };
+  });
+  $effect(() => { stage?.resize(width, height); });
 
   let body = $state<Body | null>(null);
-  let anim = $state<Anim>("idle"), frame = $state(0), hop = $state(0), shake = $state(0);
-  let animStart = 0;
-  // How big the sheet is drawn.
-  const sheetSize = $derived(puurfect ? `${CAT.width * CAT_SCALE}px ${CAT.height * CAT_SCALE}px` : `${SHEET_COLS * SIZE}px ${sheetRows(winter) * SIZE}px`);
-  // The cat has no thrown frames: its curled frame, turned a quarter each frame.
-  const turn = $derived(puurfect && anim === "thrown" ? ` rotate(${-90 * frame}deg)` : "");
+  let hop = $state(0), shake = $state(0);
+  let anim: Anim = "idle", animStart = 0, play: Play | null = null;
   // The events (time zone math): once a second, not every frame.
   let events = $state({ rift: false, fight: false, festival: false }), eventsAt = 0;
-  let festFrame = $state(0), snowmanFrame = $state(0);
   const extraFrame = (name: keyof typeof EXTRAS, ms: number) => Math.floor(ms / 1000 * EXTRAS[name].fps) % EXTRAS[name].frames;
-  let sleeping = $state(false), lastInput = Date.now(); // the last pointer move or key in the companion's window
-  // Where the frame is in its sheet (px).
-  const pos = $derived(puurfect ? catPos(sleeping ? "sad" : anim, sleeping ? 3 : frame, CAT_SCALE) : [-frame * SIZE, -ANIMS[anim].row * SIZE]);
+  let sleeping = false, sleptAt = 0, lastInput = Date.now(); // the last pointer move or key in the companion's window
   const awake = () => { lastInput = Date.now(); };
 
   // Winter snowballs: the snow on it, the balls in flight (the player's at it, its own back) and how they are drawn.
-  let snow = noSnow(), cover = $state(-1); // snow: read only in the tick
+  let snow = noSnow(); // read only in the tick
   let flights: { t: Throw; hit: boolean; atIt: boolean }[] = [];
-  let balls = $state<{ x: number; y: number; frame: number; dir: number }[]>([]);
   let shaken = false, flinchUntil = 0, backWanted = 0, released = -1;
-
-  // The festival critter stands on the side with room; the snowman (asleep, winter) on the other when both are there.
-  const festLeft = $derived(body ? (body.x > SIZE ? body.x - SIZE * 0.85 : body.x + SIZE * 0.85) : 0);
 
   // Pointer: grab, drag, throw, shake; a short press without moving is a click (a little hop; in winter a snowball at it).
   let samples: Sample[] = [];
@@ -65,8 +72,8 @@
   $effect(() => {
     if (!sheet) { body = null; return; }
     // A new character (or class, or gender): it drops in from above.
-    body = newBody(Math.random() * Math.max(0, untrack(() => width) - SIZE), Date.now()); // a resize doesn't drop it again
-    snow = noSnow(); flights = []; balls = [];
+    body = newBody(Math.random() * Math.max(0, untrack(() => width - SIZE)), Date.now()); // a resize doesn't drop it again
+    snow = noSnow(); flights = []; play = null;
     let last = performance.now(), raf = 0;
     const tick = (t: number) => {
       const dt = Math.min(0.05, (t - last) / 1000), now = Date.now();
@@ -78,7 +85,7 @@
       let b = body!;
 
       // Snowballs in flight: the player's count when they land on it (even if a hidden window skipped the splat).
-      const drawn: typeof balls = [], next: typeof flights = [];
+      const drawn: { x: number; y: number; frame: number; dir: 1 | -1 }[] = [], next: typeof flights = [];
       for (const f of flights) {
         if (!f.hit && arrived(f.t, now)) { f.hit = true; if (f.atIt) { snow = hitSnow(snow, now); flinchUntil = now + 150; } }
         const p = snowballAt(f.t, now);
@@ -87,7 +94,6 @@
         drawn.push({ x: p.x, y: p.y, frame: p.frame, dir: f.t.to.x >= f.t.from.x ? 1 : -1 });
       }
       flights = next;
-      if (drawn.length || balls.length) balls = drawn;
       const s = snowTick(snow, now, shaken, !!m, w);
       shaken = false;
       snow = s.snow;
@@ -100,6 +106,7 @@
       // Nothing going on and the window untouched for a while: it dozes off where it stands.
       const wasAsleep = sleeping;
       sleeping = asleep(b, m, now, lastInput);
+      if (sleeping && !wasAsleep) sleptAt = now;
       // Woken up in winter: a cup of cocoa first (the player's wish, 2026-12-01).
       if (wasAsleep && !sleeping && w && !m && !snowStuck(snow)) b = wakeCocoa(b, now) ?? b;
       // Something is going on (or it sleeps, or it is covered in snow): it stops and stays put.
@@ -111,21 +118,44 @@
       const onGround = b.state === "idle" || b.state === "walk";
       const a = snow.shakeUntil && onGround ? "dizzy" : animOf(b, m, w);
       if (a !== anim) { anim = a; animStart = now; }
-      const since = (now - animStart) / 1000;
+      const at = atlas!, lk = look!, box = SIZE, png = winterSheet(sheet!, w);
+      play = advance(play, a, now, at);
+      const since = (now - animStart) / 1000, nth = stepIndex(at, play.tag, now - play.start);
       // Its own throw: the ball leaves its hand on the row's 5th frame.
-      if (a === "snowball" && released !== animStart && now - animStart >= SNOWBALL_RELEASE_MS) {
+      if (a === "snowball" && released !== animStart && now - animStart >= msToFrame(at, "snowball", 4)) {
         released = animStart;
-        flights = [...flights, { t: outgoing(b, SIZE, width, now), hit: false, atIt: false }];
+        flights = [...flights, { t: outgoing(b, box, width, now), hit: false, atIt: false }];
       }
-      frame = sleeping ? 0 : frameAt(a, now - animStart);
       hop = a === "happy" ? Math.abs(Math.sin(since * Math.PI * 1.6)) * 28 : a === "celebrate" ? Math.abs(Math.sin(since * Math.PI * 2)) * 14 : 0;
       shake = a === "rift" || a === "shout" ? (Math.random() - 0.5) * 3 : now < flinchUntil ? (Math.random() - 0.5) * 4 : 0;
       // The snow over it: its layers (the head blinks now and then), or bursting off while it shakes it away.
       const layers = layersOf(snow);
-      cover = snow.shakeUntil ? 4 + Math.min(2, Math.floor((now - snow.shakeUntil + SHAKE_OFF_MS) / (SHAKE_OFF_MS / 3)))
+      const cover = snow.shakeUntil ? 4 + Math.min(2, Math.floor((now - snow.shakeUntil + SHAKE_OFF_MS) / (SHAKE_OFF_MS / 3)))
         : layers ? (layers === 3 && now % 4_000 < 200 ? 3 : layers - 1) : -1;
-      festFrame = extraFrame("festival", now);
-      snowmanFrame = extraFrame("snowman", now);
+
+      // What is drawn, back to front: foe, festival critter, snowman, the mascot, its snow, the snowballs.
+      const sprites: Placed[] = [];
+      const extra = (name: keyof typeof EXTRAS, f: number, x: number, bottom: number, flip: 1 | -1) => {
+        const ea = atlasOf(name);
+        if (ea) sprites.push({ png: name, atlas: ea, frame: f % ea.frames.length, x, bottom, box, flip });
+      };
+      if (a === "fight") extra("foe", nth, b.dir > 0 ? b.x + box * 0.72 : b.x - box * 0.72, b.y, b.dir);
+      // The festival critter stands on the side with room; the snowman (asleep, winter) on the other when both are there.
+      const festLeft = b.x > box ? b.x - box * 0.85 : b.x + box * 0.85;
+      if (events.festival && b.state !== "held")
+        extra("festival", extraFrame("festival", now), festLeft, b.state === "air" ? 0 : b.y, festLeft < b.x ? -1 : 1);
+      if (sleeping && w) {
+        const left = events.festival ? (festLeft < b.x ? b.x + box * 0.85 : b.x - box * 0.85) : festLeft;
+        extra("snowman", extraFrame("snowman", now), left, b.y, left < b.x ? -1 : 1);
+      }
+      sprites.push({ png, atlas: at, frame: sleeping ? frameIndex(at, "sleep", 0) : frameIndex(at, play.tag, now - play.start),
+        x: b.x + shake, bottom: b.y + hop, box, flip: b.dir, asleep: sleeping,
+        spin: lk.spinThrown && a === "thrown" && !sleeping ? -Math.PI / 2 * nth : 0 }); // no thrown frames: its curled one turned
+      if (cover >= 0) extra("snowcover", cover, b.x + shake, b.y + hop, b.dir);
+      for (const ball of drawn) extra("snowball-fx", ball.frame, ball.x, ball.y, ball.dir);
+      stage?.draw({ sprites,
+        zzz: sleeping ? { x: b.x + box * 0.6, bottom: b.y + box * 0.75, ms: now - sleptAt } : undefined,
+        vortex: a === "rift" ? { x: b.dir > 0 ? b.x + box - 30 : b.x - 102, bottom: b.y + box / 2 - 66, ms: now - animStart } : undefined });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -174,24 +204,10 @@
 
 <svelte:window bind:innerWidth={winWidth} bind:innerHeight={height} onpointermove={awake} onpointerdown={awake} onkeydown={awake} />
 
-{#snippet extra(name: keyof typeof EXTRAS, f: number, left: number, bottom: number, flip: number)}
-  <i class="mascot-extra" aria-hidden="true" style:left="{left}px" style:bottom="{bottom}px" style:width="{SIZE}px" style:height="{SIZE}px"
-    style:background-image="url(/mascots/{name}.png)" style:background-size="{EXTRAS[name].frames * SIZE}px {SIZE}px"
-    style:background-position="-{f * SIZE}px 0" style:transform="scaleX({flip})"></i>{/snippet}
-
-{#if sheet && body}<div class="mascot-stage" style:left="{side}px">
-  {#if sleeping}<i class="mascot-zzz" style:left="{body.x + SIZE * 0.6}px" style:bottom="{body.y + SIZE * 0.75}px" aria-hidden="true">z</i>{/if}
-  {#if anim === "rift"}<i class="mascot-vortex" style:left="{body.dir > 0 ? body.x + SIZE - 30 : body.x - 102}px" style:bottom="{body.y + SIZE / 2 - 66}px"></i>{/if}
-  {#if anim === "fight"}{@render extra("foe", frame, body.dir > 0 ? body.x + SIZE * 0.72 : body.x - SIZE * 0.72, body.y, body.dir)}{/if}
-  {#if events.festival && body.state !== "held"}
-    {@render extra("festival", festFrame, festLeft, body.state === "air" ? 0 : body.y, festLeft < body.x ? -1 : 1)}{/if}
-  {#if sleeping && winter}{@const left = events.festival ? (festLeft < body.x ? body.x + SIZE * 0.85 : body.x - SIZE * 0.85) : festLeft}
-    {@render extra("snowman", snowmanFrame, left, body.y, left < body.x ? -1 : 1)}{/if}
-  <button class="mascot" aria-label="Mascot: drag it, throw it, shake it" title="" style:left="{body.x + shake}px" style:bottom="{body.y + hop}px"
-    style:width="{SIZE}px" style:height="{SIZE}px" style:background-image="url(/mascots/{winterSheet(sheet, winter)}.png)"
-    style:background-size={sheetSize}
-    style:background-position="{pos[0]}px {pos[1]}px" style:transform="scaleX({body.dir}){turn}"
-    class:held={body.state === "held"} class:asleep={sleeping} onpointerdown={pointerdown} onpointermove={pointermove} onpointerup={pointerup} onpointercancel={pointerup}></button>
-  {#if cover >= 0}{@render extra("snowcover", cover, body.x + shake, body.y + hop, body.dir)}{/if}
-  {#each balls as ball, i (i)}{@render extra("snowball-fx", ball.frame, ball.x, ball.y, ball.dir)}{/each}
+{#if sheet}<div class="mascot-stage" style:left="{side}px" bind:this={host}>
+  {#if stage && body}
+    <button class="mascot" aria-label="Mascot: drag it, throw it, shake it" title="" style:width="{SIZE}px" style:height="{SIZE}px"
+      style:transform="translate3d({body.x + shake}px, {-(body.y + hop)}px, 0) scaleX({body.dir})"
+      class:held={body.state === "held"} onpointerdown={pointerdown} onpointermove={pointermove} onpointerup={pointerup} onpointercancel={pointerup}></button>
+  {/if}
 </div>{/if}

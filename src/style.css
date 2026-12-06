@@ -548,31 +548,13 @@ body.overlay:has(.radar) #app { padding: 0; background: transparent; }
 .gedit-rows .val { text-align: right; }
 .gface footer.gedit-actions { justify-content: flex-start; }
 
-/* The mascot (ui/parts/Mascot.svelte): over the whole window, only the little character takes the pointer. */
+/* The mascot (ui/parts/Mascot.svelte): over the whole window, drawn on a Pixi canvas (ui/parts/mascot-pixi.ts); only the
+   invisible button moved over the little character takes the pointer. */
 .mascot-stage { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
-.mascot { position: absolute; padding: 0; border: 0; border-radius: 0; background-color: transparent; background-repeat: no-repeat;
-  image-rendering: pixelated; pointer-events: auto; cursor: grab; touch-action: none; box-shadow: none; }
-.mascot:hover, .mascot:focus-visible { background-color: transparent; filter: drop-shadow(0 0 3px rgb(255 255 255 / .35)); }
+.mascot { position: absolute; left: 0; bottom: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  pointer-events: auto; cursor: grab; touch-action: none; box-shadow: none; }
+.mascot:hover, .mascot:focus-visible { background: transparent; }
 .mascot.held { cursor: grabbing; }
-/* Dozing (domain/mascot.ts asleep): dimmed, a "z" drifting up from its head. */
-.mascot.asleep { filter: brightness(.7); }
-.mascot-zzz { position: absolute; font-style: normal; font-weight: 700; font-size: var(--fs-lg); color: var(--muted-foreground); pointer-events: none; animation: mascot-zzz 2.4s ease-in-out infinite; }
-@keyframes mascot-zzz { from { opacity: 0; transform: scale(.6); } 30% { opacity: 1; } to { opacity: 0; transform: translate(12px, -24px) scale(1.2); } }
-/* The Spacetime Rift's portal (while the rift is open): a bright spiral pulling the mascot in, with a glow around it. */
-.mascot-vortex { position: absolute; width: 132px; height: 132px; pointer-events: none; filter: drop-shadow(0 0 14px #b28cff) drop-shadow(0 0 30px #5b33b0);
-  animation: mascot-vortex-pulse 1.6s ease-in-out infinite; }
-.mascot-vortex::before, .mascot-vortex::after { content: ""; position: absolute; inset: 0; border-radius: 50%; }
-.mascot-vortex::before {
-  background: repeating-conic-gradient(from 0deg, #c9b3ff 0 14deg, #b28cff 14deg 40deg, #5b33b0 40deg 90deg);
-  -webkit-mask: radial-gradient(circle, transparent 9px, var(--black) 12px, var(--black) 58%, transparent 70%);
-  mask: radial-gradient(circle, transparent 9px, var(--black) 12px, var(--black) 58%, transparent 70%);
-  animation: mascot-vortex 0.8s linear infinite; }
-.mascot-vortex::after { inset: 34%; background: radial-gradient(circle, #c9b3ff, #b28cff 35%, #7b4fd6 70%, transparent 72%); }
-@keyframes mascot-vortex { to { transform: rotate(-360deg); } }
-@keyframes mascot-vortex-pulse { 50% { transform: scale(1.08); } }
-/* The event companions (public/mascots/foe.png, festival.png): one row of frames, drawn like the mascot. */
-.mascot-extra { position: absolute; pointer-events: none; background-repeat: no-repeat; image-rendering: pixelated; }
-@media (prefers-reduced-motion: reduce) { .mascot-vortex, .mascot-vortex::before { animation: none; } }
 
 /* ---------- seasons (palettes in app.css): winter 1 December to 6 January, Halloween 25 October to 1 November ---------- */
 :root[data-season="halloween"] .side { background: var(--season-glow), var(--surface); }
