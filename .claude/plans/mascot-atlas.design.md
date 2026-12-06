@@ -221,7 +221,7 @@ of 64 px, a tag per ANIMS name with its frames and per-frame `duration`, `repeat
 `src/assets/mascots/<name>.json`, a `MASCOT_ATLASES` entry). The custom `atlas.json` goes; `art/mascot-template/` committed.
 **Tests:** "the template's example.json parses and has every ANIMS tag" (`mascot-atlas.test.ts`).
 **Tasks**
-- [ ] **T4.1** Test (red), then the template writes `example.json` + README, drops `atlas.json`; commit `art/mascot-template/` — files: `scripts/mascot-template.py`, `art/mascot-template/*` — proves: the test
+- [x] **T4.1** Test (red), then the template writes `example.json` + README, drops `atlas.json`; commit `art/mascot-template/` — files: `scripts/mascot-template.py`, `art/mascot-template/*` — proves: the test
 
 ## Risks
 - Pixi chunk size → dynamic import, out of the main bundle; reported in T3.1 / T3.3.

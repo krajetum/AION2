@@ -225,3 +225,21 @@ test("little-black-cat.png is byte-identical (SHA-256 pinned)", () => {
   const sum = createHash("sha256").update(readFileSync(new URL("../../public/mascots/little-black-cat.png", import.meta.url))).digest("hex");
   assert.equal(sum, "54fc7282792b5ad35a440792b7d0da762d332a94beee84c6ec80935ab71ec04d");
 });
+
+test("the template's example.json parses and has every ANIMS tag", () => {
+  const a = ok(JSON.parse(readFileSync(new URL("../../art/mascot-template/example.json", import.meta.url), "utf8")), ONCE);
+  assert.deepEqual(Object.keys(a.tags), [...ANIMS]);
+  assert.deepEqual(a.cell, { w: 64, h: 64 });
+  assert.ok(a.frames.every((f) => f.feet.x === 32 && f.feet.y === 58));
+  assert.equal(a.tags.land.repeat, 1);
+  assert.equal(a.tags.snowball.repeat, 1);
+  assert.equal(a.tags.idle.repeat, 0);
+  for (const [name, row, frames, fps] of LEGACY) {
+    const seq = sequence(a.tags[name]);
+    assert.equal(seq.length, frames, name);
+    seq.forEach((i, f) => {
+      assert.deepEqual(a.frames[i].rect, { x: f * 64, y: row * 64, w: 64, h: 64 });
+      assert.equal(a.frames[i].ms, Math.round(1000 / fps));
+    });
+  }
+});
