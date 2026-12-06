@@ -19,6 +19,8 @@ test("parses Hash and Array exports alike", () => {
   const hash = ok({ frames: { "a 0.aseprite": fr(0), "a 1.aseprite": fr(64, 150), "a 2.aseprite": fr(128), "a 3.aseprite": fr(192) }, meta: meta({ frameTags: tags }) });
   assert.deepEqual(arr, hash);
   assert.deepEqual(arr.cell, { w: 64, h: 64 });
+  assert.deepEqual(arr.size, { w: 256, h: 64 });
+  assert.deepEqual(ok({ frames: [fr(0), fr(64)], meta: {} }).size, { w: 128, h: 64 }); // no meta.size: the frames' extent
   assert.equal(arr.frames.length, 4);
   assert.deepEqual(arr.frames[1].rect, { x: 64, y: 0, w: 64, h: 64 });
   assert.equal(arr.frames[1].ms, 150);

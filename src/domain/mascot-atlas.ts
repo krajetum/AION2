@@ -7,7 +7,8 @@ export interface AtlasFrame { rect: Rect; ms: number; feet: { x: number; y: numb
 export type TagDir = "forward" | "reverse" | "pingpong" | "pingpong_reverse";
 /** repeat: passes before holding the last frame; 0 = loop forever. */
 export interface AtlasTag { name: string; from: number; to: number; dir: TagDir; repeat: number }
-export interface Atlas { cell: { w: number; h: number }; frames: AtlasFrame[]; tags: Record<string, AtlasTag>; first: string }
+/** size: the sheet's (meta.size, else the frames' extent); cell: the first frame's. */
+export interface Atlas { size: { w: number; h: number }; cell: { w: number; h: number }; frames: AtlasFrame[]; tags: Record<string, AtlasTag>; first: string }
 /** The template's ground line: y 58 in a 64 px cell, scaled to the cell's height when no `feet` slice says otherwise. */
 export const DEFAULT_GROUND = 58 / 64;
 
@@ -47,7 +48,9 @@ export function parseAseprite(json: unknown, once: readonly string[] = []): Atla
     const p = k.pivot && num(k.pivot.x) && num(k.pivot.y) ? k.pivot : { x: k.bounds.w / 2, y: k.bounds.h };
     f.feet = { x: k.bounds.x + p.x, y: k.bounds.y + p.y };
   }
-  return { cell: { w: frames[0].rect.w, h: frames[0].rect.h }, frames, tags, first: names[0] ?? "default" };
+  const sz = j.meta?.size, size = sz && num(sz.w) && num(sz.h) ? { w: sz.w, h: sz.h }
+    : { w: Math.max(...frames.map((f) => f.rect.x + f.rect.w)), h: Math.max(...frames.map((f) => f.rect.y + f.rect.h)) };
+  return { size, cell: { w: frames[0].rect.w, h: frames[0].rect.h }, frames, tags, first: names[0] ?? "default" };
 }
 
 /** A tag's frame indices in play order: pingpong goes there and back without repeating the end frames. */

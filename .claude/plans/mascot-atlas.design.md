@@ -174,7 +174,7 @@ the UI uses `msToFrame` on the current atlas.
 - [x] **T2.1** Equivalence + map tests (red: files missing) — files: `src/domain/mascot-atlas.test.ts`
 - [x] **T2.2** Generator + generated JSONs — files: `scripts/mascot-legacy-atlas.mjs`, `src/assets/mascots/*.json` — proves: T2.1 green; rerun leaves git clean
 - [x] **T2.3** `LEGACY_CLASS`, `MASCOT_ATLASES`, `sheetAtlas`, `CAT_SHEET`, `ONCE` (additive: old constants stay) + `src/ui/mascot-atlases.ts` — files: `mascot-atlas.ts`, `mascot.ts`, `ui/mascot-atlases.ts` — proves: `npm test`, `npm run check`
-- [ ] **T2.4** `Empty.svelte` from atlases (cat and class: frame 0 of idle, rect and size from the atlas, 2x) — files: `src/ui/parts/Empty.svelte` — proves: `npm run check`, web-ui empty page with Puurfect and without
+- [x] **T2.4** `Empty.svelte` from atlases (cat and class: frame 0 of idle, rect and size from the atlas, 2x) — files: `src/ui/parts/Empty.svelte` — proves: `npm run check`, web-ui empty page with Puurfect and without
 
 ### F3. PixiJS renderer in Mascot.svelte
 **Interfaces** (`src/ui/parts/mascot-pixi.ts`, the only importer of pixi.js)
@@ -237,6 +237,12 @@ of 64 px, a tag per ANIMS name with its frames and per-frame `duration`, `repeat
   frame-by-frame equality is impossible with whole-ms durations).
 - Pointer stays on today's invisible button (not Pixi events); the hover glow is removed.
 - Extras keep their code-driven timing (`EXTRAS`); atlases give rects and feet.
+
+## Build changes
+- 2026-12-06 · T2.4 · `Empty.svelte` draws idle's first frame at half the sheet's scale (class 1x = 48 px, cat 2x = 64 px),
+  not 2x for both: today's look kept (the player's pick). `Atlas` gains `size` (meta.size, else the frames' extent) for the
+  CSS background size.
+- 2026-12-06 · T1.2 · a JSON with no tags gets one `default` tag over every frame (so `first` always names a tag).
 
 ## Open questions
 - Pixi v8 bundle size in this build (T3.1).
