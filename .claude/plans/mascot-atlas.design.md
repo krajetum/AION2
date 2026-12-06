@@ -130,7 +130,7 @@ export function advance(p: Play | null, wanted: string, now: number, a: Atlas): 
 
 **Tasks**
 - [x] **T1.1** Parse + anchor tests (red) — files: `src/domain/mascot-atlas.test.ts` — proves: they fail
-- [ ] **T1.2** `parseAseprite` and types — files: `src/domain/mascot-atlas.ts` — proves: parse/anchor tests green
+- [x] **T1.2** `parseAseprite` and types — files: `src/domain/mascot-atlas.ts` — proves: parse/anchor tests green
 - [ ] **T1.3** Player tests (red), then `sequence`, `tagMs`, `tagFor`, `frameIndex`, `stepIndex`, `msToFrame`, `advance` — files: same — proves: timing / direction / repeat / transition / missing-tag tests green
 
 ### F2. Atlas JSON for every existing sheet
