@@ -49,3 +49,50 @@ export function parseAseprite(json: unknown, once: readonly string[] = []): Atla
   }
   return { cell: { w: frames[0].rect.w, h: frames[0].rect.h }, frames, tags, first: names[0] ?? "default" };
 }
+
+/** A tag's frame indices in play order: pingpong goes there and back without repeating the end frames. */
+export function sequence(t: AtlasTag): number[] {
+  const up = Array.from({ length: t.to - t.from + 1 }, (_, i) => t.from + i), down = [...up].reverse();
+  if (t.dir === "reverse") return down;
+  if (t.dir === "pingpong") return [...up, ...down.slice(1, -1)];
+  if (t.dir === "pingpong_reverse") return [...down, ...up.slice(1, -1)];
+  return up;
+}
+
+/** The tag an animation plays: its own, else `idle`, else the atlas's first. */
+export const tagFor = (a: Atlas, anim: string): string => (a.tags[anim] ? anim : a.tags.idle ? "idle" : a.first);
+const seqOf = (a: Atlas, tag: string) => sequence(a.tags[tagFor(a, tag)]);
+/** One pass of a tag, ms. */
+export const tagMs = (a: Atlas, tag: string): number => seqOf(a, tag).reduce((s, i) => s + a.frames[i].ms, 0);
+
+/** The position within the tag's sequence at `ms` since it started: loops, or holds the last step after `repeat` passes. */
+export function stepIndex(a: Atlas, tag: string, ms: number): number {
+  const t = a.tags[tagFor(a, tag)], seq = sequence(t), total = tagMs(a, tag);
+  if (ms <= 0) return 0;
+  if (t.repeat && ms >= total * t.repeat) return seq.length - 1;
+  let m = ms % total;
+  for (const [n, i] of seq.entries()) { if (m < a.frames[i].ms) return n; m -= a.frames[i].ms; }
+  return seq.length - 1;
+}
+/** The frame (index into `a.frames`) a tag shows at `ms` since it started. */
+export const frameIndex = (a: Atlas, tag: string, ms: number): number => seqOf(a, tag)[stepIndex(a, tag, ms)];
+/** ms from the tag's start to the start of its sequence step `n`. */
+export const msToFrame = (a: Atlas, tag: string, n: number): number =>
+  seqOf(a, tag).slice(0, n).reduce((s, i) => s + a.frames[i].ms, 0);
+
+/** What plays: the animation wanted, the tag shown for it (its own, or a `from>to` transition into it), since when. */
+export interface Play { anim: string; tag: string; start: number }
+/** The play at `now` for the animation wanted: a change plays the `from>to` tag once when the atlas has one, then the
+ *  target from where it ended; a change during a transition goes straight on (from the transition's target). */
+export function advance(p: Play | null, wanted: string, now: number, a: Atlas): Play {
+  if (!p) return { anim: wanted, tag: tagFor(a, wanted), start: now };
+  if (p.anim !== wanted) {
+    const tr = `${p.anim}>${wanted}`;
+    return a.tags[tr] ? { anim: wanted, tag: tr, start: now } : { anim: wanted, tag: tagFor(a, wanted), start: now };
+  }
+  if (p.tag.includes(">") && a.tags[p.tag]) {
+    const ms = tagMs(a, p.tag);
+    if (now - p.start >= ms) return { anim: wanted, tag: tagFor(a, wanted), start: p.start + ms };
+  }
+  return p;
+}
