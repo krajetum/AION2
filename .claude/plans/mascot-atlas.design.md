@@ -211,7 +211,7 @@ centre, rotated there, the flip applied inside (CSS order: scaleX then rotate). 
 - [x] **T3.1** Add `pixi.js` v8 (exact version) + `CLAUDE.md` allowed deps — files: `package.json`, `package-lock.json`, `CLAUDE.md` — proves: `npm run build`
 - [x] **T3.2** `mascot-pixi.ts`: `createStage`, texture cache, placement, spin container, tint, resize, destroy, failure — proves: `npm run check`
 - [x] **T3.3** `Mascot.svelte` on the stage (Scene, `advance`, extras, button by transform, no hover glow); remove `FRAME`, `SHEET_COLS`, `SHEET_ROWS`, `sheetRows`, `frameAt`, `CAT`, `CAT_FRAMES`, `catCell`, `catPos`, ANIMS' rows/frames/fps and their old tests; drop `.mascot-extra` and the sprite background rules — files: `Mascot.svelte`, `mascot.ts`, `mascot.test.ts`, `src/style.css` — proves: `npm test`, web-ui cat + class + winter checks
-- [ ] **T3.4** zzz and vortex in Pixi, reduced motion; remove `.mascot-zzz` / `.mascot-vortex` CSS — files: `mascot-pixi.ts`, `Mascot.svelte`, `src/style.css` — proves: asleep / rift screenshots
+- [x] **T3.4** zzz and vortex in Pixi, reduced motion; remove `.mascot-zzz` / `.mascot-vortex` CSS — files: `mascot-pixi.ts`, `Mascot.svelte`, `src/style.css` — proves: asleep / rift screenshots
 - [ ] **T3.5** `CLAUDE.md` layout (mascot.ts, mascot-atlas.ts, ui/mascot-atlases.ts, mascot-pixi.ts, assets/mascots, generator) — proves: review
 
 ### F4. Template = Aseprite workflow

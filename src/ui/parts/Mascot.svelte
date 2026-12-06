@@ -56,7 +56,7 @@
   // The events (time zone math): once a second, not every frame.
   let events = $state({ rift: false, fight: false, festival: false }), eventsAt = 0;
   const extraFrame = (name: keyof typeof EXTRAS, ms: number) => Math.floor(ms / 1000 * EXTRAS[name].fps) % EXTRAS[name].frames;
-  let sleeping = $state(false), rift = $state(false), lastInput = Date.now(); // the last pointer move or key in the companion's window
+  let sleeping = false, sleptAt = 0, lastInput = Date.now(); // the last pointer move or key in the companion's window
   const awake = () => { lastInput = Date.now(); };
 
   // Winter snowballs: the snow on it, the balls in flight (the player's at it, its own back) and how they are drawn.
@@ -105,6 +105,7 @@
       // Nothing going on and the window untouched for a while: it dozes off where it stands.
       const wasAsleep = sleeping;
       sleeping = asleep(b, m, now, lastInput);
+      if (sleeping && !wasAsleep) sleptAt = now;
       // Woken up in winter: a cup of cocoa first (the player's wish, 2026-12-01).
       if (wasAsleep && !sleeping && w && !m && !snowStuck(snow)) b = wakeCocoa(b, now) ?? b;
       // Something is going on (or it sleeps, or it is covered in snow): it stops and stays put.
@@ -126,7 +127,6 @@
       }
       hop = a === "happy" ? Math.abs(Math.sin(since * Math.PI * 1.6)) * 28 : a === "celebrate" ? Math.abs(Math.sin(since * Math.PI * 2)) * 14 : 0;
       shake = a === "rift" || a === "shout" ? (Math.random() - 0.5) * 3 : now < flinchUntil ? (Math.random() - 0.5) * 4 : 0;
-      rift = a === "rift";
       // The snow over it: its layers (the head blinks now and then), or bursting off while it shakes it away.
       const layers = layersOf(snow);
       const cover = snow.shakeUntil ? 4 + Math.min(2, Math.floor((now - snow.shakeUntil + SHAKE_OFF_MS) / (SHAKE_OFF_MS / 3)))
@@ -152,7 +152,9 @@
         spin: lk.spinThrown && a === "thrown" && !sleeping ? -Math.PI / 2 * nth : 0 }); // no thrown frames: its curled one turned
       if (cover >= 0) extra("snowcover", cover, b.x + shake, b.y + hop, b.dir);
       for (const ball of drawn) extra("snowball-fx", ball.frame, ball.x, ball.y, ball.dir);
-      stage?.draw({ sprites });
+      stage?.draw({ sprites,
+        zzz: sleeping ? { x: b.x + box * 0.6, bottom: b.y + box * 0.75, ms: now - sleptAt } : undefined,
+        vortex: a === "rift" ? { x: b.dir > 0 ? b.x + box - 30 : b.x - 102, bottom: b.y + box / 2 - 66, ms: now - animStart } : undefined });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -203,8 +205,6 @@
 
 {#if sheet}<div class="mascot-stage" style:left="{side}px" bind:this={host}>
   {#if stage && body}
-    {#if sleeping}<i class="mascot-zzz" style:left="{body.x + SIZE * 0.6}px" style:bottom="{body.y + SIZE * 0.75}px" aria-hidden="true">z</i>{/if}
-    {#if rift}<i class="mascot-vortex" style:left="{body.dir > 0 ? body.x + SIZE - 30 : body.x - 102}px" style:bottom="{body.y + SIZE / 2 - 66}px"></i>{/if}
     <button class="mascot" aria-label="Mascot: drag it, throw it, shake it" title="" style:width="{SIZE}px" style:height="{SIZE}px"
       style:transform="translate3d({body.x + shake}px, {-(body.y + hop)}px, 0) scaleX({body.dir})"
       class:held={body.state === "held"} onpointerdown={pointerdown} onpointermove={pointermove} onpointerup={pointerup} onpointercancel={pointerup}></button>
