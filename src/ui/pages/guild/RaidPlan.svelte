@@ -18,7 +18,7 @@
   import { can, type GuildLink, type GuildView } from "../../../domain/guild.ts";
   import {
     bestDays, blockOf, callupFor, dayWindow, DEFAULT_WINDOW, decodeWeek, hourKind, unblocked, classesOf, DAY_NAMES, DAYS, emptyWeek, freeBySlot, hourLabel, hoursFor, ownWeek, setDay, setRange,
-    slotNow, slotOf, slotStart, weekOf, withClasses, isPickable, weekOfDate, weekTag, NO_CLASS, type Availability, type MemberAvailability, type Week,
+    slotNow, slotOf, slotStart, weekOf, withClasses, isPickable, weekOfDate, weekTag, addWeeks, PLAN_WEEKS, NO_CLASS, type Availability, type MemberAvailability, type Week,
   } from "../../../domain/raidplan.ts";
   import { RAID_PLAN } from "../../../config.ts";
   import { officialProfile } from "../../../infra/armory.ts";
@@ -48,7 +48,13 @@
   let picking = $state(false);
   // The week rolled over while the page was open: the week shown can't be a past one.
   $effect(() => { if (week < thisWeek) week = thisWeek; });
-  const pickDay = (d: string) => { week = weekOfDate(d); picked = null; picking = false; };
+  /** A day picked: its week. Unsaved hours of the week shown would be dropped (the draft resets): asked first. */
+  const pickDay = (d: string) => {
+    const w = weekOfDate(d);
+    picking = false;
+    if (w === week || (dirty && !confirm(`Your hours for ${weekLabel(week)} aren't saved. Show ${weekLabel(w)} and drop them?`))) return;
+    week = w; picked = null;
+  };
   const dateOf = (day: number) => new Date(Date.parse(week + "T12:00:00Z") + day * 86_400_000);
   const shortDate = (d: Date) => d.toLocaleDateString([], { day: "numeric", month: "short", timeZone: "UTC" });
   const weekLabel = (w: string) => `${shortDate(new Date(Date.parse(w + "T12:00:00Z")))} – ${shortDate(new Date(Date.parse(w + "T12:00:00Z") + 6 * 86_400_000))}`;
@@ -214,6 +220,7 @@
       <span class="flex items-center gap-2"><CalendarDays />{weekLabel(week)}</span> <span class="text-xs text-muted-foreground">{weekTag(week, thisWeek)}</span></Popover.Trigger>
     <Popover.Content class="w-auto p-0" align={full ? "start" : "end"}>
       <Calendar.Calendar type="single" weekStartsOn={1} preventDeselect value={parseDate(week)} placeholder={parseDate(week)}
+        minValue={parseDate(thisWeek)} maxValue={parseDate(addWeeks(thisWeek, PLAN_WEEKS)).subtract({ days: 1 })}
         isDateDisabled={(d) => !isPickable(d.toString(), thisWeek)} onValueChange={(v) => { if (v) pickDay(v.toString()); }}>
         {#snippet day({ day: d })}<Calendar.Day class={weekOfDate(d.toString()) === week ? "bg-primary/20" : ""} />{/snippet}
       </Calendar.Calendar>
@@ -246,7 +253,7 @@
         ? "On: your usual hours, for every week without hours of its own."
         : `Off: saved for ${weekLabel(week)} only; your usual hours stay for the other weeks.`}</p>
       <span class="dim text-sm">{hoursCount} h free{own ? ` · own hours for ${weekLabel(week)}` : mine ? " · your usual hours" : ""}</span>
-      {#if own}<Button variant="ghost" size="sm" class="self-start" disabled={gs.busy} onclick={backToEvery} title="Forget this week's own hours: your every-week hours count again">Use my usual hours</Button>{/if}
+      {#if own}<Button variant="ghost" size="sm" class="self-start" disabled={gs.busy} onclick={backToEvery} title="Forget {weekLabel(week)}'s own hours: your every-week hours count again">Use my usual hours</Button>{/if}
     </div>
     <div class="flex gap-2">
       <Button variant="outline" size="sm" class="flex-1" disabled={!dirty || gs.busy} onclick={reset}>Undo changes</Button>

@@ -65,7 +65,7 @@ export const isPickable = (date: string, thisWeek: string) => { const w = weekOf
 /** "this week" / "next week" / "in 2 weeks" … for a week relative to thisWeek. */
 export function weekTag(week: string, thisWeek: string): string {
   const n = Math.round((Date.parse(week) - Date.parse(thisWeek)) / (7 * 86_400_000));
-  return n === 0 ? "this week" : n === 1 ? "next week" : n === -1 ? "last week" : n > 0 ? `in ${n} weeks` : `${-n} weeks ago`;
+  return n <= 0 ? "this week" : n === 1 ? "next week" : `in ${n} weeks`; // the page never shows a past week
 }
 /** The instant an hour of a week starts (for "now" and labels). */
 export function slotStart(week: string, slot: number, tz = RAID_PLAN.timeZone): number {
