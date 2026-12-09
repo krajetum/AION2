@@ -10,6 +10,9 @@
   import { labelMap } from "../../app/arena.ts";
   import { isDungeonMap, isOpenAbyssMap, KNOWN_MAPS, mapLabel, matchKind, matchTotals } from "../../domain/arena.ts";
   import { serverName } from "../../domain/servers.ts";
+  import { pageOf } from "../../domain/players.ts";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import PlayerCard from "../parts/PlayerCard.svelte";
   import type { Profile } from "../../domain/armory.ts";
   import { officialProfile } from "../../infra/armory.ts";
@@ -33,6 +36,10 @@
   const unnamed = $derived([...new Set([...log.kills.map((k) => k.mapId), ...log.matches.map((m) => m.mapId)])]
     .filter((id): id is number => id != null && !log.maps[id] && !KNOWN_MAPS[id]));
   const kills = $derived(log.kills.filter((k) => k.kind === killView));
+  // 25 a page: only the page shown is looked up (issue #234: every row asked for a profile at once).
+  const KILL_PAGE = 25;
+  let killPage = $state(0);
+  const shown = $derived(pageOf(kills, killPage, KILL_PAGE));
 
   const killKey = (k: { atMs: number; other: { id: number } }) => `${k.atMs}:${k.other.id}`;
   const when = (t: number) => `${new Date(t).toLocaleDateString([], { day: "2-digit", month: "short" })} ${hm(t)}`;
@@ -60,9 +67,9 @@
       lookUp(p.name, p.serverId, k, true);
     }
   });
-  // The kill history's rows too (the view shown): GS and CP of every player from their official profile.
+  // The kill history's rows too (the page shown): GS and CP of every player from their official profile.
   $effect(() => {
-    for (const k of kills) {
+    for (const k of shown.items) {
       const p = k.other;
       if (!p.name || !p.serverId || (p.gearScore != null && p.combatPower != null)) continue;
       const key = okey(p.name, p.serverId);
@@ -111,12 +118,12 @@
 
 <div class="min-w-0">
 <Panel title="Kill history" count="{count('kill')} {count('kill') === 1 ? 'kill' : 'kills'} · {count('assist')} {count('assist') === 1 ? 'assist' : 'assists'} · {count('death')} {count('death') === 1 ? 'death' : 'deaths'}">
-  <div class="mb-3"><UnderlineTabs label="Show" items={KILL_VIEWS} value={killView} onchange={(v) => { killView = v; killOpen = ""; }} /></div>
+  <div class="mb-3"><UnderlineTabs label="Show" items={KILL_VIEWS} value={killView} onchange={(v) => { killView = v; killOpen = ""; killPage = 0; }} /></div>
   {#if !kills.length}<p class="hint">{killView === "kill" ? "No kill yet." : killView === "assist" ? "No assist yet." : "Nobody has killed you yet."} PvP kills, assists and deaths are logged while the companion runs, anywhere.</p>
   {:else}<Table.Root>
     <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head>When</Table.Head><Table.Head>Player</Table.Head><Table.Head>Class</Table.Head><Table.Head class="text-right">Server</Table.Head><Table.Head class="text-right">GS</Table.Head><Table.Head class="text-right">CP</Table.Head><Table.Head>Where</Table.Head>
       <Table.Head class="text-right">{killView === "death" ? "They dealt" : "You dealt"}</Table.Head><Table.Head class="text-right">{killView === "death" ? "You dealt" : "They dealt"}</Table.Head></Table.Row></Table.Header>
-    <Table.Body>{#each kills as k (killKey(k))}{@const o = k.other}{@const kk = killKey(k)}{@const ko = offOf(o)}
+    <Table.Body>{#each shown.items as k (killKey(k))}{@const o = k.other}{@const kk = killKey(k)}{@const ko = offOf(o)}
       <Table.Row class="cursor-pointer" tabindex={0} aria-expanded={killOpen === kk} title="Gear and stats" onclick={() => { killOpen = killOpen === kk ? "" : kk; }}>
         <Table.Cell class="text-muted-foreground">{when(k.atMs)}</Table.Cell>
         <Table.Cell class="font-medium">{o.name || `#${o.id}`}</Table.Cell>
@@ -129,6 +136,9 @@
         <Table.Cell class="text-right">{short(killView === "death" ? o.dealt : o.taken)}</Table.Cell><Table.Cell class="text-right">{short(killView === "death" ? o.taken : o.dealt)}</Table.Cell></Table.Row>
       {#if killOpen === kk}<Table.Row class="hover:bg-transparent"><Table.Cell colspan={9} class="whitespace-normal"><PlayerCard p={o} /></Table.Cell></Table.Row>{/if}
     {/each}</Table.Body></Table.Root>
+    {#if shown.pages > 1}<div class="mt-2 flex items-center justify-end gap-2 text-sm text-muted-foreground">{shown.from}–{shown.to} of {kills.length}
+      <Button variant="outline" size="icon-sm" aria-label="Previous page" disabled={shown.page === 0} onclick={() => { killPage = shown.page - 1; killOpen = ""; }}><ChevronLeft /></Button>
+      <Button variant="outline" size="icon-sm" aria-label="Next page" disabled={shown.page >= shown.pages - 1} onclick={() => { killPage = shown.page + 1; killOpen = ""; }}><ChevronRight /></Button></div>{/if}
     <p class="hint">The killer is the last player who hit before the death (the game sends no "killed by"); an assist is your hit in the
       15 s before someone else's last one. Damage is since the map was loaded. "Unknown" map: the app started after you entered it,
       so the next teleport or zone change tells.</p>{/if}

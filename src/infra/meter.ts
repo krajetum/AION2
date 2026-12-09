@@ -149,9 +149,9 @@ const DEMO_BATTLEFIELD: ArenaMatch = {
       : demoPlayer(100 + i, i < 10 ? `Ally ${i}` : i < 17 ? `Demo ${i - 9}` : `Foe ${i}`, i < 10 ? "ally" : "opponent", DEMO_JOBS[i % 8],
         90_000 + i * 13_000, 120_000 + i * 7_000, i % 3, i < 10 ? 1900 + i * 10 : null)),
 };
-// 40 PvP kills over the last day (kills, assists, deaths mixed), some by the matches' opponents: two kill pages.
+// 56 PvP kills over the last day and a half (28 kills, 14 assists, 14 deaths), some by the matches' opponents: two pages of kills.
 const DEMO_KILL_NAMES = ["Demora", "Demo 1", "Demo 2", "Demo 3", "Demo 4", "Demo 5", "Demo 6", "Demo 7", "Demo Broken", "Wanderer"];
-const DEMO_KILLS: Kill[] = Array.from({ length: 40 }, (_, i) => ({
+const DEMO_KILLS: Kill[] = Array.from({ length: 56 }, (_, i) => ({
   atMs: DEMO_SEEN - (20 + i * 31) * 60_000, kind: (["kill", "kill", "assist", "death"] as const)[i % 4], mapId: i % 5 === 0 ? null : i % 2 ? 1110 : 20,
   other: { ...demoPlayer(200 + (i % 10), DEMO_KILL_NAMES[i % 10], "opponent", DEMO_JOBS[i % 8], 20_000 + i * 900, 40_000 + i * 1_100, 0, null) },
 }));

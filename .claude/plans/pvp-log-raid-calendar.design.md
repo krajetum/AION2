@@ -135,7 +135,7 @@ Pager under the table: "from–to of N" + ‹ › Buttons (`aria-label` "Previou
 
 **Tasks**
 - [x] **T3.1** (test first) the size-25 `pageOf` case — files: `src/domain/players.test.ts` — proves: itself
-- [ ] **T3.2** Paged table, pager, page reset, lookups over `shown.items` — files: `src/ui/pages/Arena.svelte` — proves: UI check
+- [x] **T3.2** Paged table, pager, page reset, lookups over `shown.items` — files: `src/ui/pages/Arena.svelte` — proves: UI check
 
 ### F4. Raid plan week picker
 **Interfaces**
