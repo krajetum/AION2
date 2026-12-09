@@ -12,6 +12,7 @@
     "test": "node --test \"src/**/*.test.ts\" \"server/**/*.test.ts\""
   },
   "dependencies": {
+    "@internationalized/date": "^3.12.4",
     "@lucide/svelte": "1.77.0",
     "@sentry/svelte": "^11.11.0",
     "@tauri-apps/api": "^2",
