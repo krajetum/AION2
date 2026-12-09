@@ -36,7 +36,8 @@ async function getJson(url: string, first = false): Promise<any> {
   if (!isTauri()) { const done = await q.slot(first, url); try { return demoJson(url); } finally { done(); } }
   if (!first && siteDown()) throw new Error(DOWN_TEXT);
   const done = await q.slot(first, url);
-  if (!first && siteDown()) { done(); throw new Error(DOWN_TEXT); }
+  // A clicked URL is tried even when a background lookup queued it (the click shares its promise, `kept`).
+  if (!first && !q.isUrgent(url) && siteDown()) { done(); throw new Error(DOWN_TEXT); }
   try {
     // From the Rust side (src-tauri/src/armory.rs): the HTTP plugin's Origin header gets a 403 from the search.
     const res = await invoke<{ status: number; json: boolean; body: string }>("armory_get", { url });

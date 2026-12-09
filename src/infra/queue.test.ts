@@ -70,3 +70,11 @@ test("at most max in flight, gapMs apart", async () => {
   assert.deepEqual(started, [1, 2, 3]);
   d2();
 });
+
+test("isUrgent: an urged url, never an empty one", () => {
+  const q = makeQueue(1, 0, () => 0, noSleep);
+  q.urge("a"); q.urge("");
+  assert.equal(q.isUrgent("a"), true);
+  assert.equal(q.isUrgent("b"), false);
+  assert.equal(q.isUrgent(""), false);
+});

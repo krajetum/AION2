@@ -8,6 +8,8 @@ export interface Queue {
   slot(first?: boolean, url?: string): Promise<() => void>;
   /** Marks a URL urgent: its waiter (now or later, retries too) is picked right after the "first" waiters. Empty URL ignored. */
   urge(url: string): void;
+  /** A URL the player clicked (`urge`). */
+  isUrgent(url: string): boolean;
 }
 
 export function makeQueue(max = 4, gapMs = 150, now = Date.now, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): Queue {
@@ -32,5 +34,6 @@ export function makeQueue(max = 4, gapMs = 150, now = Date.now, sleep = (ms: num
       return () => { const go = next(); if (go) go(); else inFlight--; };
     },
     urge(url) { if (url) urgent.add(url); },
+    isUrgent: (url) => urgent.has(url),
   };
 }
