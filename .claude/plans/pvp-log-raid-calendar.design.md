@@ -203,7 +203,7 @@ const matches = $derived(kindFilter === "all" ? log.matches : log.matches.filter
 - two-column Raid plan, stacked when narrow → screenshots at narrow and `xl`
 
 **Tasks**
-- [ ] **T5.1** PvP Log layout + Arena / Battlefield filter — files: `src/ui/pages/Arena.svelte` — proves: `npm run check`, `npm test`, screenshots
+- [x] **T5.1** PvP Log layout + Arena / Battlefield filter — files: `src/ui/pages/Arena.svelte` — proves: `npm run check`, `npm test`, screenshots
 - [ ] **T5.2** Raid plan two-column layout — files: `src/ui/pages/guild/RaidPlan.svelte` — proves: `npm run check`, screenshots
 
 ## Risks
