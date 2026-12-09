@@ -1,6 +1,6 @@
 # PvP Log and Raid plan calendar (issue #234)
 
-Status: designed · Design: pvp-log-raid-calendar.design.md · Type: change · Planned: 2026-12-09
+Status: built · Design: pvp-log-raid-calendar.design.md · Type: change · Planned: 2026-12-09
 
 ## Problem
 GitHub issue krajetum/AION2#234 (player feedback, Italian): the Raid plan's "This week / Next week" and "Every week / Only this week"
@@ -40,7 +40,7 @@ The player wants a proper calendar component from an established library, and bo
 ## Features to implement
 Ordered: implement top to bottom.
 
-- [ ] **F1. Rename to PvP Log** (S) — sidebar, palette, page title and intro say "PvP Log"; the left column "Arena history", the right "Kill history".
+- [x] **F1. Rename to PvP Log** (S) — sidebar, palette, page title and intro say "PvP Log"; the left column "Arena history", the right "Kill history".
   - Acceptance (EARS):
     - THE sidebar, the search palette and the page SHALL show "PvP Log" for tab `arena`.
     - THE PvP Log SHALL title its columns "Arena history" and "Kill history".
@@ -49,7 +49,7 @@ Ordered: implement top to bottom.
   - Tests: UI check in the browser pane (`web-ui`): sidebar label and both panel titles; `design.test.ts` still passes.
   - Depends on: none
 
-- [ ] **F2. Clicked lookups first** (S) — an opened match's players and a clicked player's card are looked up ahead of background lookups.
+- [x] **F2. Clicked lookups first** (S) — an opened match's players and a clicked player's card are looked up ahead of background lookups.
   - Acceptance (EARS):
     - WHEN a match is opened THE PvP Log SHALL ask its players' official profiles at the first priority.
     - WHEN a player row is opened (match or kill history) THE PlayerCard SHALL ask that profile at the first priority.
@@ -60,7 +60,7 @@ Ordered: implement top to bottom.
     `npx tsc --noEmit`.
   - Depends on: none
 
-- [ ] **F3. Kill history paged** (S) — 25 rows a page with a pager; profiles looked up only for the rows of the page shown.
+- [x] **F3. Kill history paged** (S) — 25 rows a page with a pager; profiles looked up only for the rows of the page shown.
   - Acceptance (EARS):
     - THE Kill history SHALL show at most 25 rows a page, newest first, with page controls when there are more.
     - WHEN a page is shown THE PvP Log SHALL look up only that page's players not asked yet this visit.
@@ -70,7 +70,7 @@ Ordered: implement top to bottom.
   - Tests: existing `pageOf` tests cover the clamping; UI check: 26+ demo kills → two pages, lookups only for page 1 until page 2 opens.
   - Depends on: F1
 
-- [ ] **F4. Raid plan week picker** (M) — a calendar popover picks the week (this week to +3); "Repeat every week" switch replaces the scope toggle.
+- [x] **F4. Raid plan week picker** (M) — a calendar popover picks the week (this week to +3); "Repeat every week" switch replaces the scope toggle.
   - Acceptance (EARS):
     - WHEN a day in the calendar is clicked THE Raid plan SHALL show the week holding it (Monday first, `RAID_PLAN.timeZone`) in My hours and Everyone.
     - THE calendar SHALL disable days before this week's Monday and after the Sunday 3 weeks ahead, and highlight the picked week.
@@ -85,7 +85,7 @@ Ordered: implement top to bottom.
     server test: `mergeWeeks` keeps 4 weeks; UI check of the popover and switch.
   - Depends on: none
 
-- [ ] **F5. Redesign PvP Log and Raid plan** (L) — both pages laid out per mockups made with the design tool in the design phase and
+- [x] **F5. Redesign PvP Log and Raid plan** (L) — both pages laid out per mockups made with the design tool in the design phase and
   approved by the player; built from the existing components (`Panel`, `UnderlineTabs`, `StatTile`, shadcn ui), dark tokens, Puurfect theme too.
   - Acceptance (EARS):
     - THE PvP Log and the Raid plan SHALL match the approved mockups at the app's widths (narrow and `xl`).

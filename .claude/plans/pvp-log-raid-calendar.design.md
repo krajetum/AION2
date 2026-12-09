@@ -1,6 +1,6 @@
 # PvP Log and Raid plan calendar (issue #234): design
 
-Status: building · Plan: pvp-log-raid-calendar.plan.md · Designed: 2026-12-09
+Status: built · Plan: pvp-log-raid-calendar.plan.md · Designed: 2026-12-09
 
 ## Overview
 Rename the Arena page to "PvP Log" (labels only: tab id `arena` and `AppData.arena` stay). Make the armory queue honour clicks: the
