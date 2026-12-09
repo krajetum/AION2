@@ -270,7 +270,7 @@
   <!-- Root always mounted: bits-ui renders the content only while open, so closing never unmounts an open dialog. -->
   <Sheet.Root open={drawer && narrow.current} onOpenChange={(o) => { drawer = o; }}>
     <Sheet.Content side="right" showCloseButton={false}
-      class="inspector drawer block data-[side=right]:w-[280px] data-[side=right]:sm:max-w-[85vw] max-w-[85vw] gap-0 bg-sidebar overflow-y-auto">
+      class="inspector drawer block data-[side=right]:w-[280px] data-[side=right]:sm:max-w-[85vw] max-w-[85vw] gap-0 bg-sidebar text-[length:inherit] overflow-y-auto">
       <Sheet.Title class="sr-only">Wallet and timers</Sheet.Title>{@render column()}</Sheet.Content>
   </Sheet.Root>
   {#snippet column()}
