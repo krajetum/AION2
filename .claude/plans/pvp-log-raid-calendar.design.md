@@ -134,7 +134,7 @@ Pager under the table: "from–to of N" + ‹ › Buttons (`aria-label` "Previou
 - pager shown, back to page 1 on view change, lookups only for the page → UI check with T2.3's demo kills (queue/network shows only page 1's names until ›)
 
 **Tasks**
-- [ ] **T3.1** (test first) the size-25 `pageOf` case — files: `src/domain/players.test.ts` — proves: itself
+- [x] **T3.1** (test first) the size-25 `pageOf` case — files: `src/domain/players.test.ts` — proves: itself
 - [ ] **T3.2** Paged table, pager, page reset, lookups over `shown.items` — files: `src/ui/pages/Arena.svelte` — proves: UI check
 
 ### F4. Raid plan week picker

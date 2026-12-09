@@ -36,3 +36,9 @@ test("cleanRecent drops bad entries", () => {
   assert.deepEqual(cleanRecent([good, { name: "x" }, null, { ...c(2), serverId: "1304" }]), [good]);
   assert.equal(cleanRecent(Array.from({ length: 9 }, (_, i) => c(i))).length, 5);
 });
+
+test("pageOf with size 25: 26 items = 2 pages, page 1 is 26–26", () => {
+  const kills = Array.from({ length: 26 }, (_, i) => i);
+  assert.deepEqual(pageOf(kills, 1, 25), { items: [25], page: 1, pages: 2, from: 26, to: 26 });
+  assert.equal(pageOf(kills.slice(0, 25), 1, 25).page, 0); // a page that no longer exists clamps back
+});
