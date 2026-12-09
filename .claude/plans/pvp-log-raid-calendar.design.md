@@ -204,7 +204,7 @@ const matches = $derived(kindFilter === "all" ? log.matches : log.matches.filter
 
 **Tasks**
 - [x] **T5.1** PvP Log layout + Arena / Battlefield filter — files: `src/ui/pages/Arena.svelte` — proves: `npm run check`, `npm test`, screenshots
-- [ ] **T5.2** Raid plan two-column layout — files: `src/ui/pages/guild/RaidPlan.svelte` — proves: `npm run check`, screenshots
+- [x] **T5.2** Raid plan two-column layout — files: `src/ui/pages/guild/RaidPlan.svelte` — proves: `npm run check`, screenshots
 
 ## Risks
 - shadcn Calendar's day snippet may not expose a per-day class for the week highlight → highlight the picked day only and show the week's dates on the trigger.
