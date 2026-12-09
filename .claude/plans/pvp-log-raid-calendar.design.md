@@ -114,7 +114,7 @@ const lookUp = (name: string, serverId: number, k: string, first: boolean) => { 
 
 **Tasks**
 - [x] **T2.1** (test first) `queue.ts` + `queue.test.ts` — files: `src/infra/queue.ts`, `src/infra/queue.test.ts` — proves: the queue cases
-- [ ] **T2.2** `armory.ts` on the queue: `getJson` passes the url (both paths), `kept(…, first)` skips a failed entry, `officialProfile(…, first)` urges — files: `src/infra/armory.ts` — proves: `npm test`, `npx tsc --noEmit`
+- [x] **T2.2** `armory.ts` on the queue: `getJson` passes the url (both paths), `kept(…, first)` skips a failed entry, `officialProfile(…, first)` urges — files: `src/infra/armory.ts` — proves: `npm test`, `npx tsc --noEmit`
 - [ ] **T2.3** Demo data: ~40 kills (kinds mixed, players from two demo matches, some on the matches' rosters) and a 10v10 battlefield match next to the arena one — files: `src/infra/meter.ts` (demo only) — proves: UI check shows 2 kill pages and both match kinds
 - [ ] **T2.4** Callers: `asked` with priority, opened match and PlayerCard first — files: `src/ui/pages/Arena.svelte`, `src/ui/parts/PlayerCard.svelte` — proves: UI check (order)
 
