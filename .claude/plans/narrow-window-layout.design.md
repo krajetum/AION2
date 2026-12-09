@@ -91,7 +91,7 @@ CSS (`src/app.css`, `@layer components`):
 
 **Tasks**
 - [x] **T1.1** Column as a snippet, `narrow` + `drawer` + `togglePanel`, Sheet when narrow, aside when wide, close on page/hash change and on widening; button attributes — files: `src/ui/App.svelte` — proves: `npm run check`; the UI checks above (open/close paths)
-- [ ] **T1.2** CSS: drop the ≤ 1200 px strip rules, drawer padding/border, utilities on `Sheet.Content` — files: `src/app.css`, `src/ui/App.svelte` — proves: UI checks at 1100 / 1280 (page under top bar, content not moved, 280 px drawer), full-size screenshots, `npm test`
+- [x] **T1.2** CSS: drop the ≤ 1200 px strip rules, drawer padding/border, utilities on `Sheet.Content` — files: `src/app.css`, `src/ui/App.svelte` — proves: UI checks at 1100 / 1280 (page under top bar, content not moved, 280 px drawer), full-size screenshots, `npm test`
 
 ### F2. Nav as an icon rail at ≤ 1200 px
 **Interfaces** — CSS only: the rail rules (`.shell` 52 px column, `.side` padding, `.brand` labels hidden, `.side details::details-content`, `.side > details` separators, `.side .tab` centred 40 px, `.lbl` clipped, `.count` hidden, `.badge` on the icon) move from `@media (max-width: 760px)` into `@media (max-width: 1200px)`; `@media (max-width: 760px)` keeps only `main` padding, `.topbar` compact, `.search-btn`, `.patreon-btn span`.
