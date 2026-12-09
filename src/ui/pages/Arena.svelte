@@ -42,11 +42,13 @@
   // power), read in turn by the armory queue, so the table fills without clicking each player.
   let official = $state<Record<string, Profile | null>>({});
   const okey = (name: string, serverId: number) => `${serverId}|${name}`;
-  // Asked once per page visit (not reactive: a failure must not ask again in a loop; the armory caches failures 1 min).
-  const asked: Record<string, true> = {};
-  const lookUp = (name: string, serverId: number, k: string) => {
-    asked[k] = true;
-    officialProfile(name, serverId).then((v) => { if (v) official[k] = v; }, () => {});
+  // Asked once per page visit, with the priority it was asked at (not reactive: a failure must not ask again in a loop;
+  // the armory caches failures 1 min). An opened match asks first, also for players the kill history asked later: its
+  // lookups jump the queue (issue #234: an opened match waited behind every kill row).
+  const asked: Record<string, "first" | "later"> = {};
+  const lookUp = (name: string, serverId: number, k: string, first: boolean) => {
+    asked[k] = first ? "first" : "later";
+    officialProfile(name, serverId, first).then((v) => { if (v) official[k] = v; }, () => {});
   };
   $effect(() => {
     const m = log.matches.find((x) => key(x) === open);
@@ -54,8 +56,8 @@
     for (const p of m.players) {
       if (!p.name || !p.serverId || (p.gearScore != null && p.combatPower != null)) continue;
       const k = okey(p.name, p.serverId);
-      if (k in asked) continue;
-      lookUp(p.name, p.serverId, k);
+      if (asked[k] === "first") continue;
+      lookUp(p.name, p.serverId, k, true);
     }
   });
   // The kill history's rows too (the view shown): GS and CP of every player from their official profile.
@@ -65,7 +67,7 @@
       if (!p.name || !p.serverId || (p.gearScore != null && p.combatPower != null)) continue;
       const key = okey(p.name, p.serverId);
       if (key in asked) continue;
-      lookUp(p.name, p.serverId, key);
+      lookUp(p.name, p.serverId, key, false);
     }
   });
   const offOf = (p: { name: string; serverId: number | null }) => (p.name && p.serverId ? official[okey(p.name, p.serverId)] ?? null : null);

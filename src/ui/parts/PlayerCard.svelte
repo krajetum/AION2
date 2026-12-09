@@ -13,14 +13,14 @@
 
   let { p }: { p: ArenaPlayer } = $props();
   const gear = (v: number | null, f: (n: number) => string = String) => (v == null ? "—" : f(v));
-  // The official profile, read when the card opens.
+  // The official profile, read when the card opens, before the background lookups (a click).
   let official = $state<{ state: "none" } | { state: "loading" } | { state: "done"; v: Profile | null } | { state: "failed"; why: string }>({ state: "none" });
   $effect(() => {
     const name = p.name, server = p.serverId;
     if (!name || !server) { official = { state: "none" }; return; }
     let live = true;
     official = { state: "loading" };
-    officialProfile(name, server).then((v) => { if (live) official = { state: "done", v }; },
+    officialProfile(name, server, true).then((v) => { if (live) official = { state: "done", v }; },
       (e) => { if (live) official = { state: "failed", why: e instanceof Error ? e.message : String(e) }; });
     return () => { live = false; };
   });
