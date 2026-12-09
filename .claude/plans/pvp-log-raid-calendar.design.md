@@ -67,7 +67,7 @@ arena: ["PvP Log", "Arena and battlefield matches, PvP kills, assists and deaths
 - tab id and `AppData.arena` unchanged → `npx tsc --noEmit` + `npm test` (no type or save change)
 
 **Tasks**
-- [ ] **T1.1** Labels and titles — files: `src/ui/format.ts`, `src/ui/pages/Arena.svelte`, `src/ui/pages/Home.svelte`, `src/ui/parts/PlayerCard.svelte` (comment), CLAUDE.md — proves: UI check
+- [x] **T1.1** Labels and titles — files: `src/ui/format.ts`, `src/ui/pages/Arena.svelte`, `src/ui/pages/Home.svelte`, `src/ui/parts/PlayerCard.svelte` (comment), CLAUDE.md — proves: UI check
 
 ### F2. Clicked lookups first
 **Interfaces**

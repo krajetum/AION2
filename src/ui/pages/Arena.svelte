@@ -71,7 +71,7 @@
   const offOf = (p: { name: string; serverId: number | null }) => (p.name && p.serverId ? official[okey(p.name, p.serverId)] ?? null : null);
 </script>
 
-<Intro><p>Matches (arena or battlefield) on the left, logged when you leave the map; PvP kills, assists and deaths anywhere on the right. Name a map once (e.g. “Arena of Solitude”) and its matches get that name.
+<Intro><p>The PvP Log: matches (arena or battlefield) on the left, logged when you leave the map; PvP kills, assists and deaths anywhere on the right. Name a map once (e.g. “Arena of Solitude”) and its matches get that name.
   Yours and your party's gear come from the game; opponents' GS (item level) and CP come from their official profile when you open the match.
   Click a player, then "Gear and stats" for their whole official profile.</p></Intro>
 
@@ -81,7 +81,7 @@
 <div class="grid items-start gap-4 xl:grid-cols-2">
 <div class="min-w-0">
 {#if !log.matches.length}<Empty>No match yet. Keep the companion open while you play an arena or battlefield match.</Empty>
-{:else}<Panel title="Match history" count={log.matches.length}><Table.Root>
+{:else}<Panel title="Arena history" count={log.matches.length}><Table.Root>
   <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head class="w-8"></Table.Head><Table.Head>When</Table.Head><Table.Head>Match</Table.Head><Table.Head class="text-right">Time</Table.Head><Table.Head class="text-right">Dealt</Table.Head><Table.Head class="text-right">Taken</Table.Head><Table.Head class="text-right">Deaths</Table.Head></Table.Row></Table.Header>
   <Table.Body>{#each log.matches as m (key(m))}{@const t = matchTotals(m)}{@const k = key(m)}
     <Table.Row class="bar-row cursor-pointer border-0" tabindex={0} style="--p: {t.dealt + t.taken ? t.dealt / (t.dealt + t.taken) : 0}" aria-expanded={open === k} onclick={() => { open = open === k ? "" : k; }}>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A player's details (Arena Log, Kill history): class, server and faction, gear when the game sent it
+  // A player's details (PvP Log: Arena history, Kill history): class, server and faction, gear when the game sent it
   // (you and your party), the official profile's level / item level / combat power (infra/armory.ts), and a button to
   // the Players page with their whole profile (gear, arcana, skills).
   import { short, type ArenaPlayer } from "../../domain/meter.ts";
