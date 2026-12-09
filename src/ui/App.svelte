@@ -239,7 +239,10 @@
   </nav></Tooltip.Provider>
   <!-- The icon rail (≤ 1200 px): the page's name as a tooltip at once on hover; the labelled nav keeps the native title. -->
   {#snippet tab(t: Tab)}{#if narrow.current}<Tooltip.Root><Tooltip.Trigger>{#snippet child({ props })}{@render tabButton(t, props)}{/snippet}</Tooltip.Trigger>
-    <Tooltip.Content side="right" sideOffset={6}>{PAGE[t][0]}</Tooltip.Content></Tooltip.Root>{:else}{@render tabButton(t, { title: PAGE[t][0] })}{/if}{/snippet}
+    <!-- Styled as the tab's hover reaching out of the rail: the sidebar's colours, the nav's font, no arrow; the count as in the full nav. -->
+    <Tooltip.Content side="right" sideOffset={8} arrowClasses="hidden"
+      class="gap-2 rounded-md border border-border bg-sidebar-accent px-2.5 py-1 text-[length:var(--fs-md)] font-medium text-foreground shadow-lg">
+      {PAGE[t][0]}{#if t === "news" ? unread : badge(t)}<span class="text-[length:var(--fs-sm)] font-normal text-muted-foreground tabular-nums">{t === "news" ? unread : badge(t)}</span>{/if}</Tooltip.Content></Tooltip.Root>{:else}{@render tabButton(t, { title: PAGE[t][0] })}{/if}{/snippet}
   {#snippet tabButton(t: Tab, props: Record<string, unknown>)}{@const b = badge(t)}{@const I = ICON[t]}<button {...mergeProps(props, { class: "tab", "aria-current": t === ui.tab ? ("page" as const) : undefined, onclick: () => go(t) })}>
     <I /><span class="lbl">{PAGE[t][0]}</span>{#if t === "news"}{#if unread}<span class="badge">{unread}</span>{/if}{:else if b}<span class="count">{b}</span>{/if}</button>{/snippet}
 
