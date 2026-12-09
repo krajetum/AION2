@@ -52,6 +52,10 @@
   import Mascot from "./parts/Mascot.svelte";
   import Palette from "./parts/Palette.svelte";
   import { fade } from "svelte/transition";
+  import { MediaQuery } from "svelte/reactivity";
+  import * as Sheet from "$lib/components/ui/sheet/index.js";
+  import * as Tooltip from "$lib/components/ui/tooltip/index.js";
+  import { mergeProps } from "bits-ui";
   import Winter from "./parts/Winter.svelte";
   import { halloweenActive, winterActive } from "../domain/holiday.ts";
   import { winterNow } from "./winter.ts";
@@ -98,6 +102,12 @@
     wide = !wide;
     try { localStorage.setItem(WIDE_KEY, wide ? "1" : "0"); } catch { /* not kept */ }
   }
+  // At 1200 px and below (app.css's breakpoint) the right column is a drawer over the page instead: never saved, starts closed.
+  const narrow = new MediaQuery("width <= 1200px");
+  let drawer = $state(false);
+  function togglePanel() { if (narrow.current) drawer = !drawer; else toggleWide(); }
+  $effect(() => { if (!narrow.current) drawer = false; });
+  $effect(() => { void ui.tab; drawer = false; }); // any page change (nav, palette, links on pages, hash) closes it
   let palette = $state<Palette>();
   const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const NAV_KEY = "aion2-nav-open";
@@ -217,7 +227,7 @@
 <svelte:window onkeydown={keydown} onhashchange={() => { ui.tab = tabFromHash(); }} />
 
 <div class="shell" class:no-inspector={wide}>
-  <nav class="side" aria-label="Pages">
+  <Tooltip.Provider disableHoverableContent><nav class="side" aria-label="Pages">
     <div class="brand" translate="no"><img class="logo" src={logo} alt="" width="24" height="24"><b>AION 2</b><span>Companion</span></div>
     {@render tab("home")}
     {#each GROUPS as [name, tabs]}<details open={isOpen(name, tabs)} ontoggle={(e) => toggled(name, tabs, e)}><summary class="label"><ICON.chevron />{name}</summary>
@@ -226,8 +236,14 @@
     {@render tab("wiki")}
     {@render tab("trophies")}
     <div class="side-foot">{@render tab("news")}{@render tab("settings")}{@render tab("credits")}</div>
-  </nav>
-  {#snippet tab(t: Tab)}{@const b = badge(t)}{@const I = ICON[t]}<button class="tab" title={PAGE[t][0]} aria-current={t === ui.tab ? "page" : undefined} onclick={() => go(t)}>
+  </nav></Tooltip.Provider>
+  <!-- The icon rail (≤ 1200 px): the page's name as a tooltip at once on hover; the labelled nav keeps the native title. -->
+  {#snippet tab(t: Tab)}{#if narrow.current}<Tooltip.Root><Tooltip.Trigger>{#snippet child({ props })}{@render tabButton(t, props)}{/snippet}</Tooltip.Trigger>
+    <!-- Styled as the tab's hover reaching out of the rail: the sidebar's colours, the nav's font, no arrow; the count as in the full nav. -->
+    <Tooltip.Content side="right" sideOffset={8} arrowClasses="hidden"
+      class="gap-2 rounded-md border border-border bg-sidebar-accent px-2.5 py-1 text-[length:var(--fs-md)] font-medium text-foreground shadow-lg">
+      {PAGE[t][0]}{#if t === "news" ? unread : badge(t)}<span class="text-[length:var(--fs-sm)] font-normal text-muted-foreground tabular-nums">{t === "news" ? unread : badge(t)}</span>{/if}</Tooltip.Content></Tooltip.Root>{:else}{@render tabButton(t, { title: PAGE[t][0] })}{/if}{/snippet}
+  {#snippet tabButton(t: Tab, props: Record<string, unknown>)}{@const b = badge(t)}{@const I = ICON[t]}<button {...mergeProps(props, { class: "tab", "aria-current": t === ui.tab ? ("page" as const) : undefined, onclick: () => go(t) })}>
     <I /><span class="lbl">{PAGE[t][0]}</span>{#if t === "news"}{#if unread}<span class="badge">{unread}</span>{/if}{:else if b}<span class="count">{b}</span>{/if}</button>{/snippet}
 
   <main>
@@ -238,8 +254,9 @@
       {#if meter}<span class="status-pill {meter}"><span class="dot"></span>{METER_TEXT[meter]}</span>{/if}
     </header>
     <div class="page-head"><h1>{PAGE[ui.tab][0]}</h1><p>{PAGE[ui.tab][1]}</p>
-      <Button variant="ghost" size="icon-sm" class="side-toggle" aria-pressed={!wide} title={wide ? "Show the wallet and timers" : "Hide the wallet and timers: more room for the page"}
-        aria-label="Wallet and timers column" onclick={toggleWide}><ICON.panel /></Button></div>
+      <Button variant="ghost" size="icon-sm" class="side-toggle" aria-pressed={narrow.current ? undefined : !wide} aria-expanded={narrow.current ? drawer : undefined}
+        title={narrow.current ? (drawer ? "Hide the wallet and timers" : "Show the wallet and timers") : wide ? "Show the wallet and timers" : "Hide the wallet and timers: more room for the page"}
+        aria-label="Wallet and timers column" onclick={togglePanel}><ICON.panel /></Button></div>
     {#if ui.update && ui.update.version !== updateHidden}<div class="banner update"><span class="grow">{#if ui.updating}{ui.updating}{:else}<b>AION 2 Companion {ui.update.version}</b> is ready.{/if}</span>
       <a class="whats-new" href="https://github.com/krajetum/AION2/releases/tag/v{ui.update.version}" target="_blank" rel="noopener">What's new</a>
       <Button size="sm" disabled={ui.updating.startsWith("Downloading") || ui.updating.startsWith("Updating")} onclick={install}>{gameActive(ui.now) ? "Install & restart (stops the meter)" : "Install & restart"}</Button>
@@ -257,8 +274,15 @@
     {#key ui.tab}<div in:fade={{ duration: still ? 0 : 120 }}>{#if ui.tab === "home"}<Home />{:else if ui.tab === "settings"}<Settings />{:else if ui.tab === "news"}<News />{:else if ui.tab === "season"}<Season />{:else if ui.tab === "crafting"}<Crafting />{:else if ui.tab === "enhance"}<Enhance />{:else if ui.tab === "dps"}<Dps />{:else if ui.tab === "fights"}<Fights />{:else if ui.tab === "arena"}<Arena />{:else if ui.tab === "players"}<Players />{:else if ui.tab === "guild"}<Guild />{:else if ui.tab === "bosses"}<Bosses />{:else if ui.tab === "map"}<MapPage />{:else if ui.tab === "pets"}<Pets />{:else if ui.tab === "plan"}<Planner />{:else if ui.tab === "wiki"}<Wiki />{:else if ui.tab === "trophies"}<Trophies />{:else if ui.tab === "credits"}<Credits />{:else}<TaskList cad={ui.tab} />{/if}</div>{/key}
   </main>
 
-  <aside class="inspector" aria-label="Timers">
-    <label class="char"><span class="label">Character</span><NativeSelect class="w-full" id="char" value={ui.charId} onchange={(e) => { ui.charId = e.currentTarget.value; doneHere.clear(); }}>
+  {#if !narrow.current}<aside class="inspector" aria-label="Timers">{@render column()}</aside>{/if}
+  <!-- Root always mounted: bits-ui renders the content only while open, so closing never unmounts an open dialog. -->
+  <Sheet.Root open={drawer && narrow.current} onOpenChange={(o) => { drawer = o; }}>
+    <Sheet.Content side="right" showCloseButton={false}
+      class="inspector drawer block data-[side=right]:w-[280px] data-[side=right]:sm:max-w-[85vw] max-w-[85vw] gap-0 bg-sidebar text-[length:inherit] overflow-y-auto">
+      <Sheet.Title class="sr-only">Wallet and timers</Sheet.Title>{@render column()}</Sheet.Content>
+  </Sheet.Root>
+  {#snippet column()}
+    <label class="char"><span class="label">Character</span><NativeSelect class="w-full" value={ui.charId} onchange={(e) => { ui.charId = e.currentTarget.value; doneHere.clear(); }}>
       {#each ui.data.characters as c (c.id)}<NativeSelectOption value={c.id}>{c.name}</NativeSelectOption>{/each}</NativeSelect></label>
     <label class="toggle-line" title="Show the character the game says you play, each time you enter the game or change character"><Checkbox checked={s.followPlaying}
       onCheckedChange={(on) => act(() => { ui.data.settings.followPlaying = on; })} /> Auto-switch character</label>
@@ -291,7 +315,7 @@
       {#each bosses as b (b.mapId + ":" + b.bossId)}<div class="timer event" class:up={b.up} class:soon={!b.up && b.timeMs - ui.now < 600_000}><small>{bossLabel(b, ui.data.bossNames)}</small>
         <span>{b.up ? `Up · seen ${hm(b.seenMs)}` : formatCountdown(b.timeMs - ui.now)}</span></div>{/each}
     </details>{/if}
-  </aside>
+  {/snippet}
 </div>
 {#if winter && s.snow && !puurfect}<Winter />{/if}
 {#if s.celebrate}<Confetti />{/if}

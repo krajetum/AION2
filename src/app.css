@@ -262,17 +262,9 @@
   button.timer.ap-today { width: 100%; height: auto; border: 0; border-radius: 0; background: none; }
   button.timer.ap-today:hover small { color: var(--foreground); }
 
-  @media (min-width: 1201px) { .shell.no-inspector { grid-template-columns: 232px minmax(0, 1fr); } }
-  /* Narrow: the inspector becomes a strip above the page; then the nav becomes an icon rail. */
-  @media (max-width: 1200px) {
-    .shell { grid-template-columns: 232px minmax(0, 1fr); }
-    .inspector { position: static; height: auto; grid-column: 2; grid-row: 1; border-left: 0; border-bottom: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 16px; align-items: start; }
-    .inspector details > summary.label { margin-top: 4px; }
-    main { grid-column: 2; grid-row: 2; }
-    .side { grid-row: 1 / span 2; }
-  }
-  @media (max-width: 760px) {
+  @media (width > 1200px) { .shell.no-inspector { grid-template-columns: 232px minmax(0, 1fr); } }
+  /* Narrow: the inspector is a drawer over the page (App.svelte's Sheet, its own utilities) and the nav an icon rail; below 760 px the top bar is compact too. */
+  @media (width <= 1200px) {
     .shell { grid-template-columns: 52px minmax(0, 1fr); }
     .side { padding: 8px 4px; }
     .brand b, .brand span:last-child, .side details > summary.label { display: none; }
@@ -284,6 +276,8 @@
     .side .tab .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .side .tab .count { display: none; }
     .side .tab .badge { position: absolute; top: 0; right: 0; min-width: 16px; line-height: 16px; padding: 0 4px; }
+  }
+  @media (max-width: 760px) {
     main { padding: 0 16px 40px; }
     .topbar { margin: 0 -16px 16px; padding: 0 16px; grid-template-columns: auto minmax(0, 1fr) auto; }
     .search-btn { grid-column: 2; }
