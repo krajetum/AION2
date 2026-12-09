@@ -1,6 +1,6 @@
 # Narrow window layout: right column as a drawer, nav as an icon rail
 
-Status: designed · Type: bug · Planned: 2026-12-09 · Design: narrow-window-layout.design.md
+Status: built · Type: bug · Planned: 2026-12-09 · Design: narrow-window-layout.design.md
 
 ## Problem
 Issue #233 "Too cropped when not full screen": players say the page is hard to see and the side bars are intrusive when the
@@ -32,7 +32,7 @@ becomes a full-width block above the page, so every page starts far down; the le
 ## Features to implement
 Ordered: implement top to bottom.
 
-- [ ] **F1. Right column as a drawer at ≤ 1200 px** (M) — replace the "strip above the page" rule with an off-canvas
+- [x] **F1. Right column as a drawer at ≤ 1200 px** (M) — replace the "strip above the page" rule with an off-canvas
   panel on the right that slides over the page, toggled by the page-head panel button.
   - Acceptance (EARS):
     - WHILE the window is ≤ 1200 px wide THE shell SHALL hide the right column and SHALL start every page directly under
@@ -58,7 +58,7 @@ Ordered: implement top to bottom.
     leaves no dim. Screenshots at full size. `npm run check` and `npm test` (`design.test.ts`) pass.
   - Depends on: none
 
-- [ ] **F2. Nav as an icon rail at ≤ 1200 px** (S) — move the existing 52 px rail rules from the 760 px query to the
+- [x] **F2. Nav as an icon rail at ≤ 1200 px** (S) — move the existing 52 px rail rules from the 760 px query to the
   1200 px one; keep the compact top bar and smaller page padding at ≤ 760 px.
   - Acceptance (EARS):
     - WHILE the window is ≤ 1200 px wide THE nav SHALL be the 52 px icon rail (every group's icons, labels as tooltips,

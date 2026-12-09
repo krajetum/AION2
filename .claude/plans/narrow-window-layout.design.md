@@ -1,6 +1,6 @@
 # Narrow window layout: design
 
-Status: building · Plan: narrow-window-layout.plan.md · Designed: 2026-12-09
+Status: built · Plan: narrow-window-layout.plan.md · Designed: 2026-12-09
 
 ## Overview
 Two changes to the shell, UI layer only (`src/ui/App.svelte`, `src/app.css`), nothing saved in `AppData`.
@@ -129,3 +129,5 @@ None.
 - 2026-12-09, T1.1: "close on page change" is one `$effect` on `ui.tab` instead of `drawer = false` in `go()` and
   `onhashchange`: the palette, Pets, Members and PlayerCard set `ui.tab` themselves with `replaceState` (no hashchange),
   so the drawer stayed open after picking a page in the palette (found in the browser check).
+- 2026-12-09, review: `text-[length:inherit]` on `Sheet.Content`: the Sheet's `text-sm` shrank inherited text to 11.4 px
+  (the aside's is 13 px). Accepted as is: folds in the drawer (Wallet, Resets…) open again each time it opens (remounted).
