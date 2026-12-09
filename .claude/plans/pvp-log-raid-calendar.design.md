@@ -178,7 +178,7 @@ export const MAX_WEEKS = 4; // "only this week" entries kept per member: this we
 
 **Tasks**
 - [x] **T4.1** (test first) `PLAN_WEEKS`, `weekOfDate`, `isPickable`, `weekTag` — files: `src/domain/raidplan.ts`, `src/domain/raidplan.test.ts` — proves: those cases
-- [ ] **T4.2** (test first) `MAX_WEEKS` 4 — files: `server/src/validate.ts`, `server/src/validate.test.ts` — proves: "mergeWeeks keeps the latest 4 of 5 weeks"
+- [x] **T4.2** (test first) `MAX_WEEKS` 4 — files: `server/src/validate.ts`, `server/src/validate.test.ts` — proves: "mergeWeeks keeps the latest 4 of 5 weeks"
 - [ ] **T4.3** `npx shadcn-svelte@1.8.1 add calendar popover` (adds `@internationalized/date`); CLAUDE.md allowed deps + component list — files: `src/lib/components/ui/calendar/*`, `popover/*`, `package.json`, `package-lock.json` — proves: `npm run check`
 - [ ] **T4.4** Picker, `week` state, relative texts, "Repeat every week" for you and guests — files: `src/ui/pages/guild/RaidPlan.svelte`, CLAUDE.md (raid plan text) — proves: `npm run check`, UI check
 

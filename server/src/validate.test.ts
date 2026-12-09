@@ -333,3 +333,9 @@ test("twitch drops: a title, an end within 60 days, only twitch.tv links; one ke
   assert.equal(parseDropVote({ install: ID, title: 5 }), null);
   assert.equal(dropKey("A  b C"), dropKey("a b c"));
 });
+
+test("mergeWeeks keeps the latest 4 of 5 weeks", () => {
+  const a = "a".repeat(SLOTS_HEX);
+  const five = Object.fromEntries(["2027-01-11", "2027-01-18", "2027-01-25", "2027-02-01", "2027-02-08"].map((k) => [k, a]));
+  assert.deepEqual(Object.keys(mergeWeeks(JSON.stringify(five), null, NOW)), ["2027-01-18", "2027-01-25", "2027-02-01", "2027-02-08"]);
+});
