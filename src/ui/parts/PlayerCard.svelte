@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A player's details (Arena Log, Kill history): class, server and faction, gear when the game sent it
+  // A player's details (PvP Log: Arena history, Kill history): class, server and faction, gear when the game sent it
   // (you and your party), the official profile's level / item level / combat power (infra/armory.ts), and a button to
   // the Players page with their whole profile (gear, arcana, skills).
   import { short, type ArenaPlayer } from "../../domain/meter.ts";
@@ -13,14 +13,14 @@
 
   let { p }: { p: ArenaPlayer } = $props();
   const gear = (v: number | null, f: (n: number) => string = String) => (v == null ? "—" : f(v));
-  // The official profile, read when the card opens.
+  // The official profile, read when the card opens, before the background lookups (a click).
   let official = $state<{ state: "none" } | { state: "loading" } | { state: "done"; v: Profile | null } | { state: "failed"; why: string }>({ state: "none" });
   $effect(() => {
     const name = p.name, server = p.serverId;
     if (!name || !server) { official = { state: "none" }; return; }
     let live = true;
     official = { state: "loading" };
-    officialProfile(name, server).then((v) => { if (live) official = { state: "done", v }; },
+    officialProfile(name, server, true).then((v) => { if (live) official = { state: "done", v }; },
       (e) => { if (live) official = { state: "failed", why: e instanceof Error ? e.message : String(e) }; });
     return () => { live = false; };
   });

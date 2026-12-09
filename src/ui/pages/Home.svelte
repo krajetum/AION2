@@ -88,7 +88,7 @@
     <p class="hint">A square per day, the last five weeks, today last: filled when every daily task was done before the reset.</p>
   </Panel>
 
-  <Panel title="Last arena match">{#snippet actions()}<a class="text-primary hover:underline" href="#arena">Arena log</a>{/snippet}
+  <Panel title="Last arena match">{#snippet actions()}<a class="text-primary hover:underline" href="#arena">PvP Log</a>{/snippet}
     {#if match}{@const t = matchTotals(match)}<dl class="text-sm">
       <dt>Map</dt><dd>{ui.data.arena.maps[match.mapId] || `Map ${match.mapId}`} · {hm(match.startMs)}</dd>
       <dt>Time</dt><dd>{clock(t.ms)}</dd>

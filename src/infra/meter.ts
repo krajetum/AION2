@@ -4,7 +4,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { SoulPop } from "../domain/soul-pop.ts";
 import { listen } from "@tauri-apps/api/event";
-import type { ArenaMatch, BossTimer, MeterUpdate, MeterView, PlayerRow, RecorderStatus } from "../domain/meter.ts";
+import type { ArenaMatch, BossTimer, Kill, MeterUpdate, MeterView, PlayerRow, RecorderStatus } from "../domain/meter.ts";
 
 let started = false;
 let last: MeterUpdate | undefined;
@@ -131,14 +131,30 @@ const DEMO_BOSSES: BossTimer[] = [
 ];
 const demoPlayer = (id: number, name: string, side: "you" | "ally" | "opponent", job: string, dealt: number, taken: number, deaths: number, gs: number | null) =>
   ({ id, name, side, job, serverId: 1304, dealt, taken, hits: Math.round(dealt / 4000), deaths, level: gs && 45, gearScore: gs, combatPower: gs && gs * 25 });
+// Map 9001 (not a dungeon id: those are hidden); opponents named like armory-demo.ts's characters, so their profiles
+// are looked up (Demora reads, Demo 1-7 fail at the profile).
 const DEMO_MATCH: ArenaMatch = {
-  mapId: 600501, startMs: DEMO_SEEN - 15 * 60_000, endMs: DEMO_SEEN - 11 * 60_000, players: [
+  mapId: 9001, startMs: DEMO_SEEN - 15 * 60_000, endMs: DEMO_SEEN - 11 * 60_000, players: [
     demoPlayer(1, "Main", "you", "Gladiator", 410_000, 260_000, 1, 2040),
     demoPlayer(2, "Partymate A", "ally", "Cleric", 120_000, 180_000, 0, 1980),
-    demoPlayer(3, "Demo Foe", "opponent", "Sorcerer", 300_000, 300_000, 1, null),
-    demoPlayer(4, "Demo Foe 2", "opponent", "Templar", 140_000, 230_000, 2, null),
+    demoPlayer(3, "Demora", "opponent", "Sorcerer", 300_000, 300_000, 1, null),
+    demoPlayer(4, "Demo 2", "opponent", "Templar", 140_000, 230_000, 2, null),
   ],
 };
+const DEMO_JOBS = ["Gladiator", "Templar", "Ranger", "Assassin", "Sorcerer", "Spiritmaster", "Cleric", "Chanter"];
+// A 10v10 battlefield (map 62) an hour earlier: you, 9 allies, 10 opponents.
+const DEMO_BATTLEFIELD: ArenaMatch = {
+  mapId: 62, startMs: DEMO_SEEN - 75 * 60_000, endMs: DEMO_SEEN - 62 * 60_000, players: Array.from({ length: 20 }, (_, i) =>
+    i === 0 ? demoPlayer(1, "Main", "you", "Gladiator", 690_000, 410_000, 2, 2040)
+      : demoPlayer(100 + i, i < 10 ? `Ally ${i}` : i < 17 ? `Demo ${i - 9}` : `Foe ${i}`, i < 10 ? "ally" : "opponent", DEMO_JOBS[i % 8],
+        90_000 + i * 13_000, 120_000 + i * 7_000, i % 3, i < 10 ? 1900 + i * 10 : null)),
+};
+// 56 PvP kills over the last day and a half (28 kills, 14 assists, 14 deaths), some by the matches' opponents: two pages of kills.
+const DEMO_KILL_NAMES = ["Demora", "Demo 1", "Demo 2", "Demo 3", "Demo 4", "Demo 5", "Demo 6", "Demo 7", "Demo Broken", "Wanderer"];
+const DEMO_KILLS: Kill[] = Array.from({ length: 56 }, (_, i) => ({
+  atMs: DEMO_SEEN - (20 + i * 31) * 60_000, kind: (["kill", "kill", "assist", "death"] as const)[i % 4], mapId: i % 5 === 0 ? null : i % 2 ? 1110 : 20,
+  other: { ...demoPlayer(200 + (i % 10), DEMO_KILL_NAMES[i % 10], "opponent", DEMO_JOBS[i % 8], 20_000 + i * 900, 40_000 + i * 1_100, 0, null) },
+}));
 
 /** Season mission counters as Randronirk's login table of 2026-12-02 16:00 had them (a few cards, weekly ones this week). */
 function demoSeason() {
@@ -183,13 +199,11 @@ function demoUpdate(): MeterUpdate {
     // The amounts after the shop of 2026-10-27 12:47.
     wallet: { owner: "Main", values: { "930100031": 5_061_092, "930100001": 0, "930100003": 225_824, "930100017": 35_085, "930100011": 235, "930100019": 10_620 }, atMs: DEMO_SEEN - 5 * 60_000,
       apGains: [{ amount: 1_200, mapId: 20, atMs: DEMO_SEEN - 50 * 60_000 }, { amount: 35, mapId: 20, atMs: DEMO_SEEN - 40 * 60_000 }, { amount: 800, mapId: 1110, atMs: DEMO_SEEN - 30 * 60_000 }] },
-    profile: { name: "Demo Alt", serverId: 1304, job: "Gladiator", level: 45, gearScore: 2040, combatPower: 51_000 }, arena: DEMO_MATCH,
+    profile: { name: "Demo Alt", serverId: 1304, job: "Gladiator", level: 45, gearScore: 2040, combatPower: 51_000 },
+    // The battlefield first, then the arena match: the log keeps both.
+    arena: t < 3000 ? DEMO_BATTLEFIELD : DEMO_MATCH,
+    kills: DEMO_KILLS,
     // Near Safe Haven, walking slowly; as if read 2 s ago.
-    kills: [
-      { atMs: DEMO_SEEN - 40 * 60_000, kind: "kill", mapId: 1110, other: { ...DEMO_MATCH.players[2], dealt: 41_000, taken: 96_000 } },
-      { atMs: DEMO_SEEN - 32 * 60_000, kind: "assist", mapId: null, other: { ...DEMO_MATCH.players[3], dealt: 8_000, taken: 22_000 } },
-      { atMs: DEMO_SEEN - 25 * 60_000, kind: "death", mapId: 600501, other: { ...DEMO_MATCH.players[3], dealt: 120_000, taken: 30_000 } },
-    ],
     position: { x: -82550 + 40 * Math.sin(t / 20_000) * 100, y: -130802 - (t / 1000) * 30, z: 34431, mapId: 1110, atMs: Date.now() - 2000 },
     // A demo cube 40 m north-east of the demo position: in view for 15 s, then opened (by you, then by
     // someone else, in turns), every 20 s.
