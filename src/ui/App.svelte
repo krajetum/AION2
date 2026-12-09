@@ -54,6 +54,8 @@
   import { fade } from "svelte/transition";
   import { MediaQuery } from "svelte/reactivity";
   import * as Sheet from "$lib/components/ui/sheet/index.js";
+  import * as Tooltip from "$lib/components/ui/tooltip/index.js";
+  import { mergeProps } from "bits-ui";
   import Winter from "./parts/Winter.svelte";
   import { halloweenActive, winterActive } from "../domain/holiday.ts";
   import { winterNow } from "./winter.ts";
@@ -225,7 +227,7 @@
 <svelte:window onkeydown={keydown} onhashchange={() => { ui.tab = tabFromHash(); }} />
 
 <div class="shell" class:no-inspector={wide}>
-  <nav class="side" aria-label="Pages">
+  <Tooltip.Provider disableHoverableContent><nav class="side" aria-label="Pages">
     <div class="brand" translate="no"><img class="logo" src={logo} alt="" width="24" height="24"><b>AION 2</b><span>Companion</span></div>
     {@render tab("home")}
     {#each GROUPS as [name, tabs]}<details open={isOpen(name, tabs)} ontoggle={(e) => toggled(name, tabs, e)}><summary class="label"><ICON.chevron />{name}</summary>
@@ -234,8 +236,11 @@
     {@render tab("wiki")}
     {@render tab("trophies")}
     <div class="side-foot">{@render tab("news")}{@render tab("settings")}{@render tab("credits")}</div>
-  </nav>
-  {#snippet tab(t: Tab)}{@const b = badge(t)}{@const I = ICON[t]}<button class="tab" title={PAGE[t][0]} aria-current={t === ui.tab ? "page" : undefined} onclick={() => go(t)}>
+  </nav></Tooltip.Provider>
+  <!-- The icon rail (≤ 1200 px): the page's name as a tooltip at once on hover; the labelled nav keeps the native title. -->
+  {#snippet tab(t: Tab)}{#if narrow.current}<Tooltip.Root><Tooltip.Trigger>{#snippet child({ props })}{@render tabButton(t, props)}{/snippet}</Tooltip.Trigger>
+    <Tooltip.Content side="right" sideOffset={6}>{PAGE[t][0]}</Tooltip.Content></Tooltip.Root>{:else}{@render tabButton(t, { title: PAGE[t][0] })}{/if}{/snippet}
+  {#snippet tabButton(t: Tab, props: Record<string, unknown>)}{@const b = badge(t)}{@const I = ICON[t]}<button {...mergeProps(props, { class: "tab", "aria-current": t === ui.tab ? ("page" as const) : undefined, onclick: () => go(t) })}>
     <I /><span class="lbl">{PAGE[t][0]}</span>{#if t === "news"}{#if unread}<span class="badge">{unread}</span>{/if}{:else if b}<span class="count">{b}</span>{/if}</button>{/snippet}
 
   <main>
