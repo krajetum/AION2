@@ -104,7 +104,7 @@ CSS (`src/app.css`, `@layer components`):
 - WHILE ≤ 760 px … compact top bar → at 700 px Patreon label hidden, page padding 16 px.
 
 **Tasks**
-- [ ] **T2.1** Move the rail rules to the 1200 px query — files: `src/app.css` — proves: the three width checks + screenshots (default and Puurfect theme)
+- [x] **T2.1** Move the rail rules to the 1200 px query — files: `src/app.css` — proves: the three width checks + screenshots (default and Puurfect theme)
 
 ## Risks
 - Sheet's `data-[side=right]:` width utilities beat plain ones → overridden with the same variant; the computed width is part of the UI check.
