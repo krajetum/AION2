@@ -113,7 +113,7 @@ const lookUp = (name: string, serverId: number, k: string, first: boolean) => { 
 - site down still tried for first → `kept`'s failed-entry bypass reviewed in T2.2; UI check not possible without the real site (say so)
 
 **Tasks**
-- [ ] **T2.1** (test first) `queue.ts` + `queue.test.ts` — files: `src/infra/queue.ts`, `src/infra/queue.test.ts` — proves: the queue cases
+- [x] **T2.1** (test first) `queue.ts` + `queue.test.ts` — files: `src/infra/queue.ts`, `src/infra/queue.test.ts` — proves: the queue cases
 - [ ] **T2.2** `armory.ts` on the queue: `getJson` passes the url (both paths), `kept(…, first)` skips a failed entry, `officialProfile(…, first)` urges — files: `src/infra/armory.ts` — proves: `npm test`, `npx tsc --noEmit`
 - [ ] **T2.3** Demo data: ~40 kills (kinds mixed, players from two demo matches, some on the matches' rosters) and a 10v10 battlefield match next to the arena one — files: `src/infra/meter.ts` (demo only) — proves: UI check shows 2 kill pages and both match kinds
 - [ ] **T2.4** Callers: `asked` with priority, opened match and PlayerCard first — files: `src/ui/pages/Arena.svelte`, `src/ui/parts/PlayerCard.svelte` — proves: UI check (order)
@@ -219,3 +219,7 @@ const matches = $derived(kindFilter === "all" ? log.matches : log.matches.filter
 
 ## Open questions
 None.
+
+## Build changes
+- 2026-12-09, T2.1: urgent URLs are never removed from the set (ADR-1 said "cleared when its request starts", which would lose the
+  search's retry); a finished request hands its slot straight to the next waiter, so no waiter re-queues and loses its place.
