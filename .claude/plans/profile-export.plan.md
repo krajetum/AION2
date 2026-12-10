@@ -1,6 +1,6 @@
 # Players: export a profile for Claude
 
-Status: designed · Type: feature · Planned: 2026-12-10 · Design: profile-export.design.md
+Status: built · Type: feature · Planned: 2026-12-10 · Design: profile-export.design.md
 
 ## Problem
 The player wants to hand a character's official profile (theirs or another player's) to Claude to reason about damage and gear

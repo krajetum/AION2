@@ -1,6 +1,6 @@
 # Players: export a profile for Claude: design
 
-Status: building · Plan: profile-export.plan.md · Designed: 2026-12-10
+Status: built · Plan: profile-export.plan.md · Designed: 2026-12-10
 
 ## Overview
 A pure function in `domain/` turns what the opened `CharacterSheet` already read (profile, equipment, piece details) into one Markdown
