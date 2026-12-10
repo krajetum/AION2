@@ -30,15 +30,17 @@ export async function saveData(data: AppData) {
   await saveFile("data.json", JSON.stringify({ data }, null, 2));
 }
 
-/** Saves `value` as a JSON file (the webview's download: the Downloads folder). */
-export function downloadJson(name: string, value: unknown) {
-  const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
+/** Saves `text` as a file (the webview's download: the Downloads folder). */
+export function downloadText(name: string, text: string, type = "text/plain") {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  a.href = URL.createObjectURL(new Blob([text], { type }));
   a.download = name;
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
+/** Saves `value` as a JSON file in Downloads. */
+export const downloadJson = (name: string, value: unknown) => downloadText(name, JSON.stringify(value, null, 2), "application/json");
 
 export const exportJson = (data: AppData) => downloadJson(`aion2-companion-backup-${new Date().toISOString().slice(0, 10)}.json`, data);
 
