@@ -87,6 +87,14 @@ test("missing values never print undefined or null", () => {
   assert.ok(noEq.includes("- Level: —"));
 });
 
+test("added skill lines are marked and odd extras print cleanly", () => {
+  const ring: ItemDetail = { ...chalice, set: null, skills: [{ name: "Insignia Explosion", level: 1, added: true }],
+    main: [{ id: "a", name: "Attack", value: "88", extra: "+62", exceed: false }, { id: "b", name: "Speed", value: "1%", extra: "0%", exceed: false }] };
+  const text = profileMarkdown({ profile, eq: { ...eq, accessories: [piece(20, "Ring1", "Kromede Ring", 12)] }, details: { ...details, 20: ring }, serverName: "Baba" });
+  assert.ok(text.includes("- Skills: Insignia Explosion 1 (Philosopher's Stone)"));
+  assert.ok(text.includes("- Main: Attack 88 (+62), Speed 1%"));
+});
+
 test("file name is safe and dated", () => {
   assert.equal(profileFileName("Demo Alt", "Baba", AT), "Demo_Alt-Baba-2026-12-10.md");
   assert.equal(profileFileName('a/b:c*?"<>|', "Ba ba", AT), "a_b_c______-Ba_ba-2026-12-10.md");

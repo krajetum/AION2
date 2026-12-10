@@ -86,13 +86,14 @@
   let exporting = $state(false);
   const exportBusy = $derived(!sheet || sheet.loading || !!sheet.reading || (!sheet.eq && !sheet.eqError));
   function exportText() {
-    exporting = false;
-    const s = sheet!, p = s.profile!;
-    return { name: profileFileName(p.name, p.serverName || s.found.serverName, p.atMs),
-      text: profileMarkdown({ profile: p, eq: s.eq, details: s.details, serverName: p.serverName || s.found.serverName }) };
+    const s = sheet!, p = s.profile!, serverName = p.serverName || s.found.serverName;
+    return { name: profileFileName(p.name, serverName, p.atMs), text: profileMarkdown({ profile: p, eq: s.eq, details: s.details, serverName }) };
   }
-  const copyProfile = () => navigator.clipboard.writeText(exportText().text).then(() => showStatus("Profile copied"), () => showStatus("Copy failed", true));
-  function saveProfile() { const x = exportText(); downloadText(x.name, x.text, "text/markdown"); }
+  function copyProfile() {
+    exporting = false;
+    navigator.clipboard.writeText(exportText().text).then(() => showStatus("Profile copied"), () => showStatus("Copy failed", true));
+  }
+  function saveProfile() { exporting = false; const x = exportText(); downloadText(x.name, x.text, "text/markdown"); }
   // Results: folded once a profile is open (the toggle unfolds them), 6 a page.
   let page = $state(0), resultsOpen = $state(false);
   const shownPage = $derived(pageOf(listed, page));

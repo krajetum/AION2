@@ -22,9 +22,11 @@ function pieceLines(p: Piece, d: ItemDetail | null | undefined): string[] {
   if (!d) return [`${head} — not read`, ""];
   const out = [head];
   const list = (label: string, items: string[]) => { if (items.length) out.push(`- ${label}: ${items.join(", ")}`); };
-  list("Main", d.main.map((s) => `${s.name} ${s.value}${s.extra && s.extra !== "0" ? ` (+${s.extra})` : ""}`));
-  list("Bonus", d.sub.map((s) => `${s.name} ${s.value}${s.added ? " (Philosopher's Stone)" : ""}`));
-  list("Skills", d.skills.map((s) => `${s.name} ${dash(s.level)}`));
+  const plus = (extra: string) => (Number.parseFloat(extra) ? ` (+${extra.replace(/^\+/, "")})` : ""); // the enchant's part; "0" / "0%" = none
+  const stone = (added?: boolean) => (added ? " (Philosopher's Stone)" : "");
+  list("Main", d.main.map((s) => `${s.name} ${s.value}${plus(s.extra)}`));
+  list("Bonus", d.sub.map((s) => `${s.name} ${s.value}${stone(s.added)}`));
+  list("Skills", d.skills.map((s) => `${s.name} ${dash(s.level)}${stone(s.added)}`));
   list("Manastones", d.manastones.map((s) => `${s.name} ${s.value}`));
   if (d.godstones.length) out.push(`- Godstones: ${d.godstones.map((g) => `${g.name} — ${g.desc.trim().replace(/\s*\n\s*/g, "; ")}`).join(" | ")}`);
   if (d.set) out.push(`- Set: ${d.set.name} (${d.set.equipped} equipped): ${d.set.bonuses.map((b) => `${b.pieces}: ${b.text.join(", ")}`).join("; ")}`);
