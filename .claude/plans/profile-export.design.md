@@ -89,7 +89,7 @@ the Popover closes after either. `md` built on click from `sheet.profile`, `shee
 - `downloadJson` unchanged for callers → `npx tsc --noEmit`, Map "Export drops" still downloads (UI check)
 
 **Tasks**
-- [ ] **T2.1** `downloadText`, `downloadJson` on top of it — files: `src/infra/storage.ts` — proves: `npx tsc --noEmit`, `npm run check`
+- [x] **T2.1** `downloadText`, `downloadJson` on top of it — files: `src/infra/storage.ts` — proves: `npx tsc --noEmit`, `npm run check`
 - [ ] **T2.2** Export Popover in the header — files: `src/ui/pages/Players.svelte` — proves: the UI checks above
 
 ## Risks
