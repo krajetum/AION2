@@ -1,6 +1,11 @@
 <script lang="ts">
   import { Badge } from "$lib/components/ui/badge/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
+  import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
+  import * as Popover from "$lib/components/ui/popover/index.js";
+  import Download from "@lucide/svelte/icons/download";
+  import { profileFileName, profileMarkdown } from "../../domain/profile-export.ts";
+  import { downloadText } from "../../infra/storage.ts";
+  import { showStatus } from "../overlays.ts";
   import { isTauri } from "@tauri-apps/api/core";
   import { Input } from "$lib/components/ui/input/index.js";
   import { NativeSelect, NativeSelectOption } from "$lib/components/ui/native-select/index.js";
@@ -77,6 +82,17 @@
     sheet.load();
   }
   onDestroy(() => sheet?.dispose());
+  // Export: the opened character's official profile as Markdown, once every piece is read (or failed).
+  let exporting = $state(false);
+  const exportBusy = $derived(!sheet || sheet.loading || !!sheet.reading || (!sheet.eq && !sheet.eqError));
+  function exportText() {
+    exporting = false;
+    const s = sheet!, p = s.profile!;
+    return { name: profileFileName(p.name, p.serverName || s.found.serverName, p.atMs),
+      text: profileMarkdown({ profile: p, eq: s.eq, details: s.details, serverName: p.serverName || s.found.serverName }) };
+  }
+  const copyProfile = () => navigator.clipboard.writeText(exportText().text).then(() => showStatus("Profile copied"), () => showStatus("Copy failed", true));
+  function saveProfile() { const x = exportText(); downloadText(x.name, x.text, "text/markdown"); }
   // Results: folded once a profile is open (the toggle unfolds them), 6 a page.
   let page = $state(0), resultsOpen = $state(false);
   const shownPage = $derived(pageOf(listed, page));
@@ -243,7 +259,14 @@
     <span class="flex min-w-0 flex-col"><span class="flex items-center gap-2 text-lg font-semibold">{open!.name}{#if !isTauri()}<Badge variant="secondary" title="Browser preview: demo data, not the official site">Demo</Badge>{/if}</span>
       <span class="text-xs font-normal text-muted-foreground">{profile ? `${profile.className} · ` : ""}{open!.serverName}{profile?.level != null ? ` · Lv ${profile.level}` : ""}{profile ? ` · read ${hm(profile.atMs)}` : ""}</span></span></span>{/snippet}
   {#snippet actions()}
-    {#if profile}<Button size="sm" variant="outline" onclick={() => openTab("compare")}><ArrowLeftRight />Compare</Button>{/if}
+    {#if profile}<Popover.Root bind:open={exporting}>
+      <Popover.Trigger class={buttonVariants({ variant: "outline", size: "sm" })} disabled={exportBusy}
+        title={exportBusy ? "Still reading the profile…" : "The official profile as text for Claude"}><Download />Export</Popover.Trigger>
+      <Popover.Content class="flex w-auto flex-col gap-1 p-1" align="end">
+        <Button size="sm" variant="ghost" class="justify-start" onclick={copyProfile}>Copy to clipboard</Button>
+        <Button size="sm" variant="ghost" class="justify-start" onclick={saveProfile}>Save as file</Button>
+      </Popover.Content></Popover.Root>
+    <Button size="sm" variant="outline" onclick={() => openTab("compare")}><ArrowLeftRight />Compare</Button>{/if}
     <Button size="icon-sm" variant="ghost" href={profilePage(open!.characterId, open!.serverId)} target="_blank" rel="noopener" aria-label="Official profile" title="Official profile"><ExternalLink /></Button>
     {#if gearUrl(open!.name, open!.serverId)}<Button size="sm" variant="ghost" href={gearUrl(open!.name, open!.serverId)} target="_blank" rel="noopener">shugo.gg</Button>{/if}{/snippet}
   {#if sheet.loading}<p class="hint mt-0">Reading the profile…</p>

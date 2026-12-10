@@ -90,7 +90,7 @@ the Popover closes after either. `md` built on click from `sheet.profile`, `shee
 
 **Tasks**
 - [x] **T2.1** `downloadText`, `downloadJson` on top of it — files: `src/infra/storage.ts` — proves: `npx tsc --noEmit`, `npm run check`
-- [ ] **T2.2** Export Popover in the header — files: `src/ui/pages/Players.svelte` — proves: the UI checks above
+- [x] **T2.2** Export Popover in the header — files: `src/ui/pages/Players.svelte` — proves: the UI checks above
 
 ## Risks
 - The official API changes field names → the parsers already absorb it; the export only reads parsed types
