@@ -59,7 +59,7 @@ Main stat `value` + `extra` written as `473 (+174)`, extra left out when empty o
 
 **Tasks**
 - [x] **T1.1** Tests with a fixture (a small Profile, Equipment with one gear piece, one arcana, one failed piece, three stigmas) — files: `src/domain/profile-export.test.ts` — proves: red
-- [ ] **T1.2** `profileMarkdown`, `profileFileName`, `skillState` — files: `src/domain/profile-export.ts` — proves: T1.1 green
+- [x] **T1.2** `profileMarkdown`, `profileFileName`, `skillState` — files: `src/domain/profile-export.ts` — proves: T1.1 green
 
 ### F2. Export button
 **Interfaces**
