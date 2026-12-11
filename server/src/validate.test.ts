@@ -333,3 +333,7 @@ test("twitch drops: a title, an end within 60 days, only twitch.tv links; one ke
   assert.equal(parseDropVote({ install: ID, title: 5 }), null);
   assert.equal(dropKey("A  b C"), dropKey("a b c"));
 });
+
+test("roles: every member sees the Raid plan's summary by default", () => {
+  assert.equal(DEFAULT_PERMS["view.raidsummary"], "member");
+});
