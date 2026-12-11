@@ -200,3 +200,7 @@ test("an alt never replaces your card in the static: the one you chose, else a h
   assert.equal(cardToSend(p("Alt", 2400), chosen, me), true, "the one you chose");
   assert.equal(cardToSend(p("Main", 3500), chosen, me), false, "and only it");
 });
+
+test("roles: every member sees the Raid plan's summary by default (the player, 2026-12-11)", () => {
+  assert.equal(DEFAULT_PERMS["view.raidsummary"], "member");
+});

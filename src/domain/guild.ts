@@ -31,7 +31,7 @@ export const ROLE_LABEL: Record<Role, string> = { member: "Member", officer: "Of
 export const PERMS = ["view.callups", "view.members", "view.fights", "view.raidplan", "view.raidsummary", "manage.callups", "manage.discord", "manage.members", "manage.invite"] as const;
 export type Perm = (typeof PERMS)[number];
 export const DEFAULT_PERMS: Record<Perm, Role> = {
-  "view.callups": "member", "view.members": "member", "view.fights": "member", "view.raidplan": "member", "view.raidsummary": "officer",
+  "view.callups": "member", "view.members": "member", "view.fights": "member", "view.raidplan": "member", "view.raidsummary": "member",
   "manage.callups": "officer", "manage.discord": "officer", "manage.members": "officer", "manage.invite": "officer",
 };
 export const PERM_LABEL: Record<Perm, string> = {

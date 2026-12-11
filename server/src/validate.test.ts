@@ -339,3 +339,7 @@ test("mergeWeeks keeps the latest 4 of 5 weeks", () => {
   const five = Object.fromEntries(["2027-01-11", "2027-01-18", "2027-01-25", "2027-02-01", "2027-02-08"].map((k) => [k, a]));
   assert.deepEqual(Object.keys(mergeWeeks(JSON.stringify(five), null, NOW)), ["2027-01-18", "2027-01-25", "2027-02-01", "2027-02-08"]);
 });
+
+test("roles: every member sees the Raid plan's summary by default", () => {
+  assert.equal(DEFAULT_PERMS["view.raidsummary"], "member");
+});
