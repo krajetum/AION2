@@ -23,7 +23,7 @@
 
 {#snippet list(items: Credit[])}<ul class="m-0 list-none p-0">{#each items as [what, who, url, note] (what)}
   <li class="border-b py-2.5 last:border-0"><div class="font-semibold">{what}</div>
-    <div class="text-sm"><a class="text-primary hover:underline" href={url} target="_blank" rel="noopener">{who}</a>
+    <div class="text-sm"><a class="text-primary underline underline-offset-2 hover:decoration-2" href={url} target="_blank" rel="noopener">{who}</a>
       <span class="text-muted-foreground"> · {note}</span></div></li>{/each}</ul>{/snippet}
 
 <Panel title="Support the app">

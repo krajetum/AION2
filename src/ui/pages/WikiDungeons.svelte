@@ -78,6 +78,6 @@
 </div></div>
 
 <Panel title="Sources" count="checked {VERIFIED}"><ul class="m-0 list-disc space-y-1 pl-5 text-sm">
-  {#each d.sources as s (s.name)}<li><a class="text-primary hover:underline" href={s.url} target="_blank" rel="noopener">{s.name} ↗</a> <span class="text-xs text-muted-foreground">{s.date}</span></li>{/each}</ul>
+  {#each d.sources as s (s.name)}<li><a class="text-primary underline underline-offset-2 hover:decoration-2" href={s.url} target="_blank" rel="noopener">{s.name} ↗</a> <span class="text-xs text-muted-foreground">{s.date}</span></li>{/each}</ul>
   <p class="hint">Global/EU build. Guides often disagree: "Unconfirmed" values come from one source or differ between sources (hover for details).
     The in-game dungeon window wins over this page.</p></Panel>
