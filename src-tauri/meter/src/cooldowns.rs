@@ -95,6 +95,10 @@ fn parse_cast(frame: &[u8]) -> Option<(i32, u32, u32)> {
     while start > at + 6 && end - start < 5 && frame[start - 1] & 0x80 != 0 {
         start -= 1;
     }
+    // Every cast seen ends `… 01 <cooldown>`: anything else could merge another field's last byte into the cooldown.
+    if frame[start - 1] != 0x01 {
+        return None;
+    }
     let cd = read_varint(frame, start);
     if cd.length <= 0 || start + cd.length as usize != end || cd.value < 0 {
         return None;
@@ -149,6 +153,9 @@ mod tests {
         feed(&mut s, BANNER, 0, 10_435); // you not known yet
         assert!(s.last.is_empty());
         assert_eq!(parse_cast(&hex(OTHER_RUSHING_SMASH)), Some((2983, 18090000, 14_450)));
+        // The field before the cooldown ends in `01`: a frame where it doesn't is not read (a byte ≥ 0x80 there
+        // would be taken as part of the cooldown).
+        assert_eq!(parse_cast(&hex("1b0238d32000f8f8bd000f00d3206a760e43bb72819a9803")), None);
     }
 
     #[test]

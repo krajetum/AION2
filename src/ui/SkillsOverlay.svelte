@@ -30,7 +30,7 @@
 
 <svelte:window bind:innerHeight={height} />
 
-<div class="skills-ov flex h-screen items-center gap-[4%] overflow-hidden p-[3px] select-none" data-tauri-drag-region>
+<div class="flex h-screen items-center gap-[4%] overflow-hidden p-[3px] select-none" data-tauri-drag-region>
   {#each rows as s (s.skill)}
     <div class="skill-cd relative aspect-square h-full flex-none overflow-hidden rounded-md border border-border/70 bg-secondary" class:cooling={s.left > 0} class:flash={s.ready}
       title={s.name} data-tauri-drag-region>

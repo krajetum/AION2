@@ -132,7 +132,7 @@ async function main() {
       live.track = { ...sampleTrack(track, latest.fight) };
       autoTrack(eventsFrom(last, latest, Date.now()), latest);
       gameMissions(latest);
-      // The skill tracker: every skill the character played cast (app/skill-tracker.ts), saved only when one is new or cast again.
+      // The skill tracker: every skill the character played cast (app/skill-tracker.ts), saved only when one is new or its cooldown changed.
       if (!latest.demo && takeSkillCasts(ui.data, latest.profile?.name, latest.cooldowns)) save();
       // Another character in game: the overlay shows its picks (also sent by the Settings picker on each tick).
       if (!latest.demo && (latest.profile?.name ?? "") !== picksFor) {

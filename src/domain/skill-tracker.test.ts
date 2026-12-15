@@ -12,10 +12,12 @@ test("skill tracker: takeCasts adds a new skill to that character, under the low
   assert.deepEqual(lists, { randronirk: { seen: { "12450040": { name: "Battlefield Banner", icon: "ICON_TE_SKILL_14", cdMs: 52_250, lastMs: 10_000 } }, picked: [] } });
 });
 
-test("skill tracker: takeCasts changes nothing for the same cast, saves a newer one", () => {
+test("skill tracker: takeCasts saves a new skill or a new cooldown, not every cast", () => {
   const lists: Record<string, SkillList> = {};
   takeCasts(lists, "A", [banner]);
   assert.equal(takeCasts(lists, "A", [banner]), false);
+  assert.equal(takeCasts(lists, "A", [{ ...banner, castMs: 65_000 }]), false, "cast again, same cooldown: nothing to save");
+  assert.equal(lists.a.seen["12450040"].lastMs, 65_000, "kept in memory for the newest-first trim");
   assert.equal(takeCasts(lists, "A", [{ ...banner, castMs: 70_000, cdMs: 50_000 }]), true);
   assert.deepEqual(lists.a.seen["12450040"], { name: "Battlefield Banner", icon: "ICON_TE_SKILL_14", cdMs: 50_000, lastMs: 70_000 });
   assert.equal(takeCasts(lists, "", [banner]), false);

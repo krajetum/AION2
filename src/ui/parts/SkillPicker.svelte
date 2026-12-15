@@ -36,7 +36,7 @@
 <Panel title="Skill cooldowns">
   <label class="{ROW} cursor-pointer"><span>Skill cooldowns overlay</span>
     <Switch checked={ui.data.settings.skillOverlay} disabled={!isDesktop()}
-      onCheckedChange={(v) => act(() => { ui.data.settings.skillOverlay = v; skillOverlay(v); })} /></label>
+      onCheckedChange={(v) => act(() => { ui.data.settings.skillOverlay = v; skillOverlay(v).catch((e) => console.warn("Skill overlay", e)); })} /></label>
   {#if !name}
     <p class="hint">Log in to a character with the meter on: the skills you cast show up here to pick.</p>
   {:else if !seen.length}

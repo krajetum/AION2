@@ -27,7 +27,7 @@ export const FLASH_MS = 1_000;
 
 export const trackerKey = (name: string) => name.trim().toLowerCase();
 
-/** The meter's casts into the character's seen list; true when something changed (a new skill, a newer cast). */
+/** The meter's casts into the character's seen list; true when it needs saving (a new skill, another cooldown or name). */
 export function takeCasts(lists: Record<string, SkillList>, name: string, casts: Cooldown[]): boolean {
   const key = trackerKey(name);
   if (!key || !casts.length) return false;
@@ -36,8 +36,9 @@ export function takeCasts(lists: Record<string, SkillList>, name: string, casts:
     const list = (lists[key] ??= { seen: {}, picked: [] });
     const was = list.seen[String(c.skill)];
     if (was && was.lastMs >= c.castMs) continue;
+    // A recast with the same cooldown is kept in memory (the newest-first trim) but needs no save.
+    if (!was || was.cdMs !== c.cdMs || was.name !== c.name) changed = true;
     list.seen[String(c.skill)] = { name: c.name, ...(c.icon ? { icon: c.icon } : {}), cdMs: c.cdMs, lastMs: c.castMs };
-    changed = true;
   }
   if (changed) trim(lists[key]);
   return changed;

@@ -122,7 +122,7 @@ export interface SeenPick { skill: number; name: string; icon?: string }
 // `skill_picks(picks)` keeps them in Auto + emits "skill-picks"; `skill_picks_state`; "skill-overlay" emitted like "net-overlay";
 // Visible gets `skills` (visible(), any(), Default, the test literal at the end of meter.rs); capabilities/default.json gets the label
 ```
-**Errors & edge cases:** browser (`npm run dev`) → the demo update carries 3 labelled demo cooldowns; the picker shows the demo profile's skills from them in memory (`ui/skill-tracker.ts` `demoSeen`, never saved, as the season page's demo) and its ticks go to the overlay through the in-page channel · no profile / nothing picked → the window shows nothing (transparent) · a picked skill never cast this session → shown ready · Edit overlays shows its frame even when empty.
+**Errors & edge cases:** browser (`npm run dev`) → the demo update carries 3 labelled demo cooldowns; the picker shows the demo profile's skills from them in memory (`ui/skill-tracker.ts` `demoSeen`, never saved, as the season page's demo) (the browser's `#skills` page shows the three demo skills; it is its own page, the picker's ticks can't reach it) · no profile / nothing picked → the window shows nothing (transparent) · a picked skill never cast this session → shown ready · Edit overlays shows its frame even when empty.
 **Tests:**
 - WHILE cooling down dark + seconds · WHEN ready flash → browser pane `web-ui` on `#skills` with the demo cooldowns (and `domain` tests of F2)
 - THE picker SHALL list only skills seen → browser pane: Settings › Overlays lists the demo profile's seen skills
@@ -148,6 +148,10 @@ None.
   Kept as designed. (`01 38 00 00 00 <skill>` follows only your own casts with a cooldown: a possible fallback, not built.)
 - 2026-12-15, T3.2: `picksOf` (domain, tested) builds the picks sent to the overlay; in the browser `onSkillPicks` gives the demo
   skills directly (the overlay is its own page, an in-page channel can't reach it). `hud.test.ts`'s settings fixture gets the new switch.
+
+- 2026-12-15, code review: the window shows only with a skill picked (`Auto.skills_picked`, from `skill_picks`), as the plan's
+  clarify pass says; a recast with the same cooldown is not saved (only a new skill or another cooldown); `parse_cast` needs the
+  `01` that ends the field before the cooldown in every cast seen.
 
 ## Review (2026-12-15)
 A subagent found: clearing on `me` changes would wipe cooldowns on every map load (now `11 56`); `Engine::reset` is the idle DPS

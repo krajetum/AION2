@@ -56,6 +56,8 @@ struct Auto {
     /// The skill cooldowns overlay is on, and the picks it shows (the app's `SeenPick[]`, for a window just made).
     skills: bool,
     skill_picks: Option<serde_json::Value>,
+    /// At least one skill picked for the character played: the window shows only then (else it would sit over the game empty).
+    skills_picked: bool,
     /// The soul points popup is on (`souls_popup`), and up until this time (ms): the last gain + its few seconds.
     souls: bool,
     souls_until: i64,
@@ -95,7 +97,7 @@ impl Auto {
             radar: self.radar && self.cube_near && front,
             net: self.net && front,
             souls: self.souls && self.souls_near && front,
-            skills: self.skills && front,
+            skills: self.skills && self.skills_picked && front,
         }
     }
     fn any(&self) -> bool {
@@ -130,6 +132,7 @@ impl Default for MeterState {
                 net: false,
                 skills: false,
                 skill_picks: None,
+                skills_picked: false,
                 souls: false,
                 souls_until: 0,
                 souls_near: false,
@@ -521,6 +524,7 @@ pub async fn skill_overlay(app: AppHandle, show: bool) -> Result<(), String> {
 #[tauri::command]
 pub fn skill_picks(app: AppHandle, picks: serde_json::Value) {
     if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
+        a.skills_picked = picks.as_array().is_some_and(|p| !p.is_empty());
         a.skill_picks = Some(picks.clone());
     }
     let _ = app.emit("skill-picks", picks);
@@ -762,6 +766,7 @@ mod tests {
             net: false,
             skills: false,
             skill_picks: None,
+            skills_picked: false,
             souls: false,
             souls_until: 0,
             souls_near: false,
@@ -783,7 +788,9 @@ mod tests {
         let mut a = auto(15);
         a.overlay = false;
         a.skills = true;
-        assert!(a.visible().skills && a.any());
+        assert!(!a.visible().skills && a.any(), "nothing picked: no window over the game");
+        a.skills_picked = true;
+        assert!(a.visible().skills);
         a.front = false;
         assert!(!a.visible().skills, "hidden while another window is in front");
         a.edit = true;
