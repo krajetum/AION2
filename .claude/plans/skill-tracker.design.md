@@ -68,7 +68,7 @@ Dark Crush); a frame whose trailing bytes don't form a varint is dropped.
 
 **Tasks**
 - [x] **T1.1** `cooldowns.rs` with `parse_cast`, `observe`, `snapshot` + the three tests (frames copied from the recording as hex) — files: `src-tauri/meter/src/cooldowns.rs`, `lib.rs` (mod), `src-tauri/meter/NOTICE.md` (companion file listed) — proves: the tests above
-- [ ] **T1.2** wire it: `tap::install`, `Engine.skills` (new + offline), update field `cooldowns` with names and icons; `replay` prints `COOLDOWN: name cd` — files: `tap.rs`, `engine.rs`, `snapshot.rs` (`Cooldown`), `examples/replay.rs` — proves: `cargo run -p aion2-meter --example replay -- <the recording>` lists Battlefield Banner 52250, Noble Armor 104500, Taunt 21750; `cargo build`
+- [x] **T1.2** wire it: `tap::install`, `Engine.skills` (new + offline), update field `cooldowns` with names and icons; `replay` prints `COOLDOWN: name cd` — files: `tap.rs`, `engine.rs`, `snapshot.rs` (`Cooldown`), `examples/replay.rs` — proves: `cargo run -p aion2-meter --example replay -- <the recording>` lists Battlefield Banner 52250, Noble Armor 104500, Taunt 21750; `cargo build`
 
 ### F2. Skills seen and picked, per character
 **Interfaces**
@@ -141,6 +141,11 @@ export interface SeenPick { skill: number; name: string; icon?: string }
 
 ## Plan changes
 None.
+
+## Build changes
+- 2026-12-15, T1.2: the replay lists Noble Armor and Taunt but not Battlefield Banner: the recording starts mid-game and the
+  meter learns your id (`position::me`, from A2Tools' `local_player_id`) only after 10.4 s, the design's "me unknown" case.
+  Kept as designed. (`01 38 00 00 00 <skill>` follows only your own casts with a cooldown: a possible fallback, not built.)
 
 ## Review (2026-12-15)
 A subagent found: clearing on `me` changes would wipe cooldowns on every map load (now `11 56`); `Engine::reset` is the idle DPS
