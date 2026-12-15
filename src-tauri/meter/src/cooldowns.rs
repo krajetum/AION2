@@ -232,6 +232,24 @@ mod tests {
         assert!(t.last.is_empty());
     }
 
+    // Recording of 2026-12-15 19:5x (you = `af 01`, 175): Punishment cast as 12092351, cut by each Pummel / Punishing
+    // Strike hit, then cast again as 12092353: the last digits change between two casts without a respec.
+    const PUNISHMENT_1: &str = "280238af0100bf83b8000102d19102a2722cc394a699c7261204c800ed0d47a37a01f4cb01";
+    const PUNISHMENT_LEFT: &str = "0d473801907ab800dc0b";
+    const PUNISHMENT_2: &str = "280238af0100c183b8003902d19102111033c394a699c7261204c800ed0d47a37a01f4cb01";
+
+    #[test]
+    fn punishment_cut_by_pummel_then_cast_under_another_id() {
+        let mut s = State::default();
+        feed(&mut s, PUNISHMENT_1, 175, 28_778);
+        assert_eq!(s.last[&12092351].cd_ms, 26_100);
+        feed(&mut s, PUNISHMENT_LEFT, 175, 36_368);
+        assert_eq!(s.last[&12092351].cast_ms + 26_100, 36_368 + 1_500, "ready 37.9 s, not 54.9 s");
+        feed(&mut s, PUNISHMENT_2, 175, 38_976);
+        assert_eq!(skill_base(12092353), skill_base(12092351));
+        assert_eq!(s.last[&12092353].cast_ms, 38_976);
+    }
+
     #[test]
     fn kept_across_map_loads_cleared_on_entering_world() {
         let mut s = State::default();
