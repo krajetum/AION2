@@ -46,6 +46,8 @@ pub mod roster;
 /// Duties, commands and the daily mob-Kina counter.
 pub mod missions;
 /// The companion's readers on the parser's frame tap.
+/// Companion: your skills' cooldowns from your casts (the skill tracker overlay).
+pub mod cooldowns;
 pub mod tap;
 /// Companion: packet loss on the game connection (TCP resends).
 pub mod netstats;

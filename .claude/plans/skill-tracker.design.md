@@ -67,7 +67,7 @@ Dark Crush); a frame whose trailing bytes don't form a varint is dropped.
 - map load (another `me`) keeps them, `11 56` clears → `#[test] kept_across_map_loads_cleared_on_entering_world`
 
 **Tasks**
-- [ ] **T1.1** `cooldowns.rs` with `parse_cast`, `observe`, `snapshot` + the three tests (frames copied from the recording as hex) — files: `src-tauri/meter/src/cooldowns.rs`, `lib.rs` (mod), `src-tauri/meter/NOTICE.md` (companion file listed) — proves: the tests above
+- [x] **T1.1** `cooldowns.rs` with `parse_cast`, `observe`, `snapshot` + the three tests (frames copied from the recording as hex) — files: `src-tauri/meter/src/cooldowns.rs`, `lib.rs` (mod), `src-tauri/meter/NOTICE.md` (companion file listed) — proves: the tests above
 - [ ] **T1.2** wire it: `tap::install`, `Engine.skills` (new + offline), update field `cooldowns` with names and icons; `replay` prints `COOLDOWN: name cd` — files: `tap.rs`, `engine.rs`, `snapshot.rs` (`Cooldown`), `examples/replay.rs` — proves: `cargo run -p aion2-meter --example replay -- <the recording>` lists Battlefield Banner 52250, Noble Armor 104500, Taunt 21750; `cargo build`
 
 ### F2. Skills seen and picked, per character
