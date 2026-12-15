@@ -673,23 +673,53 @@ fn set_visible(app: &AppHandle, label: &str, on: bool) {
     match (app.get_webview_window(label), on) {
         (Some(w), true) => {
             if !w.is_visible().unwrap_or(false) {
-                let _ = w.show();
+                show_quiet(&w);
             }
         }
-        (Some(w), false) => {
-            let _ = w.hide();
-        }
+        (Some(w), false) => hide_quiet(&w),
         (None, true) => {
             if let Err(e) = build(app, label) {
                 eprintln!("{label} overlay: {e}");
             } else if label == SOULS {
                 if let Some(w) = app.get_webview_window(label) {
-                    let _ = w.show();
+                    show_quiet(&w);
                 }
             }
         }
         (None, false) => {}
     }
+}
+
+/// Shows an overlay window without activating it, back on top of the always-on-top windows
+/// (tao's `show()` = `SW_SHOW`, which takes the focus from the game). Posted to the window's thread:
+/// this runs on the meter's thread. `hwnd()` failing = the window is gone: nothing to do.
+#[cfg(windows)]
+fn show_quiet(w: &tauri::WebviewWindow) {
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    if let Ok(h) = w.hwnd() {
+        let flags = SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS;
+        let _ = unsafe { SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, flags) };
+    }
+}
+
+/// Hides it the same way: tao only sends `ShowWindow` when its own flags change, so a window shown through
+/// Win32 must be hidden through Win32 too (overlays are not maximizable: no flag ever changes on them).
+#[cfg(windows)]
+fn hide_quiet(w: &tauri::WebviewWindow) {
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_HIDE};
+    if let Ok(h) = w.hwnd() {
+        let _ = unsafe { ShowWindowAsync(h, SW_HIDE) };
+    }
+}
+
+#[cfg(not(windows))]
+fn show_quiet(w: &tauri::WebviewWindow) {
+    let _ = w.show();
+}
+
+#[cfg(not(windows))]
+fn hide_quiet(w: &tauri::WebviewWindow) {
+    let _ = w.hide();
 }
 
 /// Overlays whose size the player sets by dragging their corner (remembered with their spot): the cube and
@@ -764,6 +794,7 @@ fn build(app: &AppHandle, label: &str) -> Result<(), String> {
         .focusable(false)
         .visible(label != SOULS) // made hidden ahead of its first gain (`souls_popup`)
         .resizable(true)
+        .maximizable(false) // a double-click on a drag region would maximize it, and tao would re-send its stale visibility
         .build()
         .map(|w| crate::places::follow(app, label, &w, sized_by_hand(label)))
         .map_err(|e| e.to_string())
