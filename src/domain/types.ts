@@ -61,7 +61,8 @@ export interface Settings {
   cubePopup: boolean;         // small always-on-top popup while a hidden cube is in view
   cubePopupSize: number;      // its scale, 1 = 260 × 96 px
   netOverlay: boolean;        // small always-on-top window with the ping and packet loss
-  skillOverlay: boolean;      // small always-on-top window with the picked skills' cooldowns (src/domain/skill-tracker.ts)
+  skillOverlay: boolean;      // the picked skills' cooldowns, one small always-on-top square each (src/domain/skill-tracker.ts, src-tauri/src/skill_squares.rs)
+  skillSquareSize: number;    // a square's side, logical px (SKILL_SQUARE_SIZES)
   soulPopupSize: number;      // the popup's size, 1 = M (SOUL_POPUP_SIZES)
   soulPopupSeconds: number;   // how long the popup stays after the last gain (SOUL_POPUP_SECONDS)
   soulPopup: boolean;         // a few seconds over the game when a kill gives soul points to a pet still needed, or a shard drops (combo)

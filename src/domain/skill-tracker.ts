@@ -21,6 +21,9 @@ export function picksOf(list: SkillList | undefined): SeenPick[] {
   });
 }
 
+/** The squares' sides to pick from (logical px), M = the default. */
+export const SKILL_SQUARE_SIZES: [number, string][] = [[36, "XS"], [44, "S"], [52, "M"], [64, "L"], [80, "XL"]];
+
 export const MAX_SEEN = 200;
 /** How long a skill's icon flashes once it is ready again. */
 export const FLASH_MS = 1_000;

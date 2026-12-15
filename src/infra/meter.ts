@@ -64,6 +64,16 @@ export async function onSkillPicks(fn: (p: SeenPick[]) => void): Promise<() => v
   if (now) fn(now);
   return listen<SeenPick[]>("skill-picks", (e) => fn(e.payload));
 }
+/** Skill squares: one out of its group (a right-click), all out, their side in logical px (Settings › Overlays). */
+export const unlinkSkillSquare = (label: string) => (isTauri() ? invoke<void>("skill_square_unlink", { label }) : Promise.resolve());
+export const unlinkAllSkillSquares = () => (isTauri() ? invoke<void>("skill_square_unlink_all") : Promise.resolve());
+export const skillSquareSize = (size: number) => (isTauri() ? invoke<void>("skill_square_size", { size }) : Promise.resolve());
+/** The squares linked to another: now, then each change. */
+export async function onSkillLinks(fn: (labels: string[]) => void): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  fn(await invoke<string[]>("skill_square_links"));
+  return listen<string[]>("skill-links", (e) => fn(e.payload));
+}
 /** The skill overlay was turned on or off (also from the overlay itself). */
 export const onSkillOverlay = (fn: (on: boolean) => void) => (isTauri() ? listen<boolean>("skill-overlay", (e) => fn(e.payload)) : Promise.resolve(() => {}));
 /** The soul points popup: the switch, and a combo to show until `untilMs` (domain/soul-pop.ts). */
@@ -172,9 +182,9 @@ function demoSeason() {
 
 /** Three labelled demo skills cast again 3 s after each is ready (browser preview: the skill tracker). */
 const DEMO_COOLDOWNS = [
-  { skill: 11000001, name: "Demo skill A", cdMs: 8_000 },
-  { skill: 11000002, name: "Demo skill B", cdMs: 21_750 },
-  { skill: 11000003, name: "Demo skill C", cdMs: 75_000 },
+  { skill: 11910000, name: "Demo skill A", cdMs: 8_000 },
+  { skill: 11920000, name: "Demo skill B", cdMs: 21_750 },
+  { skill: 11930000, name: "Demo skill C", cdMs: 75_000 },
 ];
 function demoCooldowns(now: number): Cooldown[] {
   return DEMO_COOLDOWNS.map((d) => {

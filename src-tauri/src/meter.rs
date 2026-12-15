@@ -283,7 +283,7 @@ fn start(app: AppHandle) -> Update {
                 checks = (checks + 1) % RECHECK_EVERY;
                 if Some(want) != shown || checks == 0 {
                     let check = Some(want) == shown;
-                    for (label, on) in [(OVERLAY, want.dps), (EVENTS, want.events), (CUBE, want.cube), (RADAR, want.radar), (NET, want.net), (SOULS, want.souls), (SKILLS, want.skills)] {
+                    for (label, on) in [(OVERLAY, want.dps), (EVENTS, want.events), (CUBE, want.cube), (RADAR, want.radar), (NET, want.net), (SOULS, want.souls)] {
                         if !check {
                             set_visible(&app, label, on);
                         } else if let Some(w) = app.get_webview_window(label) {
@@ -293,6 +293,14 @@ fn start(app: AppHandle) -> Update {
                         }
                     }
                     shown = Some(want);
+                }
+                // The skill squares: one window per picked skill (skill_squares.rs), checked every tick (cheap).
+                if want.skills {
+                    crate::skill_squares::sync(&app, true);
+                } else if app.state::<MeterState>().auto.lock().map(|a| a.skills && a.skills_picked).unwrap_or(false) {
+                    crate::skill_squares::hide(&app);
+                } else {
+                    crate::skill_squares::sync(&app, false);
                 }
                 crate::places::flush();
                 let v = serde_json::to_value(&u).unwrap_or_default();
@@ -515,6 +523,7 @@ pub async fn skill_overlay(app: AppHandle, show: bool) -> Result<(), String> {
     let _ = app.emit("skill-overlay", show);
     if !show {
         close(&app, SKILLS);
+        crate::skill_squares::sync(&app, false);
     }
     Ok(())
 }
@@ -525,6 +534,8 @@ pub async fn skill_overlay(app: AppHandle, show: bool) -> Result<(), String> {
 pub fn skill_picks(app: AppHandle, picks: serde_json::Value) {
     if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
         a.skills_picked = picks.as_array().is_some_and(|p| !p.is_empty());
+        let ids: Vec<i64> = picks.as_array().into_iter().flatten().filter_map(|p| p.get("skill")?.as_i64()).collect();
+        crate::skill_squares::set_picks(&ids);
         a.skill_picks = Some(picks.clone());
     }
     let _ = app.emit("skill-picks", picks);
@@ -597,7 +608,7 @@ pub fn meter_item_codes(codes: Vec<u32>) {
 /// overlays go back to showing only when they have something to say; their places stay as they were moved.
 #[tauri::command]
 pub async fn hud_edit(app: AppHandle, on: bool) -> Result<(), String> {
-    let from = if on { crate::places::now(&app, &OVERLAYS) } else { Vec::new() };
+    let from = if on { crate::places::now(&app, &overlay_labels(&app).iter().map(String::as_str).collect::<Vec<_>>()) } else { Vec::new() };
     if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
         if on && !a.edit {
             a.edit_from = from;
@@ -634,14 +645,22 @@ pub async fn hud_cancel(app: AppHandle) -> Result<(), String> {
 /// Where each overlay is now (physical pixels; size only for the ones the player sizes by hand).
 #[tauri::command]
 pub fn overlay_places(app: AppHandle) -> Vec<(String, crate::places::Place)> {
-    crate::places::now(&app, &OVERLAYS)
+    crate::places::now(&app, &overlay_labels(&app).iter().map(String::as_str).collect::<Vec<_>>())
 }
 
 /// Moves (and sizes) the overlays to a preset's places, open or not.
 #[tauri::command]
 pub fn overlay_set_places(app: AppHandle, places: Vec<(String, crate::places::Place)>) {
-    let places: Vec<_> = places.into_iter().filter(|(l, _)| OVERLAYS.contains(&l.as_str())).collect();
+    let places: Vec<_> =
+        places.into_iter().filter(|(l, _)| OVERLAYS.contains(&l.as_str()) || crate::skill_squares::is_square(l)).collect();
     crate::places::put(&app, &places);
+}
+
+/// The overlays' labels with the skill squares open now (their spots go into presets and Cancel too).
+fn overlay_labels(app: &AppHandle) -> Vec<String> {
+    let mut v: Vec<String> = OVERLAYS.iter().map(|s| s.to_string()).collect();
+    v.extend(crate::skill_squares::open_labels(app));
+    v
 }
 
 fn close(app: &AppHandle, label: &str) {
