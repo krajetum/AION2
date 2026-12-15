@@ -102,7 +102,7 @@ No unit test can observe Win32 activation; the live focus check was skipped by t
 
 **Tasks**
 - [x] **T1.1** Add `windows` 0.62 (Windows only) to `src-tauri/Cargo.toml`; add `show_quiet` / `hide_quiet`, use them at `meter.rs:616, 620, 627`; `.maximizable(false)` on the overlay builder — files: `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/src/meter.rs` — proves: `cargo build` + `cargo test` in `src-tauri/`, then the `tauri dev` checks above
-- [ ] **T1.2** `CLAUDE.md`: allowed deps "for the app crate: sentry, tracing-subscriber, windows (overlay show/hide)"; the `meter.rs` line: overlays shown with `SetWindowPos(… SWP_NOACTIVATE)` / hidden with `ShowWindowAsync(SW_HIDE)` (tao's `show()` takes the focus), not maximizable — files: `CLAUDE.md` — proves: review
+- [x] **T1.2** `CLAUDE.md`: allowed deps "for the app crate: sentry, tracing-subscriber, windows (overlay show/hide)"; the `meter.rs` line: overlays shown with `SetWindowPos(… SWP_NOACTIVATE)` / hidden with `ShowWindowAsync(SW_HIDE)` (tao's `show()` takes the focus), not maximizable — files: `CLAUDE.md` — proves: review
 
 ## Risks
 - The root cause is from tao's source, not observed live; a background process's `SW_SHOW` can only take the foreground while
