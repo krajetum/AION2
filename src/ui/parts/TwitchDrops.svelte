@@ -51,7 +51,7 @@
 </script>
 
 <Panel title="Twitch Drops" count={left.length ? `${left.length} to claim` : live.length ? "all claimed" : ""}>
-  {#snippet actions()}<a class="text-primary hover:underline" href={CAMPAIGNS_URL} target="_blank" rel="noreferrer">Your drops on Twitch</a>{/snippet}
+  {#snippet actions()}<a class="text-primary underline underline-offset-2 hover:decoration-2" href={CAMPAIGNS_URL} target="_blank" rel="noreferrer">Your drops on Twitch</a>{/snippet}
   {#if live.length}<ul class="m-0 list-none p-0">
     {#each live as d (d.key)}{@const done = marks.redeemed.includes(d.key)}{@const dead = marks.expired.includes(d.key)}
       <li class="flex flex-wrap items-center gap-2 border-b py-1.5 {done || dead ? 'opacity-55' : ''}">
