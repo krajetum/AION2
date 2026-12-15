@@ -1,6 +1,6 @@
 # Skill cooldown tracker overlay: design
 
-Status: building · Plan: skill-tracker.plan.md · Designed: 2026-12-15
+Status: built · Plan: skill-tracker.plan.md · Designed: 2026-12-15
 
 ## Overview
 The meter reads your own cast records `02 38` (a companion file on the frame tap, no A2Tools file touched) and keeps

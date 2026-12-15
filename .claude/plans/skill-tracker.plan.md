@@ -1,6 +1,6 @@
 # Skill cooldown tracker overlay
 
-Status: designed · Design: skill-tracker.design.md · Type: feature · Planned: 2026-12-15
+Status: built · Design: skill-tracker.design.md · Type: feature · Planned: 2026-12-15
 
 ## Problem
 The player wants to pick skills to track and see their cooldowns in an overlay on screen (2026-12-15).
