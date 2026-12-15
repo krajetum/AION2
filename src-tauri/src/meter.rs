@@ -694,7 +694,7 @@ fn set_visible(app: &AppHandle, label: &str, on: bool) {
 /// (tao's `show()` = `SW_SHOW`, which takes the focus from the game). Posted to the window's thread:
 /// this runs on the meter's thread. `hwnd()` failing = the window is gone: nothing to do.
 #[cfg(windows)]
-fn show_quiet(w: &tauri::WebviewWindow) {
+pub(crate) fn show_quiet(w: &tauri::WebviewWindow) {
     use windows::Win32::UI::WindowsAndMessaging::*;
     if let Ok(h) = w.hwnd() {
         let flags = SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS;
@@ -705,7 +705,7 @@ fn show_quiet(w: &tauri::WebviewWindow) {
 /// Hides it the same way: tao only sends `ShowWindow` when its own flags change, so a window shown through
 /// Win32 must be hidden through Win32 too (overlays are not maximizable: no flag ever changes on them).
 #[cfg(windows)]
-fn hide_quiet(w: &tauri::WebviewWindow) {
+pub(crate) fn hide_quiet(w: &tauri::WebviewWindow) {
     use windows::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_HIDE};
     if let Ok(h) = w.hwnd() {
         let _ = unsafe { ShowWindowAsync(h, SW_HIDE) };
@@ -713,12 +713,12 @@ fn hide_quiet(w: &tauri::WebviewWindow) {
 }
 
 #[cfg(not(windows))]
-fn show_quiet(w: &tauri::WebviewWindow) {
+pub(crate) fn show_quiet(w: &tauri::WebviewWindow) {
     let _ = w.show();
 }
 
 #[cfg(not(windows))]
-fn hide_quiet(w: &tauri::WebviewWindow) {
+pub(crate) fn hide_quiet(w: &tauri::WebviewWindow) {
     let _ = w.hide();
 }
 

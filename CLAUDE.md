@@ -150,7 +150,7 @@ Layers, dependencies pointing inward: `domain` ← `app` ← `ui` / `infra`; `ma
   `ShowWindowAsync(SW_HIDE)`, never tao's `show()` / `hide()`: `show()` = `SW_SHOW` activates the window and took the focus from the full-screen
   game (`.focused(false)` only covers creation), and tao sends `ShowWindow` only when its own flags change, so both directions go through Win32;
   overlays are `.maximizable(false)`: a double-click on a drag region maximized them, a flag change that makes tao re-send its stale visibility;
-  the HUD panel and the main window keep `show()` + `set_focus()`), both hidden while
+  `skill_squares.rs` shows and hides its squares through the same two; the HUD panel and the main window keep `show()` + `set_focus()`), both hidden while
   another window than the game is in front and transparent (`settings.overlayFollowGame`, `overlayOpacity`); also the cube popup
   and the radar. Never call Win32 window functions while holding `auto`: commands lock it on the UI thread (app hang, 2026-10-24)
 - `src-tauri/meter/` — crate `aion2-meter`: capture + parser + aggregation vendored from A2Tools DPS Meter (GPL-3.0).
