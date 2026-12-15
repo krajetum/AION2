@@ -3,6 +3,7 @@
 // labelled demo fight stands in, only to preview the UI.
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { SoulPop } from "../domain/soul-pop.ts";
+import type { Cooldown, SeenPick } from "../domain/skill-tracker.ts";
 import { listen } from "@tauri-apps/api/event";
 import type { ArenaMatch, BossTimer, MeterUpdate, MeterView, PlayerRow, RecorderStatus } from "../domain/meter.ts";
 
@@ -49,6 +50,22 @@ export const meterOverlayHide = () => (isTauri() ? invoke<void>("meter_overlay_h
 export const meterIdle = (secs: number) => (isTauri() ? invoke<void>("meter_idle", { secs }) : Promise.resolve());
 /** The event countdown overlay on or off (desktop only). */
 export const netOverlay = (show: boolean) => (isTauri() ? invoke<void>("net_overlay", { show }) : Promise.resolve());
+/** The skill cooldowns overlay on or off (desktop only). */
+export const skillOverlay = (show: boolean) => (isTauri() ? invoke<void>("skill_overlay", { show }) : Promise.resolve());
+/** The skills the overlay shows (the picks of the character played, in order). */
+export const sendSkillPicks = (picks: SeenPick[]) => (isTauri() ? invoke<void>("skill_picks", { picks }) : Promise.resolve());
+/** The overlay window: the picks kept now (the window may be made after they were sent), then each change. Browser: the demo's. */
+export async function onSkillPicks(fn: (p: SeenPick[]) => void): Promise<() => void> {
+  if (!isTauri()) {
+    fn(DEMO_COOLDOWNS.map(({ skill, name }) => ({ skill, name })));
+    return () => {};
+  }
+  const now = await invoke<SeenPick[] | null>("skill_picks_state");
+  if (now) fn(now);
+  return listen<SeenPick[]>("skill-picks", (e) => fn(e.payload));
+}
+/** The skill overlay was turned on or off (also from the overlay itself). */
+export const onSkillOverlay = (fn: (on: boolean) => void) => (isTauri() ? listen<boolean>("skill-overlay", (e) => fn(e.payload)) : Promise.resolve(() => {}));
 /** The soul points popup: the switch, and a combo to show until `untilMs` (domain/soul-pop.ts). */
 /** `rows` = pets the popup lists (domain/soul-pop.ts `popRows`): the window grows to fit them (0 = its usual size). */
 export const soulsPopup = (on: boolean, pop?: SoulPop, untilMs?: number, scale?: number, rows?: number) =>
@@ -153,6 +170,19 @@ function demoSeason() {
   return { owner: "Demo Alt", atMs: now, counters: c.map(([id, value, steps]) => ({ id, value, steps, ms: now - 60_000 })) };
 }
 
+/** Three labelled demo skills cast again 3 s after each is ready (browser preview: the skill tracker). */
+const DEMO_COOLDOWNS = [
+  { skill: 11000001, name: "Demo skill A", cdMs: 8_000 },
+  { skill: 11000002, name: "Demo skill B", cdMs: 21_750 },
+  { skill: 11000003, name: "Demo skill C", cdMs: 75_000 },
+];
+function demoCooldowns(now: number): Cooldown[] {
+  return DEMO_COOLDOWNS.map((d) => {
+    const period = d.cdMs + 3_000;
+    return { ...d, icon: null, castMs: demo.start + Math.floor((now - demo.start) / period) * period };
+  });
+}
+
 function demoUpdate(): MeterUpdate {
   const t = Date.now() - demo.start;
   if (!demo.paused) demo.dmg = DEMO_PARTY.map((p, i) => Math.round(p.rate * t / 1000 * (0.9 + 0.2 * Math.abs(Math.sin(t / 3000 + i)))));
@@ -178,7 +208,7 @@ function demoUpdate(): MeterUpdate {
   })).sort((a, b) => b.damage - a.damage);
   return {
     status: "connected", message: "Demo fight (browser preview, not real data)", port: null, device: null, pingMs: 42,
-    paused: demo.paused, partyOnly: demo.partyOnly, view: demo.view, demo: true,
+    paused: demo.paused, partyOnly: demo.partyOnly, view: demo.view, demo: true, cooldowns: demoCooldowns(Date.now()),
     bosses: DEMO_BOSSES, odyle: { basic: 30, charged: 840, owner: "Main" },
     // The amounts after the shop of 2026-10-27 12:47.
     wallet: { owner: "Main", values: { "930100031": 5_061_092, "930100001": 0, "930100003": 225_824, "930100017": 35_085, "930100011": 235, "930100019": 10_620 }, atMs: DEMO_SEEN - 5 * 60_000,

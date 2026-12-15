@@ -9,6 +9,18 @@ export interface SeenSkill { name: string; icon?: string; cdMs: number; lastMs: 
 /** One character's skills: seen (by skill id as text) and the picked ones, in the order ticked. */
 export interface SkillList { seen: Record<string, SeenSkill>; picked: number[] }
 
+/** A picked skill as the overlay window gets it (the main window sends them, `skill_picks`). */
+export interface SeenPick { skill: number; name: string; icon?: string }
+
+/** The picked skills in the order ticked, with their name and icon (picks never seen left out). */
+export function picksOf(list: SkillList | undefined): SeenPick[] {
+  if (!list) return [];
+  return list.picked.flatMap((skill) => {
+    const s = list.seen[String(skill)];
+    return s ? [{ skill, name: s.name, ...(s.icon ? { icon: s.icon } : {}) }] : [];
+  });
+}
+
 export const MAX_SEEN = 200;
 /** How long a skill's icon flashes once it is ready again. */
 export const FLASH_MS = 1_000;

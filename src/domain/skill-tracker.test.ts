@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cdText, cleanSkillTracker, FLASH_MS, justReady, MAX_SEEN, takeCasts, timeLeft, togglePick, trackerKey, type Cooldown, type SkillList } from "./skill-tracker.ts";
+import { cdText, cleanSkillTracker, picksOf, FLASH_MS, justReady, MAX_SEEN, takeCasts, timeLeft, togglePick, trackerKey, type Cooldown, type SkillList } from "./skill-tracker.ts";
 
 const banner: Cooldown = { skill: 12450040, name: "Battlefield Banner", icon: "ICON_TE_SKILL_14", castMs: 10_000, cdMs: 52_250 };
 
@@ -64,4 +64,10 @@ test("skill tracker: cleanSkillTracker drops picks not seen and malformed entrie
   const kept = cleanSkillTracker({ a: { seen: many, picked: [1, MAX_SEEN + 5] } }).a;
   assert.equal(Object.keys(kept.seen).length, MAX_SEEN);
   assert.deepEqual(kept.picked, [MAX_SEEN + 5]);
+});
+
+test("skill tracker: picksOf gives the picked skills in order, with their name and icon", () => {
+  const l: SkillList = { seen: { "1": { name: "Taunt", cdMs: 1, lastMs: 1 }, "2": { name: "Banner", icon: "I", cdMs: 1, lastMs: 1 } }, picked: [2, 1, 3] };
+  assert.deepEqual(picksOf(l), [{ skill: 2, name: "Banner", icon: "I" }, { skill: 1, name: "Taunt" }]);
+  assert.deepEqual(picksOf(undefined), []);
 });

@@ -130,7 +130,7 @@ export interface SeenPick { skill: number; name: string; icon?: string }
 
 **Tasks**
 - [x] **T3.1** Rust window `skills` (last in `OVERLAYS`) + commands `skill_overlay`, `skill_picks`, `skill_picks_state` + follow-game visibility + `sized_by_hand` + `skill-overlay` emit — files: `src-tauri/src/meter.rs`, `lib.rs` (commands), `src-tauri/capabilities/default.json` — proves: `cargo build`, `cargo test` (meter.rs tests with the new `Visible` field)
-- [ ] **T3.2** infra + demo cooldowns + `main.ts` route `#skills`, startup switch, `onSkillOverlay`, picks sent on change and on character change; `hud.ts` entry (last) + test — files: `src/infra/meter.ts`, `src/main.ts`, `src/domain/hud.ts` (+ test), `src/ui/hud.ts`, `src/ui/skill-tracker.ts` — proves: `npm test`, `tsc`
+- [x] **T3.2** infra + demo cooldowns + `main.ts` route `#skills`, startup switch, `onSkillOverlay`, picks sent on change and on character change; `hud.ts` entry (last) + test — files: `src/infra/meter.ts`, `src/main.ts`, `src/domain/hud.ts` (+ test), `src/ui/hud.ts`, `src/ui/skill-tracker.ts` — proves: `npm test`, `tsc`
 - [ ] **T3.3** `SkillsOverlay.svelte` — files: `src/ui/SkillsOverlay.svelte`, `src/app.css` (flash keyframes) — proves: browser pane on `#skills`
 - [ ] **T3.4** `SkillPicker.svelte` in Settings › Overlays — files: `src/ui/parts/SkillPicker.svelte`, `src/ui/pages/Settings.svelte` — proves: browser pane, `npm run check`
 
@@ -146,6 +146,8 @@ None.
 - 2026-12-15, T1.2: the replay lists Noble Armor and Taunt but not Battlefield Banner: the recording starts mid-game and the
   meter learns your id (`position::me`, from A2Tools' `local_player_id`) only after 10.4 s, the design's "me unknown" case.
   Kept as designed. (`01 38 00 00 00 <skill>` follows only your own casts with a cooldown: a possible fallback, not built.)
+- 2026-12-15, T3.2: `picksOf` (domain, tested) builds the picks sent to the overlay; in the browser `onSkillPicks` gives the demo
+  skills directly (the overlay is its own page, an in-page channel can't reach it). `hud.test.ts`'s settings fixture gets the new switch.
 
 ## Review (2026-12-15)
 A subagent found: clearing on `me` changes would wipe cooldowns on every map load (now `11 56`); `Engine::reset` is the idle DPS

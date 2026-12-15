@@ -9,6 +9,7 @@ export const HUD_OVERLAYS = [
   { label: "radar", name: "Cube radar", setting: "radar" },
   { label: "net", name: "Ping and packet loss", setting: "netOverlay" },
   { label: "souls", name: "Soul points popup", setting: "soulPopup" },
+  { label: "skills", name: "Skill cooldowns", setting: "skillOverlay" },
 ] as const;
 export type HudLabel = (typeof HUD_OVERLAYS)[number]["label"];
 type Switch = (typeof HUD_OVERLAYS)[number]["setting"];
