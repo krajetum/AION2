@@ -9,6 +9,7 @@ import { charFor, eventsFrom, SUGGEST_MS, type MeterEvent } from "./domain/trigg
 import { autoTick } from "./app/auto.ts";
 import { settleChaotic, takeMissions } from "./app/missions.ts";
 import { takeSeasonMissions } from "./app/season.ts";
+import { takeSkillCasts } from "./app/skill-tracker.ts";
 import { CHAOTIC_MAP, KINA_TASK } from "./domain/missions.ts";
 import type { Task } from "./domain/types.ts";
 import { RESET_CONFIG as C } from "./config.ts";
@@ -125,6 +126,8 @@ async function main() {
       live.track = { ...sampleTrack(track, latest.fight) };
       autoTrack(eventsFrom(last, latest, Date.now()), latest);
       gameMissions(latest);
+      // The skill tracker: every skill the character played cast (app/skill-tracker.ts), saved only when one is new or cast again.
+      if (!latest.demo && takeSkillCasts(ui.data, latest.profile?.name, latest.cooldowns)) save();
       chaoticClock(latest);
       // Entering the game or another character: the shared redeem codes still to use, and who gets the rewards.
       if (!latest.demo) remindCodes(latest.profile?.name);

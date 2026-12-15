@@ -100,7 +100,7 @@ export function setSkillPick(data: AppData, name: string, skill: number): void;
 
 **Tasks**
 - [x] **T2.1** domain + tests — files: `src/domain/skill-tracker.ts`, `.test.ts`, `types.ts` (`skillTracker`, `skillOverlay`), `meter.ts` (`MeterUpdate.cooldowns`), `save-file.ts` (+ test) — proves: the tests above
-- [ ] **T2.2** app use cases + `main.ts` feeds each real meter update (not `demo`) into `takeSkillCasts` (saved through `act` only when it changed) — files: `src/app/skill-tracker.ts`, `src/main.ts` — proves: `npm test` (`app/skill-tracker.test.ts` "no profile records nothing"), `tsc`
+- [x] **T2.2** app use cases + `main.ts` feeds each real meter update (not `demo`) into `takeSkillCasts` (saved through `act` only when it changed) — files: `src/app/skill-tracker.ts`, `src/main.ts` — proves: `npm test` (`app/skill-tracker.test.ts` "no profile records nothing"), `tsc`
 
 ### F3. Skill tracker overlay + picker
 **Interfaces**
