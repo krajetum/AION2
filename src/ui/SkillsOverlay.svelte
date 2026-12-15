@@ -4,7 +4,7 @@
   // time left on it; once ready its icon flashes for a second. The cooldowns are the game's own, with your reductions
   // (the meter's cooldowns.rs). Icons fill the window's height: drag its corner in Edit overlays to size them.
   import { skillIconUrl } from "../domain/meter.ts";
-  import { cdText, justReady, timeLeft, type Cooldown, type SeenPick } from "../domain/skill-tracker.ts";
+  import { castOf, cdText, justReady, timeLeft, type Cooldown, type SeenPick } from "../domain/skill-tracker.ts";
   import { onMeter, onSkillPicks } from "../infra/meter.ts";
 
   let picks = $state<SeenPick[]>([]);
@@ -22,7 +22,7 @@
   $effect(() => { const t = setInterval(() => { now = Date.now(); }, 100); return () => clearInterval(t); });
 
   const rows = $derived(picks.map((p) => {
-    const c = casts.find((x) => x.skill === p.skill);
+    const c = castOf(casts, p.skill);
     const left = timeLeft(c, now);
     return { ...p, left, ready: justReady(c, now) };
   }));
