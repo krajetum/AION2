@@ -32,6 +32,7 @@ fn main() {
     let (mut last_arena, mut last_kills, mut next_update, mut last_deaths) = (String::new(), String::new(), 0i64, 0usize);
     let mut gathers = 0usize;
     let mut seen_cd = i64::MIN;
+    let mut ready_at: std::collections::HashMap<u32, i64> = std::collections::HashMap::new();
     let (mut seen_gain, mut seen_loot, mut seen_kill) = (0i64, 0i64, 0i64);
     let mut show = |engine: &aion2_meter::engine::Engine, at: i64| {
         aion2_meter::clock::set_override(Some(at));
@@ -74,6 +75,13 @@ fn main() {
             println!("[{:>7.1} s] COOLDOWN: {} ({}) {} ms", (c.cast_ms - base) as f64 / 1000.0, c.name, c.skill, c.cd_ms);
         }
         seen_cd = u.cooldowns.iter().map(|c| c.cast_ms).max().unwrap_or(seen_cd).max(seen_cd);
+        // The game's time left (`47 38`) moves a cast: its new ready time.
+        for c in &u.cooldowns {
+            let ready = c.cast_ms + c.cd_ms as i64;
+            if ready_at.insert(c.skill, ready).is_some_and(|was| was != ready) {
+                println!("[{:>7.1} s] COOLDOWN LEFT: {} ({}) ready at {:.1} s", (at - base) as f64 / 1000.0, c.name, c.skill, (ready - base) as f64 / 1000.0);
+            }
+        }
         for g in u.soul_gains.iter().filter(|g| g.at_ms > seen_gain) {
             println!("[{:>7.1} s] SOUL kind {:?} +{}", (g.at_ms - base) as f64 / 1000.0, g.kind, g.points);
         }
