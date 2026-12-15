@@ -68,6 +68,8 @@ export async function onSkillPicks(fn: (p: SeenPick[]) => void): Promise<() => v
 export const unlinkSkillSquare = (label: string) => (isTauri() ? invoke<void>("skill_square_unlink", { label }) : Promise.resolve());
 export const unlinkAllSkillSquares = () => (isTauri() ? invoke<void>("skill_square_unlink_all") : Promise.resolve());
 export const skillSquareSize = (size: number) => (isTauri() ? invoke<void>("skill_square_size", { size }) : Promise.resolve());
+/** A square resized by its corner: the new side every square took (logical px), for the setting. */
+export const onSkillSquareSize = (fn: (size: number) => void) => (isTauri() ? listen<number>("skill-square-size", (e) => fn(e.payload)) : Promise.resolve(() => {}));
 /** The squares linked to another: now, then each change. */
 export async function onSkillLinks(fn: (labels: string[]) => void): Promise<() => void> {
   if (!isTauri()) return () => {};

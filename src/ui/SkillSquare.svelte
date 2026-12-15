@@ -35,6 +35,14 @@
   // "1:45" needs more room than "45".
   const fontPx = $derived(Math.max(10, Math.round(side * (text.length > 2 ? 0.28 : 0.4))));
 
+  // The corner: dragged, this square resizes; once let go every square takes its size (skill_squares.rs).
+  async function resize(e: PointerEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    await getCurrentWindow().startResizeDragging("SouthEast").catch((err) => console.warn("Resize failed", err));
+  }
+
   function unlink(e: MouseEvent) {
     e.preventDefault();
     if (linked) unlinkSkillSquare(label);
@@ -49,9 +57,14 @@
   {#if pick?.icon}<img class="size-full object-cover" src={skillIconUrl(pick.icon)} alt={pick.name} draggable="false" data-tauri-drag-region>
   {:else}<span class="grid size-full place-items-center text-center text-[10px] leading-tight text-muted-foreground" data-tauri-drag-region>{pick?.name ?? ""}</span>{/if}
   {#if left > 0}<span class="absolute inset-0 grid place-items-center font-semibold tabular-nums text-white" style:font-size="{fontPx}px" data-tauri-drag-region>{text}</span>{/if}
+  <button class="grip" class:show={editing} data-slot="grip" aria-label="Resize every square" title="Drag to resize every square" onpointerdown={resize}></button>
 </div>
 
 <style>
   .linked { border-color: color-mix(in oklch, var(--primary) 55%, transparent); }
   .editing { border: 2px dashed var(--primary); cursor: move; }
+  /* The corner grip: on hover, always while editing the overlays. */
+  .grip { all: unset; position: absolute; right: 0; bottom: 0; width: max(8px, 28%); height: max(8px, 28%); cursor: nwse-resize; opacity: 0;
+    background: linear-gradient(135deg, transparent 50%, var(--primary) 50%); }
+  .skill-cd:hover .grip, .grip.show { opacity: 0.9; }
 </style>
