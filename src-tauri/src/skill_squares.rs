@@ -1,7 +1,8 @@
 // The skill cooldowns overlay as one small square window per picked skill (index.html#skill-<base>, ui/SkillSquare.svelte).
 // Each square moves on its own; dropped with an edge close to another square's (`SNAP` of a square's side, rows or
 // columns lined up) it snaps flush against it and the two are linked: dragging any square of a group then moves the
-// whole group. A right-click on a square unlinks it from its group. Groups and the squares' size are kept in the app's
+// whole group. A right-click on a square unlinks it from its group. Its corner resizes it, and every square takes
+// that size once let go. Groups and the squares' size are kept in the app's
 // config folder (skill-squares.json); each square's spot is kept by `places` under its label, like the other overlays.
 //
 // A square's label is `skill-<base>`, the skill's id without its specializations (`domain/skill-tracker.ts`
@@ -18,6 +19,7 @@ pub const PREFIX: &str = "skill-";
 pub const DEFAULT_SIZE: u32 = 44;
 /// The smallest side the setting offers (logical px).
 pub const MIN_SIZE: u32 = 24;
+pub const MAX_SIZE: u32 = 160;
 /// Snap distance: a third of a square's side.
 const SNAP: f64 = 1.0 / 3.0;
 /// A drag counts as dropped once the window has not moved for this long.
@@ -118,6 +120,10 @@ struct State {
     expect: HashMap<String, (i32, i32)>,
     /// The square being dragged and when it last moved.
     dragged: Option<(String, Instant)>,
+    /// Sizes set by the app: the Resized event they cause is not the player's.
+    expect_size: HashMap<String, (u32, u32)>,
+    /// The square the player is resizing by its corner, when it last changed and its larger side (physical px).
+    resized: Option<(String, Instant, u32)>,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -138,7 +144,7 @@ pub fn load(app: &AppHandle) {
     with(|s| {
         s.file = file;
         s.groups = saved.groups;
-        s.size = saved.size.unwrap_or(DEFAULT_SIZE).clamp(MIN_SIZE, 160);
+        s.size = saved.size.unwrap_or(DEFAULT_SIZE).clamp(MIN_SIZE, MAX_SIZE);
         s.loaded = true;
     });
     let app = app.clone();
@@ -233,7 +239,8 @@ fn build(app: &AppHandle, label: &str, after: Option<(i32, i32)>) -> Result<(), 
         .skip_taskbar(true)
         .focused(false)
         .focusable(false)
-        .resizable(false)
+        .resizable(true)
+        .max_inner_size(MAX_SIZE as f64, MAX_SIZE as f64)
         .maximizable(false)
         .build()
         .map_err(|e| e.to_string())?;
@@ -252,6 +259,9 @@ fn build(app: &AppHandle, label: &str, after: Option<(i32, i32)>) -> Result<(), 
         s.at.insert(label.to_string(), first);
     });
     let _ = w.set_position(PhysicalPosition::new(first.0, first.1));
+    with(|s| {
+        s.expect_size.insert(label.to_string(), (side, side));
+    });
     let _ = w.set_size(PhysicalSize::new(side, side));
     crate::places::follow(app, label, &w, crate::places::Sizing::None);
     watch(app, label, &w);
@@ -262,6 +272,19 @@ fn build(app: &AppHandle, label: &str, after: Option<(i32, i32)>) -> Result<(), 
 fn watch(app: &AppHandle, label: &str, w: &WebviewWindow) {
     let (app, label) = (app.clone(), label.to_string());
     w.on_window_event(move |e| {
+        if let WindowEvent::Resized(sz) = e {
+            if sz.width == 0 || sz.height == 0 {
+                return;
+            }
+            with(|s| {
+                if s.expect_size.get(&label) == Some(&(sz.width, sz.height)) {
+                    s.expect_size.remove(&label);
+                } else {
+                    s.resized = Some((label.clone(), Instant::now(), sz.width.max(sz.height)));
+                }
+            });
+            return;
+        }
         let WindowEvent::Moved(p) = e else { return };
         let to = (p.x, p.y);
         let follow = with(|s| {
@@ -296,6 +319,21 @@ fn watch(app: &AppHandle, label: &str, w: &WebviewWindow) {
 
 /// A drag that stopped: the group snaps to a square close enough and they are linked.
 fn dropped(app: &AppHandle) {
+    // A square resized by its corner: once let go, every square takes its size (the larger side), square again.
+    let resized = with(|s| match &s.resized {
+        Some((_, t, side)) if t.elapsed() >= DROPPED => {
+            let side = *side;
+            s.resized = None;
+            Some(side)
+        }
+        _ => None,
+    });
+    if let Some(side) = resized {
+        let (scale, _) = side_px(app);
+        let size = ((side as f64 / scale).round() as u32).clamp(MIN_SIZE, MAX_SIZE);
+        apply_size(app, size);
+        let _ = app.emit("skill-square-size", size);
+    }
     let Some(label) = with(|s| match &s.dragged {
         Some((l, t)) if t.elapsed() >= DROPPED => {
             let l = l.clone();
@@ -424,19 +462,21 @@ pub fn skill_square_links() -> Vec<String> {
 /// The squares' side (logical px, Settings › Overlays): open squares resize, groups stay flush.
 #[tauri::command]
 pub fn skill_square_size(app: AppHandle, size: u32) {
-    let size = size.clamp(MIN_SIZE, 160);
+    apply_size(&app, size);
+}
+
+/// Every square to this side (logical px), saved; groups rescaled so they stay flush. Also when the side is the same:
+/// a square left uneven by its corner is made square again.
+fn apply_size(app: &AppHandle, size: u32) {
+    let app = app.clone();
+    let size = size.clamp(MIN_SIZE, MAX_SIZE);
     let old_side = side_px(&app).1 as i32;
-    let changed = with(|s| {
-        if s.size == size && s.loaded {
-            return false;
+    with(|s| {
+        if s.size != size {
+            s.size = size;
+            save(s);
         }
-        s.size = size;
-        save(s);
-        true
     });
-    if !changed {
-        return;
-    }
     let (_, new_side) = side_px(&app);
     // Each group keeps its top-left square where it is; lone squares stay put.
     let moves = with(|s| {
@@ -455,6 +495,9 @@ pub fn skill_square_size(app: AppHandle, size: u32) {
     });
     for label in open_labels(&app) {
         if let Some(w) = app.get_webview_window(&label) {
+            with(|s| {
+                s.expect_size.insert(label.clone(), (new_side, new_side));
+            });
             let _ = w.set_size(PhysicalSize::new(new_side, new_side));
         }
     }

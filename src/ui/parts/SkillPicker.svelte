@@ -41,8 +41,9 @@
       onCheckedChange={(v) => act(() => { ui.data.settings.skillOverlay = v; skillOverlay(v).catch((e) => console.warn("Skill overlay", e)); })} /></label>
   <label class={ROW}><span>Square size</span><NativeSelect value={String(ui.data.settings.skillSquareSize)} disabled={!isDesktop()}
     onchange={(e) => { const v = +e.currentTarget.value; act(() => { ui.data.settings.skillSquareSize = v; skillSquareSize(v); }); }}>
-    {#each SKILL_SQUARE_SIZES as [px, label]}<NativeSelectOption value={String(px)}>{label}</NativeSelectOption>{/each}</NativeSelect></label>
-  <div class={ROW}><span class="text-sm text-muted-foreground">Each skill is its own square: drop one next to another to link them and move them together; right-click a square to unlink it.</span>
+    {#each SKILL_SQUARE_SIZES as [px, label]}<NativeSelectOption value={String(px)}>{label}</NativeSelectOption>{/each}
+    {#if !SKILL_SQUARE_SIZES.some(([px]) => px === ui.data.settings.skillSquareSize)}<NativeSelectOption value={String(ui.data.settings.skillSquareSize)}>Custom ({ui.data.settings.skillSquareSize} px)</NativeSelectOption>{/if}</NativeSelect></label>
+  <div class={ROW}><span class="text-sm text-muted-foreground">Each skill is its own square: drop one next to another to link them and move them together; right-click a square to unlink it; drag a square's corner to resize them all.</span>
     <Button size="sm" variant="outline" disabled={!isDesktop()} onclick={() => unlinkAllSkillSquares()}>Unlink all</Button></div>
   {#if !name}
     <p class="hint">Log in to a character with the meter on: the skills you cast show up here to pick.</p>
