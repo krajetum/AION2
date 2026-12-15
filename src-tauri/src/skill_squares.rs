@@ -15,7 +15,9 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 
 pub const PREFIX: &str = "skill-";
 /// The squares' side (logical px) unless the player picked another (Settings › Overlays).
-pub const DEFAULT_SIZE: u32 = 52;
+pub const DEFAULT_SIZE: u32 = 44;
+/// The smallest side the setting offers (logical px).
+pub const MIN_SIZE: u32 = 24;
 /// Snap distance: a third of a square's side.
 const SNAP: f64 = 1.0 / 3.0;
 /// A drag counts as dropped once the window has not moved for this long.
@@ -136,7 +138,7 @@ pub fn load(app: &AppHandle) {
     with(|s| {
         s.file = file;
         s.groups = saved.groups;
-        s.size = saved.size.unwrap_or(DEFAULT_SIZE).clamp(24, 160);
+        s.size = saved.size.unwrap_or(DEFAULT_SIZE).clamp(MIN_SIZE, 160);
         s.loaded = true;
     });
     let app = app.clone();
@@ -221,6 +223,9 @@ fn build(app: &AppHandle, label: &str, after: Option<(i32, i32)>) -> Result<(), 
     let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("index.html#{label}").into()))
         .title("AION 2 Companion – Skill cooldown")
         .inner_size(side as f64 / scale, side as f64 / scale)
+        // Without a minimum of its own, Windows keeps a window at least ~136 px wide: the squares came out as
+        // 136 × 52 rectangles and the size setting changed only their height (2026-12-15).
+        .min_inner_size(MIN_SIZE as f64, MIN_SIZE as f64)
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -247,6 +252,7 @@ fn build(app: &AppHandle, label: &str, after: Option<(i32, i32)>) -> Result<(), 
         s.at.insert(label.to_string(), first);
     });
     let _ = w.set_position(PhysicalPosition::new(first.0, first.1));
+    let _ = w.set_size(PhysicalSize::new(side, side));
     crate::places::follow(app, label, &w, crate::places::Sizing::None);
     watch(app, label, &w);
     Ok(())
@@ -303,13 +309,24 @@ fn dropped(app: &AppHandle) {
     let (_, side) = side_px(app);
     let side = side as i32;
     let open = open_labels(app);
+    // Each square's real size (asked before taking the lock), the setting's where a window can't say.
+    let sizes: HashMap<String, (i32, i32)> = open
+        .iter()
+        .filter_map(|l| {
+            let sz = app.get_webview_window(l)?.outer_size().ok()?;
+            Some((l.clone(), (sz.width as i32, sz.height as i32)))
+        })
+        .collect();
     let (moves, linked) = with(|s| {
         let group = s.groups.get(&label).copied();
         let mine: Vec<String> = match group {
             Some(g) => s.groups.iter().filter(|(_, &h)| h == g).map(|(l, _)| l.clone()).filter(|l| open.contains(l)).collect(),
             None => vec![label.clone()],
         };
-        let rect = |l: &String| s.at.get(l).map(|&(x, y)| Rect { x, y, w: side, h: side });
+        let rect = |l: &String| {
+            let (w, h) = sizes.get(l).copied().unwrap_or((side, side));
+            s.at.get(l).map(|&(x, y)| Rect { x, y, w, h })
+        };
         let moving: Vec<Rect> = mine.iter().filter_map(rect).collect();
         let others: Vec<(String, Rect)> = open.iter().filter(|l| !mine.contains(l)).filter_map(|l| Some((l.clone(), rect(l)?))).collect();
         let Some((dx, dy, to)) = snap(&moving, &others, (side as f64 * SNAP).round() as i32) else {
@@ -407,7 +424,7 @@ pub fn skill_square_links() -> Vec<String> {
 /// The squares' side (logical px, Settings › Overlays): open squares resize, groups stay flush.
 #[tauri::command]
 pub fn skill_square_size(app: AppHandle, size: u32) {
-    let size = size.clamp(24, 160);
+    let size = size.clamp(MIN_SIZE, 160);
     let old_side = side_px(&app).1 as i32;
     let changed = with(|s| {
         if s.size == size && s.loaded {
