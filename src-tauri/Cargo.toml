@@ -28,3 +28,7 @@ tauri-plugin-single-instance = "2"
 aion2-meter = { path = "meter" }
 sentry = { version = "0.49.5", features = ["tracing", "logs"] }
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["registry", "std"] }
+
+# Overlays shown/hidden without activation (meter.rs `show_quiet`); 0.62 = the version Tauri's `hwnd()` uses
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }

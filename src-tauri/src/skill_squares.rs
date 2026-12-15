@@ -191,7 +191,7 @@ pub fn sync(app: &AppHandle, on: bool) {
         match app.get_webview_window(label) {
             Some(w) => {
                 if !w.is_visible().unwrap_or(true) {
-                    let _ = w.show();
+                    crate::meter::show_quiet(&w); // tao's show() takes the focus from the game
                 }
             }
             None => {
@@ -208,7 +208,7 @@ pub fn sync(app: &AppHandle, on: bool) {
 pub fn hide(app: &AppHandle) {
     for (label, w) in app.webview_windows() {
         if is_square(&label) {
-            let _ = w.hide();
+            crate::meter::hide_quiet(&w);
         }
     }
 }
