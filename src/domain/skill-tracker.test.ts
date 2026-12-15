@@ -1,0 +1,75 @@
+// Run with: npm test
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cdText, cleanSkillTracker, picksOf, FLASH_MS, justReady, MAX_SEEN, takeCasts, timeLeft, togglePick, trackerKey, type Cooldown, type SkillList } from "./skill-tracker.ts";
+
+const banner: Cooldown = { skill: 12450040, name: "Battlefield Banner", icon: "ICON_TE_SKILL_14", castMs: 10_000, cdMs: 52_250 };
+
+test("skill tracker: takeCasts adds a new skill to that character, under the lowercased name", () => {
+  const lists: Record<string, SkillList> = {};
+  assert.equal(takeCasts(lists, " Randronirk ", [banner]), true);
+  assert.equal(trackerKey(" Randronirk "), "randronirk");
+  assert.deepEqual(lists, { randronirk: { seen: { "12450040": { name: "Battlefield Banner", icon: "ICON_TE_SKILL_14", cdMs: 52_250, lastMs: 10_000 } }, picked: [] } });
+});
+
+test("skill tracker: takeCasts saves a new skill or a new cooldown, not every cast", () => {
+  const lists: Record<string, SkillList> = {};
+  takeCasts(lists, "A", [banner]);
+  assert.equal(takeCasts(lists, "A", [banner]), false);
+  assert.equal(takeCasts(lists, "A", [{ ...banner, castMs: 65_000 }]), false, "cast again, same cooldown: nothing to save");
+  assert.equal(lists.a.seen["12450040"].lastMs, 65_000, "kept in memory for the newest-first trim");
+  assert.equal(takeCasts(lists, "A", [{ ...banner, castMs: 70_000, cdMs: 50_000 }]), true);
+  assert.deepEqual(lists.a.seen["12450040"], { name: "Battlefield Banner", icon: "ICON_TE_SKILL_14", cdMs: 50_000, lastMs: 70_000 });
+  assert.equal(takeCasts(lists, "", [banner]), false);
+  assert.deepEqual(Object.keys(lists), ["a"]);
+});
+
+test("skill tracker: togglePick adds at the end and removes", () => {
+  const l: SkillList = { seen: {}, picked: [1, 2] };
+  togglePick(l, 3);
+  assert.deepEqual(l.picked, [1, 2, 3]);
+  togglePick(l, 1);
+  assert.deepEqual(l.picked, [2, 3]);
+});
+
+test("skill tracker: timeLeft is cast + cooldown − now, 0 once ready", () => {
+  assert.equal(timeLeft(banner, 10_000), 52_250);
+  assert.equal(timeLeft(banner, 60_000), 2_250);
+  assert.equal(timeLeft(banner, 62_250), 0);
+  assert.equal(timeLeft(banner, 99_000), 0);
+  assert.equal(timeLeft(undefined, 1), 0);
+});
+
+test("skill tracker: justReady only within FLASH_MS after ready", () => {
+  assert.equal(justReady(banner, 62_249), false);
+  assert.equal(justReady(banner, 62_250), true);
+  assert.equal(justReady(banner, 62_250 + FLASH_MS - 1), true);
+  assert.equal(justReady(banner, 62_250 + FLASH_MS), false);
+  assert.equal(justReady(undefined, 1), false);
+});
+
+test("skill tracker: cdText: 1:45, 59, 1", () => {
+  assert.equal(cdText(104_500), "1:45");
+  assert.equal(cdText(60_000), "1:00");
+  assert.equal(cdText(59_001), "1:00");
+  assert.equal(cdText(59_000), "59");
+  assert.equal(cdText(1), "1");
+  assert.equal(cdText(0), "");
+});
+
+test("skill tracker: cleanSkillTracker drops picks not seen and malformed entries, keeps MAX_SEEN newest", () => {
+  assert.deepEqual(cleanSkillTracker(undefined), {});
+  assert.deepEqual(cleanSkillTracker([1]), {});
+  const seen: Record<string, unknown> = { "5": { name: "X", cdMs: 1000, lastMs: 5 }, bad: { name: "Y", cdMs: 1, lastMs: 1 }, "6": { name: 3 } };
+  assert.deepEqual(cleanSkillTracker({ a: { seen, picked: [5, 6, 7, "5"] }, b: "no" }), { a: { seen: { "5": { name: "X", cdMs: 1000, lastMs: 5 } }, picked: [5] } });
+  const many = Object.fromEntries(Array.from({ length: MAX_SEEN + 5 }, (_, i) => [String(i + 1), { name: "S", cdMs: 1000, lastMs: i }]));
+  const kept = cleanSkillTracker({ a: { seen: many, picked: [1, MAX_SEEN + 5] } }).a;
+  assert.equal(Object.keys(kept.seen).length, MAX_SEEN);
+  assert.deepEqual(kept.picked, [MAX_SEEN + 5]);
+});
+
+test("skill tracker: picksOf gives the picked skills in order, with their name and icon", () => {
+  const l: SkillList = { seen: { "1": { name: "Taunt", cdMs: 1, lastMs: 1 }, "2": { name: "Banner", icon: "I", cdMs: 1, lastMs: 1 } }, picked: [2, 1, 3] };
+  assert.deepEqual(picksOf(l), [{ skill: 2, name: "Banner", icon: "I" }, { skill: 1, name: "Taunt" }]);
+  assert.deepEqual(picksOf(undefined), []);
+});

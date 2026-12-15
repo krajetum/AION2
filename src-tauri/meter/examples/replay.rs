@@ -31,6 +31,7 @@ fn main() {
         .and_then(|s| s.parse::<i64>().ok()).map_or(1_800_000_000_000, |s| s * 1000);
     let (mut last_arena, mut last_kills, mut next_update, mut last_deaths) = (String::new(), String::new(), 0i64, 0usize);
     let mut gathers = 0usize;
+    let mut seen_cd = i64::MIN;
     let (mut seen_gain, mut seen_loot, mut seen_kill) = (0i64, 0i64, 0i64);
     let mut show = |engine: &aion2_meter::engine::Engine, at: i64| {
         aion2_meter::clock::set_override(Some(at));
@@ -69,6 +70,10 @@ fn main() {
                 if g.exact { " (the node's place)" } else { " (your place)" });
         }
         gathers = u.gathers.len();
+        for c in u.cooldowns.iter().filter(|c| c.cast_ms > seen_cd) {
+            println!("[{:>7.1} s] COOLDOWN: {} ({}) {} ms", (c.cast_ms - base) as f64 / 1000.0, c.name, c.skill, c.cd_ms);
+        }
+        seen_cd = u.cooldowns.iter().map(|c| c.cast_ms).max().unwrap_or(seen_cd).max(seen_cd);
         for g in u.soul_gains.iter().filter(|g| g.at_ms > seen_gain) {
             println!("[{:>7.1} s] SOUL kind {:?} +{}", (g.at_ms - base) as f64 / 1000.0, g.kind, g.points);
         }

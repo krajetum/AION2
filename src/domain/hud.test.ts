@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyLayout, cleanName, cleanPresets, layoutOf, PRESET_COUNT } from "./hud.ts";
+import { applyLayout, cleanName, cleanPresets, HUD_OVERLAYS, layoutOf, PRESET_COUNT } from "./hud.ts";
 
-const settings = () => ({ dpsOverlay: true, eventsOverlay: false, cubePopup: true, radar: false, netOverlay: true, soulPopup: true, cubePopupSize: 1, soulPopupSize: 1 });
+const settings = () => ({ dpsOverlay: true, eventsOverlay: false, cubePopup: true, radar: false, netOverlay: true, soulPopup: true, skillOverlay: false, cubePopupSize: 1, soulPopupSize: 1 });
 
 test("a layout keeps the places, the switches and the popups' sizes", () => {
   const l = layoutOf(settings(), [["overlay", { x: 10, y: 20, w: 300, h: 200 }], ["main", { x: 0, y: 0 }]], 5);
   assert.deepEqual(l.places, [["overlay", { x: 10, y: 20, w: 300, h: 200 }]], "only overlays");
-  assert.deepEqual(l.on, { overlay: true, events: false, cube: true, radar: false, net: true, souls: true });
+  assert.deepEqual(l.on, { overlay: true, events: false, cube: true, radar: false, net: true, souls: true, skills: false });
   assert.equal(l.savedMs, 5);
 });
 
@@ -35,4 +35,8 @@ test("presets from a save: always six, names kept, broken layouts dropped", () =
   assert.equal(p[1].layout, undefined);
   assert.equal(cleanPresets(null)[5].name, "Preset 6");
   assert.equal(cleanName("x".repeat(40), 0).length, 24);
+});
+
+test("the skill cooldowns overlay is last, as in meter.rs OVERLAYS", () => {
+  assert.deepEqual(HUD_OVERLAYS.map((o) => o.label), ["overlay", "events", "cube", "radar", "net", "souls", "skills"]);
 });

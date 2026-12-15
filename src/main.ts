@@ -9,6 +9,8 @@ import { charFor, eventsFrom, SUGGEST_MS, type MeterEvent } from "./domain/trigg
 import { autoTick } from "./app/auto.ts";
 import { settleChaotic, takeMissions } from "./app/missions.ts";
 import { takeSeasonMissions } from "./app/season.ts";
+import { takeSkillCasts } from "./app/skill-tracker.ts";
+import { picksOf, trackerKey } from "./domain/skill-tracker.ts";
 import { CHAOTIC_MAP, KINA_TASK } from "./domain/missions.ts";
 import type { Task } from "./domain/types.ts";
 import { RESET_CONFIG as C } from "./config.ts";
@@ -29,6 +31,7 @@ import Overlay from "./ui/Overlay.svelte";
 import EventsOverlay from "./ui/EventsOverlay.svelte";
 import SoulsOverlay from "./ui/SoulsOverlay.svelte";
 import NetOverlay from "./ui/NetOverlay.svelte";
+import SkillsOverlay from "./ui/SkillsOverlay.svelte";
 import CubeOverlay from "./ui/CubeOverlay.svelte";
 import RadarOverlay from "./ui/RadarOverlay.svelte";
 import HudPanel from "./ui/HudPanel.svelte";
@@ -40,7 +43,7 @@ import { uploadFight } from "./app/guild.ts";
 import { crashReports } from "./infra/sentry.ts";
 import { soulsPopup } from "./infra/meter.ts";
 import { freshGains, popGains, popRows, popShowMs, progressText, soulPopupMs, type SoulPop } from "./domain/soul-pop.ts";
-import { cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
+import { cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
 import { showStatus } from "./ui/overlays.ts";
 import { fightsSnapshot, live, ui } from "./ui/state.svelte.ts";
 
@@ -53,6 +56,8 @@ const alert: Toast = (s, title, body, sound) => {
   if (kind) ui.mascotCues = [...ui.mascotCues.filter((c) => now - c.atMs < CUE_KEEP_MS), { kind, atMs: now }];
   toast(s, title, body, sound);
 };
+
+let picksFor: string | null = null; // the character whose skill picks the overlay got last
 
 async function main() {
   const data = await loadData();
@@ -81,6 +86,8 @@ async function main() {
     if (data.settings.eventsOverlay) await eventsOverlay(true).catch(() => {});
     await onNetOverlay((on) => { if (ui.data.settings.netOverlay !== on) act(() => { ui.data.settings.netOverlay = on; }); });
     if (data.settings.netOverlay) await netOverlay(true).catch(() => {});
+    await onSkillOverlay((on) => { if (ui.data.settings.skillOverlay !== on) act(() => { ui.data.settings.skillOverlay = on; }); });
+    if (data.settings.skillOverlay) await skillOverlay(true).catch(() => {});
     await meterCubeCodes(data.map.cubeCodes).catch(() => {});
     await meterItemCodes(data.crafting.items).catch(() => {});
     if (data.settings.cubePopup) await cubePopup(true, data.settings.cubePopupSize).catch(() => {});
@@ -125,6 +132,13 @@ async function main() {
       live.track = { ...sampleTrack(track, latest.fight) };
       autoTrack(eventsFrom(last, latest, Date.now()), latest);
       gameMissions(latest);
+      // The skill tracker: every skill the character played cast (app/skill-tracker.ts), saved only when one is new or its cooldown changed.
+      if (!latest.demo && takeSkillCasts(ui.data, latest.profile?.name, latest.cooldowns)) save();
+      // Another character in game: the overlay shows its picks (also sent by the Settings picker on each tick).
+      if (!latest.demo && (latest.profile?.name ?? "") !== picksFor) {
+        picksFor = latest.profile?.name ?? "";
+        sendSkillPicks(picksOf(ui.data.skillTracker[trackerKey(picksFor)])).catch(() => {});
+      }
       chaoticClock(latest);
       // Entering the game or another character: the shared redeem codes still to use, and who gets the rewards.
       if (!latest.demo) remindCodes(latest.profile?.name);
@@ -313,5 +327,5 @@ function hudPanel() {
   mount(HudPanel, { target: app });
 }
 
-const page = { "#overlay": Overlay, "#events": EventsOverlay, "#cube": CubeOverlay, "#radar": RadarOverlay, "#net": NetOverlay, "#souls": SoulsOverlay }[location.hash];
+const page = { "#overlay": Overlay, "#events": EventsOverlay, "#cube": CubeOverlay, "#radar": RadarOverlay, "#net": NetOverlay, "#souls": SoulsOverlay, "#skills": SkillsOverlay }[location.hash];
 (location.hash === "#hud" ? Promise.resolve(hudPanel()) : page ? Promise.resolve(overlay(page)) : main()).catch((e) => { app.textContent = "Startup error: " + e; console.error(e); });

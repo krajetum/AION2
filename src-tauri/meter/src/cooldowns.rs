@@ -1,0 +1,170 @@
+//! Your skills' cooldowns (companion code), for the skill tracker overlay. From the packet recording of 2026-12-15 14:14
+//! (a Templar, one cast of each skill, the cooldowns read off the tooltips):
+//!
+//! ```text
+//! <len> 02 38 <actor varint> 00 <skill u32> <seq u8> <flags u8> … <cooldown ms varint>   a skill cast, by anyone in view
+//! <len> 11 56 …                                                                          entering the world (`currencies.rs`)
+//! ```
+//!
+//! - The cast's last field is the cooldown in ms with the player's reduction: Battlefield Banner 52,250 (tooltip 53 s),
+//!   Noble Armor 104,500 ("2 min"), Taunt 21,750 (22 s), Vicious Strike 0 (no cooldown). Other players' casts carry
+//!   theirs too (Rushing Smash 14,450); only yours are kept.
+//! - Your entity id changes on every map load, so the casts stay across them; entering the world (login, character
+//!   select) clears them.
+
+use parking_lot::Mutex;
+use serde::Serialize;
+use std::collections::HashMap;
+
+use crate::capture::stream_processor::read_varint;
+
+/// Longer than any cooldown: a value past it is not one.
+const MAX_CD_MS: u32 = 3_600_000;
+
+#[derive(Debug, Clone, Copy, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Cast {
+    pub skill: u32,
+    pub cast_ms: i64,
+    pub cd_ms: u32,
+}
+
+#[derive(Default)]
+struct State {
+    last: HashMap<u32, Cast>,
+}
+
+static STATE: Mutex<Option<State>> = Mutex::new(None);
+
+fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
+    f(STATE.lock().get_or_insert_with(State::default))
+}
+
+/// Each skill's last cast with a cooldown, by skill id.
+pub fn snapshot() -> Vec<Cast> {
+    let mut v: Vec<Cast> = with(|s| s.last.values().copied().collect());
+    v.sort_by_key(|c| c.skill);
+    v
+}
+
+pub fn observe(frame: &[u8], me: i32, now_ms: i64) {
+    with(|s| read(s, frame, me, now_ms));
+}
+
+fn read(s: &mut State, frame: &[u8], me: i32, now_ms: i64) {
+    let len = read_varint(frame, 0);
+    if len.length <= 0 {
+        return;
+    }
+    let body = len.length as usize + 2;
+    match frame.get(body - 2..body) {
+        Some([0x11, 0x56]) => s.last.clear(),
+        Some([0x02, 0x38]) if me != 0 => {
+            if let Some((actor, skill, cd_ms)) = parse_cast(frame) {
+                if actor == me && (1..=MAX_CD_MS).contains(&cd_ms) {
+                    s.last.insert(skill, Cast { skill, cast_ms: now_ms, cd_ms });
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `<len> 02 38 <actor varint> 00 <skill u32> …` ending with the cooldown as a varint: (actor, skill, cooldown ms).
+fn parse_cast(frame: &[u8]) -> Option<(i32, u32, u32)> {
+    let len = read_varint(frame, 0);
+    if len.length <= 0 {
+        return None;
+    }
+    let body = len.length as usize + 2;
+    if frame.get(body - 2..body)? != [0x02, 0x38] {
+        return None;
+    }
+    let actor = read_varint(frame, body);
+    if actor.length <= 0 {
+        return None;
+    }
+    let at = body + actor.length as usize + 1;
+    let skill = u32::from_le_bytes(frame.get(at..at + 4)?.try_into().ok()?);
+    // The trailing varint: the last byte has no continuation bit, the ones before it (at most 4) have it.
+    let end = frame.len();
+    if end <= at + 6 || *frame.last()? & 0x80 != 0 {
+        return None;
+    }
+    let mut start = end - 1;
+    while start > at + 6 && end - start < 5 && frame[start - 1] & 0x80 != 0 {
+        start -= 1;
+    }
+    // Every cast seen ends `… 01 <cooldown>`: anything else could merge another field's last byte into the cooldown.
+    if frame[start - 1] != 0x01 {
+        return None;
+    }
+    let cd = read_varint(frame, start);
+    if cd.length <= 0 || start + cd.length as usize != end || cd.value < 0 {
+        return None;
+    }
+    Some((actor.value, skill, cd.value as u32))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hex(s: &str) -> Vec<u8> {
+        (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
+    }
+
+    // The recording of 2026-12-15 14:14: you = `d3 20` (4179) until the map load, another player = `a7 17` (2983).
+    const ME: i32 = 4179;
+    const BANNER: &str = "1b0238d32000f8f8bd000f00d3206a760e43bb72019a9803";
+    const NOBLE_ARMOR: &str = "1b0238d32000989dba001000d320172e1643bb7201b4b006";
+    const TAUNT: &str = "280238d32000e8efb8001102d191020df6f84294a699c7261204c800ed0d47bb7201f6a901";
+    const VICIOUS_STRIKE: &str = "260238d320006443b7000b02d191021c330f4394a699c7261204c800ed0d47bb720100";
+    const OTHER_RUSHING_SMASH: &str = "270238a71700100814017002d191027ed26b4294a699c7261204c800ed0d47a85a01f270";
+    const ENTER_WORLD: &str = "0b11560000000000";
+
+    fn feed(s: &mut State, frame: &str, me: i32, at: i64) {
+        read(s, &hex(frame), me, at);
+    }
+
+    #[test]
+    fn reads_your_casts_cooldown() {
+        let mut s = State::default();
+        feed(&mut s, BANNER, ME, 10_435);
+        feed(&mut s, NOBLE_ARMOR, ME, 42_896);
+        feed(&mut s, TAUNT, ME, 91_300);
+        let mut got: Vec<Cast> = s.last.values().copied().collect();
+        got.sort_by_key(|c| c.skill);
+        assert_eq!(
+            got,
+            vec![
+                Cast { skill: 12120040, cast_ms: 91_300, cd_ms: 21_750 },
+                Cast { skill: 12230040, cast_ms: 42_896, cd_ms: 104_500 },
+                Cast { skill: 12450040, cast_ms: 10_435, cd_ms: 52_250 },
+            ]
+        );
+    }
+
+    #[test]
+    fn ignores_others_and_no_cooldown() {
+        let mut s = State::default();
+        feed(&mut s, VICIOUS_STRIKE, ME, 6_410);
+        feed(&mut s, OTHER_RUSHING_SMASH, ME, 124_330);
+        feed(&mut s, BANNER, 0, 10_435); // you not known yet
+        assert!(s.last.is_empty());
+        assert_eq!(parse_cast(&hex(OTHER_RUSHING_SMASH)), Some((2983, 18090000, 14_450)));
+        // The field before the cooldown ends in `01`: a frame where it doesn't is not read (a byte ≥ 0x80 there
+        // would be taken as part of the cooldown).
+        assert_eq!(parse_cast(&hex("1b0238d32000f8f8bd000f00d3206a760e43bb72819a9803")), None);
+    }
+
+    #[test]
+    fn kept_across_map_loads_cleared_on_entering_world() {
+        let mut s = State::default();
+        feed(&mut s, BANNER, ME, 10_435);
+        feed(&mut s, NOBLE_ARMOR, 9_999, 42_896); // after a map load you have another id: not yours any more
+        assert_eq!(s.last.len(), 1);
+        feed(&mut s, ENTER_WORLD, ME, 50_000);
+        assert!(s.last.is_empty());
+    }
+}

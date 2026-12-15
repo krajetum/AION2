@@ -61,6 +61,7 @@ export interface Settings {
   cubePopup: boolean;         // small always-on-top popup while a hidden cube is in view
   cubePopupSize: number;      // its scale, 1 = 260 × 96 px
   netOverlay: boolean;        // small always-on-top window with the ping and packet loss
+  skillOverlay: boolean;      // small always-on-top window with the picked skills' cooldowns (src/domain/skill-tracker.ts)
   soulPopupSize: number;      // the popup's size, 1 = M (SOUL_POPUP_SIZES)
   soulPopupSeconds: number;   // how long the popup stays after the last gain (SOUL_POPUP_SECONDS)
   soulPopup: boolean;         // a few seconds over the game when a kill gives soul points to a pet still needed, or a shard drops (combo)
@@ -114,6 +115,7 @@ export interface AppData {
   bosses: BossTimer[];                // field bosses from the maps last opened in game (src/domain/bosses.ts)
   bossAlerts: Record<string, BossAlert>; // world-map boss id → its respawn alert
   bis: import("./bis.ts").BisTable;      // the player's own best-in-slot lists (class → slot → lines), over the bundled ones
+  skillTracker: Record<string, import("./skill-tracker.ts").SkillList>; // skill tracker: skills seen and picked, by character name lowercased
   keptLines: import("./keep.ts").KeptLines; // Players › Upgrades: lines the player keeps, per character and slot (src/domain/keep.ts)
   bossDefaulted: number[];               // bosses already armed once by default (BOSS_CHANNELS `armed`): not again after the player turns one off
   bossNames: Record<string, string>;     // world-map boss id → the player's name for a boss the game data doesn't name

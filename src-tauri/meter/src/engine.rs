@@ -105,6 +105,8 @@ pub struct Update {
     /// When enemy players died in the last 10 minutes: a kill your party made gives you Abyss Points too, though you
     /// never hit them (AP today, `src/domain/wallet.ts`).
     pub pvp_deaths: Vec<i64>,
+    /// Each of your skills' last cast with its cooldown (`cooldowns.rs`), with the skill's name and icon.
+    pub cooldowns: Vec<crate::snapshot::Cooldown>,
 }
 
 /// A field boss as the map the player opened shows it (`capture::boss_map`).
@@ -192,6 +194,7 @@ struct BossDetails {
 pub struct Engine {
     storage: Arc<DataStorage>,
     npcs: Arc<NpcLookup>,
+    skills: Arc<SkillLookup>,
     calc: Mutex<DpsCalculator>,
     /// (boss_maps_since count, the timers it gave)
     bosses: Mutex<(u64, Vec<BossTimer>)>,
@@ -238,7 +241,7 @@ impl Engine {
             (None, Some(platform::pcap::MISSING_HELP.to_string()))
         };
 
-        let mut dispatcher = CaptureDispatcher::new(storage.clone(), skills, npcs.clone(), ports.clone(), ping.clone());
+        let mut dispatcher = CaptureDispatcher::new(storage.clone(), skills.clone(), npcs.clone(), ports.clone(), ping.clone());
         dispatcher.set_dot_skill_ids(dot_skill_ids());
         dispatcher.use_suspend_flag(paused.clone());
         std::thread::Builder::new()
@@ -252,6 +255,7 @@ impl Engine {
         Arc::new(Self {
             storage,
             npcs,
+            skills,
             calc: Mutex::new(calc),
             bosses: Mutex::new((0, Vec::new())),
             arena: Mutex::new(ArenaWatch::default()),
@@ -274,11 +278,12 @@ impl Engine {
         let storage = new_storage();
         let ping = Arc::new(PingTracker::new());
         let calc = DpsCalculator::new(storage.clone(), skills.clone(), npcs.clone(), ping.clone());
-        let mut processor = crate::capture::stream_processor::StreamProcessor::new(storage.clone(), skills, npcs.clone());
+        let mut processor = crate::capture::stream_processor::StreamProcessor::new(storage.clone(), skills.clone(), npcs.clone());
         processor.set_dot_skill_ids(dot_skill_ids());
         let engine = Arc::new(Self {
             storage,
             npcs,
+            skills,
             calc: Mutex::new(calc),
             bosses: Mutex::new((0, Vec::new())),
             arena: Mutex::new(ArenaWatch::default()),
@@ -475,6 +480,16 @@ impl Engine {
             travel: crate::position::travel(),
             cubes: crate::cubes::snapshot(),
             gathers: crate::gather::snapshot(),
+            cooldowns: crate::cooldowns::snapshot()
+                .into_iter()
+                .map(|c| crate::snapshot::Cooldown {
+                    skill: c.skill,
+                    name: self.skills.lookup_skill_name(c.skill as i32),
+                    icon: crate::snapshot::skill_icon(c.skill as i32),
+                    cast_ms: c.cast_ms,
+                    cd_ms: c.cd_ms,
+                })
+                .collect(),
             souls: crate::souls::snapshot()
                 .into_iter()
                 .map(|kill| {
