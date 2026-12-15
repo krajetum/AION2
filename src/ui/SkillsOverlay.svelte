@@ -10,6 +10,8 @@
   let picks = $state<SeenPick[]>([]);
   let casts = $state<Cooldown[]>([]);
   let now = $state(Date.now());
+  let height = $state(56); // the window's: the time left is about 2/5 of an icon's height
+  const fontPx = $derived(Math.max(10, Math.round((height - 6) * 0.38)));
   $effect(() => onMeter((u) => { casts = u.cooldowns ?? []; }));
   $effect(() => {
     let off: (() => void) | undefined;
@@ -26,13 +28,15 @@
   }));
 </script>
 
+<svelte:window bind:innerHeight={height} />
+
 <div class="skills-ov flex h-screen items-center gap-[4%] overflow-hidden p-[3px] select-none" data-tauri-drag-region>
   {#each rows as s (s.skill)}
     <div class="skill-cd relative aspect-square h-full flex-none overflow-hidden rounded-md border border-border/70 bg-secondary" class:cooling={s.left > 0} class:flash={s.ready}
       title={s.name} data-tauri-drag-region>
       {#if s.icon}<img class="size-full object-cover" src={skillIconUrl(s.icon)} alt={s.name} draggable="false" data-tauri-drag-region>
       {:else}<span class="grid size-full place-items-center text-[10px] leading-tight text-muted-foreground" data-tauri-drag-region>{s.name}</span>{/if}
-      {#if s.left > 0}<span class="absolute inset-0 grid place-items-center font-semibold tabular-nums text-white" data-tauri-drag-region>{cdText(s.left)}</span>{/if}
+      {#if s.left > 0}<span class="absolute inset-0 grid place-items-center font-semibold tabular-nums text-white" style:font-size="{fontPx}px" data-tauri-drag-region>{cdText(s.left)}</span>{/if}
     </div>
   {/each}
 </div>
