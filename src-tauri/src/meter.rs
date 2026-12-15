@@ -17,13 +17,14 @@ const EVENTS: &str = "events";
 const CUBE: &str = "cube";
 const RADAR: &str = "radar";
 const NET: &str = "net";
+const SKILLS: &str = "skills";
 const SOULS: &str = "souls";
 /// The "Edit overlays" panel (like the game's Edit HUD): every overlay that is on shows with a frame to drag and resize.
 const HUD: &str = "hud";
 /// Updates between two checks of the windows against what should show (5 × 200 ms).
 const RECHECK_EVERY: u32 = 5;
 /// The overlay windows, in the panel's order.
-pub const OVERLAYS: [&str; 6] = [OVERLAY, EVENTS, CUBE, RADAR, NET, SOULS];
+pub const OVERLAYS: [&str; 7] = [OVERLAY, EVENTS, CUBE, RADAR, NET, SOULS, SKILLS];
 
 /// Seconds without damage, healing or damage taken before the fight resets (and the overlay hides).
 const DEFAULT_IDLE_SECS: u32 = 15;
@@ -52,6 +53,9 @@ struct Auto {
     radar: bool,
     /// The small ping and packet loss overlay is on.
     net: bool,
+    /// The skill cooldowns overlay is on, and the picks it shows (the app's `SeenPick[]`, for a window just made).
+    skills: bool,
+    skill_picks: Option<serde_json::Value>,
     /// The soul points popup is on (`souls_popup`), and up until this time (ms): the last gain + its few seconds.
     souls: bool,
     souls_until: i64,
@@ -82,7 +86,7 @@ impl Auto {
     fn visible(&self) -> Visible {
         let front = self.front || !self.follow_game;
         if self.edit {
-            return Visible { dps: self.overlay, events: self.events, cube: self.cube, radar: self.radar, net: self.net, souls: self.souls };
+            return Visible { dps: self.overlay, events: self.events, cube: self.cube, radar: self.radar, net: self.net, souls: self.souls, skills: self.skills };
         }
         Visible {
             dps: self.overlay && self.wanted && front,
@@ -91,10 +95,11 @@ impl Auto {
             radar: self.radar && self.cube_near && front,
             net: self.net && front,
             souls: self.souls && self.souls_near && front,
+            skills: self.skills && front,
         }
     }
     fn any(&self) -> bool {
-        self.overlay || self.events || self.cube || self.radar || self.net || self.souls
+        self.overlay || self.events || self.cube || self.radar || self.net || self.souls || self.skills
     }
 }
 
@@ -106,6 +111,7 @@ struct Visible {
     radar: bool,
     net: bool,
     souls: bool,
+    skills: bool,
 }
 
 impl Default for MeterState {
@@ -122,6 +128,8 @@ impl Default for MeterState {
                 cube_scale: 1.0,
                 radar: false,
                 net: false,
+                skills: false,
+                skill_picks: None,
                 souls: false,
                 souls_until: 0,
                 souls_near: false,
@@ -272,7 +280,7 @@ fn start(app: AppHandle) -> Update {
                 checks = (checks + 1) % RECHECK_EVERY;
                 if Some(want) != shown || checks == 0 {
                     let check = Some(want) == shown;
-                    for (label, on) in [(OVERLAY, want.dps), (EVENTS, want.events), (CUBE, want.cube), (RADAR, want.radar), (NET, want.net), (SOULS, want.souls)] {
+                    for (label, on) in [(OVERLAY, want.dps), (EVENTS, want.events), (CUBE, want.cube), (RADAR, want.radar), (NET, want.net), (SOULS, want.souls), (SKILLS, want.skills)] {
                         if !check {
                             set_visible(&app, label, on);
                         } else if let Some(w) = app.get_webview_window(label) {
@@ -494,6 +502,35 @@ pub async fn net_overlay(app: AppHandle, show: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// The skill cooldowns overlay on or off (it hides with the others while another window is in front).
+#[tauri::command]
+pub async fn skill_overlay(app: AppHandle, show: bool) -> Result<(), String> {
+    if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
+        a.skills = show;
+    }
+    // The main window saves the switch, also when it is turned off from the overlay itself.
+    let _ = app.emit("skill-overlay", show);
+    if !show {
+        close(&app, SKILLS);
+    }
+    Ok(())
+}
+
+/// The skills the overlay shows (the app's picks for the character played, in order): kept for a window made later
+/// (`skill_picks_state`), sent to an open one as `skill-picks`.
+#[tauri::command]
+pub fn skill_picks(app: AppHandle, picks: serde_json::Value) {
+    if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
+        a.skill_picks = Some(picks.clone());
+    }
+    let _ = app.emit("skill-picks", picks);
+}
+
+#[tauri::command]
+pub fn skill_picks_state(app: AppHandle) -> Option<serde_json::Value> {
+    app.state::<MeterState>().auto.lock().ok()?.skill_picks.clone()
+}
+
 /// The soul points popup: `on` = the switch (Settings), `scale` = its size; `pop` = the app's combo
 /// (`domain/soul-pop.ts` `SoulPop`), shown until `until_ms` (wall clock, ms). The window is made hidden as soon as the
 /// switch is on, so it is loaded when the first gain comes (made then, it showed for a moment only); a window made
@@ -637,7 +674,7 @@ fn set_visible(app: &AppHandle, label: &str, on: bool) {
 pub fn sized_by_hand(label: &str) -> crate::places::Sizing {
     use crate::places::Sizing;
     match label {
-        OVERLAY | RADAR | NET => Sizing::Both,
+        OVERLAY | RADAR | NET | SKILLS => Sizing::Both,
         EVENTS => Sizing::Width,
         _ => Sizing::None,
     }
@@ -671,6 +708,8 @@ fn build(app: &AppHandle, label: &str) -> Result<(), String> {
         ("AION 2 Companion – Events", 300.0, 230.0, 200.0, 80.0)
     } else if label == NET {
         ("AION 2 Companion – Network", 150.0, 34.0, 110.0, 28.0)
+    } else if label == SKILLS {
+        ("AION 2 Companion – Skill cooldowns", 260.0, 56.0, 60.0, 32.0)
     } else if label == RADAR {
         ("AION 2 Companion – Radar", 220.0, 220.0, 120.0, 120.0)
     } else if label == SOULS {
@@ -721,6 +760,8 @@ mod tests {
             cube_scale: 1.0,
             radar: false,
             net: false,
+            skills: false,
+            skill_picks: None,
             souls: false,
             souls_until: 0,
             souls_near: false,
@@ -738,11 +779,23 @@ mod tests {
     }
 
     #[test]
+    fn the_skill_cooldowns_overlay_follows_the_game() {
+        let mut a = auto(15);
+        a.overlay = false;
+        a.skills = true;
+        assert!(a.visible().skills && a.any());
+        a.front = false;
+        assert!(!a.visible().skills, "hidden while another window is in front");
+        a.edit = true;
+        assert!(a.visible().skills, "shown while editing the overlays");
+    }
+
+    #[test]
     fn overlays_hide_when_the_game_is_not_in_front() {
         let mut a = auto(15);
         a.wanted = true;
         a.events = true;
-        let v = |dps, events, cube, radar| Visible { dps, events, cube, radar, net: false, souls: false };
+        let v = |dps, events, cube, radar| Visible { dps, events, cube, radar, net: false, souls: false, skills: false };
         a.cube = true;
         a.radar = true;
         assert_eq!(a.visible(), v(true, true, false, false), "the cube popup and the radar wait for a cube");
