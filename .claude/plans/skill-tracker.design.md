@@ -132,7 +132,7 @@ export interface SeenPick { skill: number; name: string; icon?: string }
 - [x] **T3.1** Rust window `skills` (last in `OVERLAYS`) + commands `skill_overlay`, `skill_picks`, `skill_picks_state` + follow-game visibility + `sized_by_hand` + `skill-overlay` emit — files: `src-tauri/src/meter.rs`, `lib.rs` (commands), `src-tauri/capabilities/default.json` — proves: `cargo build`, `cargo test` (meter.rs tests with the new `Visible` field)
 - [x] **T3.2** infra + demo cooldowns + `main.ts` route `#skills`, startup switch, `onSkillOverlay`, picks sent on change and on character change; `hud.ts` entry (last) + test — files: `src/infra/meter.ts`, `src/main.ts`, `src/domain/hud.ts` (+ test), `src/ui/hud.ts`, `src/ui/skill-tracker.ts` — proves: `npm test`, `tsc`
 - [x] **T3.3** `SkillsOverlay.svelte` — files: `src/ui/SkillsOverlay.svelte`, `src/app.css` (flash keyframes) — proves: browser pane on `#skills`
-- [ ] **T3.4** `SkillPicker.svelte` in Settings › Overlays — files: `src/ui/parts/SkillPicker.svelte`, `src/ui/pages/Settings.svelte` — proves: browser pane, `npm run check`
+- [x] **T3.4** `SkillPicker.svelte` in Settings › Overlays — files: `src/ui/parts/SkillPicker.svelte`, `src/ui/pages/Settings.svelte` — proves: browser pane, `npm run check`
 
 ## Risks
 - The trailing varint is not the cooldown for some skill kinds (charges, toggles) → the player checks in game (plan decision); D2 covers resets/charges.
