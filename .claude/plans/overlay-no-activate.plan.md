@@ -1,6 +1,6 @@
 # Overlays appear without taking the focus from the game
 
-Status: designed · Type: bug · Planned: 2026-12-15 · Design: overlay-no-activate.design.md
+Status: built · Type: bug · Planned: 2026-12-15 · Design: overlay-no-activate.design.md
 
 ## Problem
 When the DPS overlay (or any other overlay) appears while the game is in full screen, the game loses the focus as if
@@ -39,7 +39,7 @@ Scope: only this fix; the performance findings of the same analysis are not part
 ## Features to implement
 Ordered: implement top to bottom.
 
-- [ ] **F1. Show and hide overlays without activating them** (S) — on Windows `set_visible` shows an overlay with
+- [x] **F1. Show and hide overlays without activating them** (S) — on Windows `set_visible` shows an overlay with
   `SetWindowPos(hwnd, HWND_TOPMOST, … SWP_SHOWWINDOW | SWP_NOACTIVATE)` and hides it with `ShowWindowAsync(hwnd, SW_HIDE)` instead of tao's `show()` / `hide()`;
   elsewhere it keeps `show()` / `hide()`.
   - Acceptance (EARS):

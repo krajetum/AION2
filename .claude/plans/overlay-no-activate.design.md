@@ -1,6 +1,6 @@
 # Overlays appear without taking the focus from the game: design
 
-Status: building · Plan: overlay-no-activate.plan.md · Designed: 2026-12-15
+Status: built · Plan: overlay-no-activate.plan.md · Designed: 2026-12-15
 
 ## Overview
 `set_visible` (`src-tauri/src/meter.rs:612`) stops using tao's `show()` / `hide()` for overlay windows on Windows. It shows
