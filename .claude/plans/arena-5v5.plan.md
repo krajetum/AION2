@@ -1,6 +1,6 @@
 # 5v5 arenas missing from the PvP Log
 
-Status: waiting for a recording · Type: bug · Planned: 2026-12-15
+Status: closed (fixed by krajetum, the player 2026-12-15) · Type: bug · Planned: 2026-12-15
 
 ## Problem
 After a 5v5 arena nothing appears in the PvP Log's Arena history (the player, 2026-12-15). It worked on 2026-10-27 (the test
