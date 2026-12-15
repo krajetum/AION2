@@ -31,7 +31,7 @@ import Overlay from "./ui/Overlay.svelte";
 import EventsOverlay from "./ui/EventsOverlay.svelte";
 import SoulsOverlay from "./ui/SoulsOverlay.svelte";
 import NetOverlay from "./ui/NetOverlay.svelte";
-import SkillsOverlay from "./ui/SkillsOverlay.svelte";
+import SkillSquare from "./ui/SkillSquare.svelte";
 import CubeOverlay from "./ui/CubeOverlay.svelte";
 import RadarOverlay from "./ui/RadarOverlay.svelte";
 import HudPanel from "./ui/HudPanel.svelte";
@@ -43,7 +43,7 @@ import { uploadFight } from "./app/guild.ts";
 import { crashReports } from "./infra/sentry.ts";
 import { soulsPopup } from "./infra/meter.ts";
 import { freshGains, popGains, popRows, popShowMs, progressText, soulPopupMs, type SoulPop } from "./domain/soul-pop.ts";
-import { cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
+import { cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
 import { showStatus } from "./ui/overlays.ts";
 import { fightsSnapshot, live, ui } from "./ui/state.svelte.ts";
 
@@ -87,6 +87,7 @@ async function main() {
     await onNetOverlay((on) => { if (ui.data.settings.netOverlay !== on) act(() => { ui.data.settings.netOverlay = on; }); });
     if (data.settings.netOverlay) await netOverlay(true).catch(() => {});
     await onSkillOverlay((on) => { if (ui.data.settings.skillOverlay !== on) act(() => { ui.data.settings.skillOverlay = on; }); });
+    await skillSquareSize(data.settings.skillSquareSize).catch(() => {});
     if (data.settings.skillOverlay) await skillOverlay(true).catch(() => {});
     await meterCubeCodes(data.map.cubeCodes).catch(() => {});
     await meterItemCodes(data.crafting.items).catch(() => {});
@@ -319,6 +320,16 @@ function followTheme() {
   addEventListener("storage", (e) => { if (e.key === "aion2-theme") apply(); });
 }
 
+// One skill square of the cooldowns overlay (index.html#skill-<base>): no edit frame (too small; it marks itself).
+function skillSquare() {
+  document.documentElement.classList.add("overlay");
+  document.body.classList.add("overlay");
+  app.textContent = "";
+  mount(SkillSquare, { target: app, props: { label: location.hash.slice(1) } });
+  onOpacity((o) => document.documentElement.style.setProperty("--ov-alpha", `${o}%`));
+  followTheme();
+}
+
 // The "Edit overlays" panel: its own card on a transparent window.
 function hudPanel() {
   for (const el of [document.documentElement, document.body]) el.style.background = "transparent";
@@ -327,5 +338,5 @@ function hudPanel() {
   mount(HudPanel, { target: app });
 }
 
-const page = { "#overlay": Overlay, "#events": EventsOverlay, "#cube": CubeOverlay, "#radar": RadarOverlay, "#net": NetOverlay, "#souls": SoulsOverlay, "#skills": SkillsOverlay }[location.hash];
-(location.hash === "#hud" ? Promise.resolve(hudPanel()) : page ? Promise.resolve(overlay(page)) : main()).catch((e) => { app.textContent = "Startup error: " + e; console.error(e); });
+const page = { "#overlay": Overlay, "#events": EventsOverlay, "#cube": CubeOverlay, "#radar": RadarOverlay, "#net": NetOverlay, "#souls": SoulsOverlay }[location.hash];
+(location.hash === "#hud" ? Promise.resolve(hudPanel()) : /^#skill-\d+$/.test(location.hash) ? Promise.resolve(skillSquare()) : page ? Promise.resolve(overlay(page)) : main()).catch((e) => { app.textContent = "Startup error: " + e; console.error(e); });

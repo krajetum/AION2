@@ -11,6 +11,11 @@
 //!   theirs too (Rushing Smash 14,450); only yours are kept.
 //! - Your entity id changes on every map load, so the casts stay across them; entering the world (login, character
 //!   select) clears them.
+//! - `<len> 47 38 <n u8> n × (<skill u32> <time left ms varint>)`: the game's word on how long your skill still cools down,
+//!   sent when something changes it (recording of 2026-12-15 19:4x, Templar: Warding Strike cast with 21,750 ms, then
+//!   after each basic attack hit 18,600 → 16,200 → … → 1,900 → 0, ready 4.2 s after the cast instead of 21.75 s).
+//!   The skill comes without its specializations (12350000 for a cast of 12350140): it applies to the newest cast of
+//!   that skill under any spec, whose cast time is moved so that it is ready `left` ms from now (its full cooldown kept).
 
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -59,6 +64,15 @@ fn read(s: &mut State, frame: &[u8], me: i32, now_ms: i64) {
     let body = len.length as usize + 2;
     match frame.get(body - 2..body) {
         Some([0x11, 0x56]) => s.last.clear(),
+        Some([0x47, 0x38]) => {
+            for (skill, left) in parse_left(frame).unwrap_or_default() {
+                let base = skill_base(skill);
+                let newest = s.last.values_mut().filter(|c| skill_base(c.skill) == base).max_by_key(|c| c.cast_ms);
+                if let Some(c) = newest {
+                    c.cast_ms = now_ms + left as i64 - c.cd_ms as i64;
+                }
+            }
+        }
         Some([0x02, 0x38]) if me != 0 => {
             if let Some((actor, skill, cd_ms)) = parse_cast(frame) {
                 if actor == me && (1..=MAX_CD_MS).contains(&cd_ms) {
@@ -68,6 +82,37 @@ fn read(s: &mut State, frame: &[u8], me: i32, now_ms: i64) {
         }
         _ => {}
     }
+}
+
+/// A class skill's id without its specializations (`12350140` → 1235), as `skillBase` in `src/domain/skill-tracker.ts`.
+pub fn skill_base(id: u32) -> u32 {
+    if (11_000_000..20_000_000).contains(&id) {
+        id / 10_000
+    } else {
+        id
+    }
+}
+
+/// `<len> 47 38 <n> n × (<skill u32> <time left ms varint>)`: each skill's time left; None unless the frame ends there.
+fn parse_left(frame: &[u8]) -> Option<Vec<(u32, u32)>> {
+    let len = read_varint(frame, 0);
+    if len.length <= 0 {
+        return None;
+    }
+    let mut at = len.length as usize + 2;
+    let n = *frame.get(at)? as usize;
+    at += 1;
+    let mut out = Vec::with_capacity(n);
+    for _ in 0..n {
+        let skill = u32::from_le_bytes(frame.get(at..at + 4)?.try_into().ok()?);
+        let left = read_varint(frame, at + 4);
+        if left.length <= 0 || left.value < 0 || left.value as u32 > MAX_CD_MS {
+            return None;
+        }
+        at += 4 + left.length as usize;
+        out.push((skill, left.value as u32));
+    }
+    (at == frame.len() && n > 0).then_some(out)
 }
 
 /// `<len> 02 38 <actor varint> 00 <skill u32> …` ending with the cooldown as a varint: (actor, skill, cooldown ms).
@@ -156,6 +201,53 @@ mod tests {
         // The field before the cooldown ends in `01`: a frame where it doesn't is not read (a byte ≥ 0x80 there
         // would be taken as part of the cooldown).
         assert_eq!(parse_cast(&hex("1b0238d32000f8f8bd000f00d3206a760e43bb72819a9803")), None);
+    }
+
+    // The recording of 2026-12-15 19:4x: you = `b8 3d` (7864). Warding Strike (12350140) cast with 21,750 ms; the game's
+    // time left for 12350000 after the basic attack hits that follow.
+    const ME2: i32 = 7864;
+    const WARDING: &str = "280238b83d00bc72bc00a1028c9401bdb82543095c9ac74baf04c87cef0d47a37a01f6a901";
+    const LEFT_18600: &str = "0e4738013072bc00a89101";
+    const LEFT_1900: &str = "0d4738013072bc00ec0e";
+    const LEFT_0: &str = "0c4738013072bc0000";
+
+    #[test]
+    fn the_games_time_left_moves_the_cast() {
+        assert_eq!(parse_left(&hex(LEFT_18600)), Some(vec![(12350000, 18_600)]));
+        assert_eq!(parse_left(&hex(LEFT_0)), Some(vec![(12350000, 0)]));
+        assert_eq!(parse_left(&hex("0e4738013072bc00a891")), None, "cut short");
+        let mut s = State::default();
+        feed(&mut s, WARDING, ME2, 2_637);
+        assert_eq!(s.last[&12350140].cd_ms, 21_750);
+        feed(&mut s, LEFT_18600, ME2, 3_721);
+        let c = s.last[&12350140];
+        assert_eq!((c.cast_ms + c.cd_ms as i64, c.cd_ms), (3_721 + 18_600, 21_750), "ready 18.6 s from now, full cooldown kept");
+        feed(&mut s, LEFT_1900, ME2, 6_434);
+        assert_eq!(s.last[&12350140].cast_ms + 21_750, 6_434 + 1_900);
+        feed(&mut s, LEFT_0, ME2, 6_868);
+        assert_eq!(s.last[&12350140].cast_ms + 21_750, 6_868, "ready now");
+        // A skill never cast (the meter started during its cooldown) is not made up.
+        let mut t = State::default();
+        feed(&mut t, LEFT_18600, ME2, 3_721);
+        assert!(t.last.is_empty());
+    }
+
+    // Recording of 2026-12-15 19:5x (you = `af 01`, 175): Punishment cast as 12092351, cut by each Pummel / Punishing
+    // Strike hit, then cast again as 12092353: the last digits change between two casts without a respec.
+    const PUNISHMENT_1: &str = "280238af0100bf83b8000102d19102a2722cc394a699c7261204c800ed0d47a37a01f4cb01";
+    const PUNISHMENT_LEFT: &str = "0d473801907ab800dc0b";
+    const PUNISHMENT_2: &str = "280238af0100c183b8003902d19102111033c394a699c7261204c800ed0d47a37a01f4cb01";
+
+    #[test]
+    fn punishment_cut_by_pummel_then_cast_under_another_id() {
+        let mut s = State::default();
+        feed(&mut s, PUNISHMENT_1, 175, 28_778);
+        assert_eq!(s.last[&12092351].cd_ms, 26_100);
+        feed(&mut s, PUNISHMENT_LEFT, 175, 36_368);
+        assert_eq!(s.last[&12092351].cast_ms + 26_100, 36_368 + 1_500, "ready 37.9 s, not 54.9 s");
+        feed(&mut s, PUNISHMENT_2, 175, 38_976);
+        assert_eq!(skill_base(12092353), skill_base(12092351));
+        assert_eq!(s.last[&12092353].cast_ms, 38_976);
     }
 
     #[test]

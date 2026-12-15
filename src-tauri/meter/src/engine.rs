@@ -484,7 +484,7 @@ impl Engine {
                 .into_iter()
                 .map(|c| crate::snapshot::Cooldown {
                     skill: c.skill,
-                    name: self.skills.lookup_skill_name(c.skill as i32),
+                    name: cooldown_name(&self.skills, c.skill),
                     icon: crate::snapshot::skill_icon(c.skill as i32),
                     cast_ms: c.cast_ms,
                     cd_ms: c.cd_ms,
@@ -657,4 +657,15 @@ impl Engine {
     pub fn capturing(&self) -> bool {
         self.capturer.as_ref().is_some_and(|c| c.is_running())
     }
+}
+
+/// A cast's skill name; a specialization combination the table lacks (Punishment 12092351, 2026-12-15) takes the
+/// skill's own name (its id without specializations).
+fn cooldown_name(skills: &crate::i18n::lookup::SkillLookup, skill: u32) -> String {
+    let name = skills.lookup_skill_name(skill as i32);
+    if !name.is_empty() {
+        return name;
+    }
+    let base = crate::cooldowns::skill_base(skill);
+    if base == skill { name } else { skills.lookup_skill_name((base * 10_000) as i32) }
 }

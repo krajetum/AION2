@@ -77,6 +77,7 @@ export function defaultData(): AppData {
       cubePopupSize: 1,
       netOverlay: false,
       skillOverlay: false,
+      skillSquareSize: 52,
       soulPopup: true,
       soulPopupSize: 1,
       soulPopupSeconds: 3,

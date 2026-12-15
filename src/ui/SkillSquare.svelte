@@ -1,0 +1,57 @@
+<script lang="ts">
+  // One skill of the cooldowns overlay in its own square window (index.html#skill-<base>, src-tauri/src/skill_squares.rs).
+  // Dragged on its own, or with its group once linked: dropped next to another square it snaps flush and links (the
+  // Rust side). A right-click unlinks it. Cooling down: dark with the time left; ready: a gold flash for a second.
+  import { skillIconUrl } from "../domain/meter.ts";
+  import { castOf, cdText, justReady, skillBase, timeLeft, type Cooldown, type SeenPick } from "../domain/skill-tracker.ts";
+  import { onHudEdit, onMeter, onSkillLinks, onSkillPicks, unlinkSkillSquare } from "../infra/meter.ts";
+
+  let { label }: { label: string } = $props();
+  const base = $derived(Number(label.slice("skill-".length)));
+  let picks = $state<SeenPick[]>([]);
+  let casts = $state<Cooldown[]>([]);
+  let linked = $state(false);
+  let editing = $state(false);
+  let now = $state(Date.now());
+  let side = $state(52);
+
+  $effect(() => onMeter((u) => { casts = u.cooldowns ?? []; }));
+  $effect(() => {
+    let offs: (() => void)[] = [];
+    let gone = false;
+    const keep = (p: Promise<() => void>) => p.then((f) => { if (gone) f(); else offs.push(f); });
+    keep(onSkillPicks((p) => { picks = p; }));
+    keep(onSkillLinks((l) => { linked = l.includes(label); }));
+    return () => { gone = true; offs.forEach((f) => f()); };
+  });
+  $effect(() => { onHudEdit((on) => { editing = on; }); });
+  $effect(() => { const t = setInterval(() => { now = Date.now(); }, 100); return () => clearInterval(t); });
+
+  const pick = $derived(picks.find((p) => skillBase(p.skill) === base));
+  const cast = $derived(pick ? castOf(casts, pick.skill) : undefined);
+  const left = $derived(timeLeft(cast, now));
+  const ready = $derived(justReady(cast, now));
+  const text = $derived(cdText(left));
+  // "1:45" needs more room than "45".
+  const fontPx = $derived(Math.max(10, Math.round(side * (text.length > 2 ? 0.28 : 0.4))));
+
+  function unlink(e: MouseEvent) {
+    e.preventDefault();
+    if (linked) unlinkSkillSquare(label);
+  }
+</script>
+
+<svelte:window bind:innerHeight={side} />
+
+<div class="skill-cd fixed inset-0 overflow-hidden rounded-md border bg-secondary select-none" class:cooling={left > 0} class:flash={ready}
+  class:border-border={!linked && !editing} class:linked class:editing title={pick ? `${pick.name}${linked ? " · linked (right-click to unlink)" : ""}` : ""}
+  oncontextmenu={unlink} data-tauri-drag-region role="img" aria-label={pick?.name ?? "Skill"}>
+  {#if pick?.icon}<img class="size-full object-cover" src={skillIconUrl(pick.icon)} alt={pick.name} draggable="false" data-tauri-drag-region>
+  {:else}<span class="grid size-full place-items-center text-center text-[10px] leading-tight text-muted-foreground" data-tauri-drag-region>{pick?.name ?? ""}</span>{/if}
+  {#if left > 0}<span class="absolute inset-0 grid place-items-center font-semibold tabular-nums text-white" style:font-size="{fontPx}px" data-tauri-drag-region>{text}</span>{/if}
+</div>
+
+<style>
+  .linked { border-color: color-mix(in oklch, var(--primary) 55%, transparent); }
+  .editing { border: 2px dashed var(--primary); cursor: move; }
+</style>

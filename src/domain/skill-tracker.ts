@@ -21,11 +21,27 @@ export function picksOf(list: SkillList | undefined): SeenPick[] {
   });
 }
 
+/** The squares' sides to pick from (logical px), M = the default. */
+export const SKILL_SQUARE_SIZES: [number, string][] = [[36, "XS"], [44, "S"], [52, "M"], [64, "L"], [80, "XL"]];
+
 export const MAX_SEEN = 200;
 /** How long a skill's icon flashes once it is ready again. */
 export const FLASH_MS = 1_000;
 
 export const trackerKey = (name: string) => name.trim().toLowerCase();
+
+/** A class skill's id without its specializations: `12011230` = Vicious Strike (1201) with specs 1, 2, 3 picked (`0`
+ *  = none). The game sends the id of the specs equipped, so changing them changes the id (the meter's skill table has
+ *  one name per combination). Other ids (theostones, 7-digit codes) are their own skill. */
+export const skillBase = (id: number) => (id >= 11_000_000 && id < 20_000_000 ? Math.floor(id / 10_000) : id);
+
+/** The newest cast of the skill, whatever its specializations. */
+export function castOf(casts: Cooldown[], skill: number): Cooldown | undefined {
+  const base = skillBase(skill);
+  let best: Cooldown | undefined;
+  for (const c of casts) if (skillBase(c.skill) === base && (!best || c.castMs > best.castMs)) best = c;
+  return best;
+}
 
 /** The meter's casts into the character's seen list; true when it needs saving (a new skill, another cooldown or name). */
 export function takeCasts(lists: Record<string, SkillList>, name: string, casts: Cooldown[]): boolean {
@@ -34,6 +50,14 @@ export function takeCasts(lists: Record<string, SkillList>, name: string, casts:
   let changed = false;
   for (const c of casts) {
     const list = (lists[key] ??= { seen: {}, picked: [] });
+    // The same skill under other specializations: newer is replaced (a pick follows it), older ignores this cast.
+    const other = Object.keys(list.seen).find((id) => +id !== c.skill && skillBase(+id) === skillBase(c.skill));
+    if (other !== undefined) {
+      if (list.seen[other].lastMs >= c.castMs) continue;
+      delete list.seen[other];
+      list.picked = list.picked.map((id) => (id === +other ? c.skill : id));
+      changed = true;
+    }
     const was = list.seen[String(c.skill)];
     if (was && was.lastMs >= c.castMs) continue;
     // A recast with the same cooldown is kept in memory (the newest-first trim) but needs no save.
@@ -76,6 +100,23 @@ function trim(list: SkillList) {
   list.picked = list.picked.filter((id) => String(id) in list.seen);
 }
 
+/** Saves from before `skillBase`: one skill seen under several specializations is kept once, the newest, picked once. */
+function mergeSpecs(list: SkillList) {
+  const newest = new Map<number, string>();
+  for (const id of Object.keys(list.seen)) {
+    const base = skillBase(+id), was = newest.get(base);
+    if (was === undefined || list.seen[id].lastMs > list.seen[was].lastMs) newest.set(base, id);
+  }
+  for (const id of Object.keys(list.seen)) if (newest.get(skillBase(+id)) !== id) delete list.seen[id];
+  const picked: number[] = [];
+  for (const id of list.picked) {
+    const now = newest.get(skillBase(id));
+    const to = now === undefined ? id : +now;
+    if (!picked.includes(to)) picked.push(to);
+  }
+  list.picked = picked;
+}
+
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 export function cleanSkillTracker(v: unknown): Record<string, SkillList> {
@@ -89,6 +130,7 @@ export function cleanSkillTracker(v: unknown): Record<string, SkillList> {
       seen[id] = { name: s.name, ...(typeof s.icon === "string" ? { icon: s.icon } : {}), cdMs: s.cdMs, lastMs: s.lastMs };
     }
     const list: SkillList = { seen, picked: Array.isArray(raw.picked) ? raw.picked.filter((n: unknown) => Number.isInteger(n)) : [] };
+    mergeSpecs(list);
     trim(list);
     out[key] = list;
   }

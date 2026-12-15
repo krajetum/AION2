@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cdText, cleanSkillTracker, picksOf, FLASH_MS, justReady, MAX_SEEN, takeCasts, timeLeft, togglePick, trackerKey, type Cooldown, type SkillList } from "./skill-tracker.ts";
+import { castOf, cdText, cleanSkillTracker, skillBase, picksOf, FLASH_MS, justReady, MAX_SEEN, takeCasts, timeLeft, togglePick, trackerKey, type Cooldown, type SkillList } from "./skill-tracker.ts";
 
 const banner: Cooldown = { skill: 12450040, name: "Battlefield Banner", icon: "ICON_TE_SKILL_14", castMs: 10_000, cdMs: 52_250 };
 
@@ -72,4 +72,38 @@ test("skill tracker: picksOf gives the picked skills in order, with their name a
   const l: SkillList = { seen: { "1": { name: "Taunt", cdMs: 1, lastMs: 1 }, "2": { name: "Banner", icon: "I", cdMs: 1, lastMs: 1 } }, picked: [2, 1, 3] };
   assert.deepEqual(picksOf(l), [{ skill: 2, name: "Banner", icon: "I" }, { skill: 1, name: "Taunt" }]);
   assert.deepEqual(picksOf(undefined), []);
+});
+
+// The skill id carries the specializations equipped (12450040 = Battlefield Banner with spec 4): changing them changes
+// the id the game sends. A pick made before the change must keep tracking the skill.
+test("skill tracker: another specialization is the same skill: the newer id replaces the older and the pick follows", () => {
+  const lists: Record<string, SkillList> = {};
+  takeCasts(lists, "A", [banner]);
+  togglePick(lists.a, 12450040);
+  const respecced: Cooldown = { ...banner, skill: 12450030, castMs: 90_000, cdMs: 50_000 };
+  assert.equal(takeCasts(lists, "A", [respecced]), true);
+  assert.deepEqual(Object.keys(lists.a.seen), ["12450030"]);
+  assert.deepEqual(lists.a.picked, [12450030]);
+  assert.equal(takeCasts(lists, "A", [banner]), false, "the older cast, still in the meter's list, changes nothing");
+  assert.deepEqual(Object.keys(lists.a.seen), ["12450030"]);
+});
+
+test("skill tracker: castOf finds the newest cast of the skill under any specialization", () => {
+  const old: Cooldown = { ...banner, skill: 12450040, castMs: 10_000 };
+  const now: Cooldown = { ...banner, skill: 12450030, castMs: 90_000 };
+  assert.equal(castOf([old, now], 12450040), now);
+  assert.equal(castOf([now, old], 12450030), now);
+  assert.equal(castOf([old], 12120040), undefined, "Taunt is another skill");
+  assert.equal(skillBase(12011230), 1201);
+  assert.equal(skillBase(3_012_345), 3_012_345, "not a class skill: its own id");
+});
+
+test("skill tracker: cleanSkillTracker merges a skill saved under several specializations", () => {
+  const got = cleanSkillTracker({ a: { seen: {
+    "12450040": { name: "Battlefield Banner", cdMs: 52_250, lastMs: 10_000 },
+    "12450030": { name: "Battlefield Banner", cdMs: 50_000, lastMs: 90_000 },
+    "12120040": { name: "Taunt", cdMs: 21_750, lastMs: 5_000 },
+  }, picked: [12450040, 12120040, 12450030] } });
+  assert.deepEqual(Object.keys(got.a.seen).sort(), ["12120040", "12450030"]);
+  assert.deepEqual(got.a.picked, [12450030, 12120040]);
 });

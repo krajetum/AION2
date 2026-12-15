@@ -63,6 +63,11 @@ fn on_a_screen(app: &AppHandle, (x, y): (i32, i32)) -> bool {
     })
 }
 
+/// Where an overlay was left, if a screen still shows that spot.
+pub fn remembered(app: &AppHandle, label: &str) -> Option<(i32, i32)> {
+    with(|p| p.at.get(label).copied()).filter(|&at| on_a_screen(app, at))
+}
+
 /// Gives the main window the screen, spot and size the player left it at (maximized again if it was),
 /// and remembers them from now on (under `<label>:pos`, `<label>:size` and `<label>:max`, in the same file).
 /// Spot and size are not taken while maximized or minimized (a minimized window is 0 × 0, far off screen).
@@ -208,6 +213,9 @@ pub fn put(app: &AppHandle, places: &[(String, Place)]) {
             continue;
         }
         remember(label, (p.x, p.y));
+        if crate::skill_squares::is_square(label) {
+            crate::skill_squares::expect(label, (p.x, p.y));
+        }
         let sizing = crate::meter::sized_by_hand(label);
         let live = app.get_webview_window(label);
         if let Some(w) = &live {

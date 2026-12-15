@@ -2,13 +2,15 @@
   // Settings › Overlays: the skill cooldowns overlay's switch and the skills it shows, picked among the ones the meter saw
   // the character played use (a skill appears after its first cast). One list per character; the overlay follows the
   // character in game. In the browser preview the demo's skills, in memory only.
+  import { Button } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
+  import { NativeSelect, NativeSelectOption } from "$lib/components/ui/native-select/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
   import Panel from "$lib/components/app/Panel.svelte";
   import { setSkillPick } from "../../app/skill-tracker.ts";
   import { skillIconUrl } from "../../domain/meter.ts";
-  import { cdText, picksOf, togglePick, trackerKey } from "../../domain/skill-tracker.ts";
-  import { sendSkillPicks, skillOverlay } from "../../infra/meter.ts";
+  import { cdText, picksOf, SKILL_SQUARE_SIZES, togglePick, trackerKey } from "../../domain/skill-tracker.ts";
+  import { sendSkillPicks, skillOverlay, skillSquareSize, unlinkAllSkillSquares } from "../../infra/meter.ts";
   import { isDesktop } from "../../infra/system.ts";
   import { act } from "../actions.ts";
   import { demoSeen } from "../skill-tracker.ts";
@@ -37,6 +39,11 @@
   <label class="{ROW} cursor-pointer"><span>Skill cooldowns overlay</span>
     <Switch checked={ui.data.settings.skillOverlay} disabled={!isDesktop()}
       onCheckedChange={(v) => act(() => { ui.data.settings.skillOverlay = v; skillOverlay(v).catch((e) => console.warn("Skill overlay", e)); })} /></label>
+  <label class={ROW}><span>Square size</span><NativeSelect value={String(ui.data.settings.skillSquareSize)} disabled={!isDesktop()}
+    onchange={(e) => { const v = +e.currentTarget.value; act(() => { ui.data.settings.skillSquareSize = v; skillSquareSize(v); }); }}>
+    {#each SKILL_SQUARE_SIZES as [px, label]}<NativeSelectOption value={String(px)}>{label}</NativeSelectOption>{/each}</NativeSelect></label>
+  <div class={ROW}><span class="text-sm text-muted-foreground">Each skill is its own square: drop one next to another to link them and move them together; right-click a square to unlink it.</span>
+    <Button size="sm" variant="outline" disabled={!isDesktop()} onclick={() => unlinkAllSkillSquares()}>Unlink all</Button></div>
   {#if !name}
     <p class="hint">Log in to a character with the meter on: the skills you cast show up here to pick.</p>
   {:else if !seen.length}
@@ -55,6 +62,6 @@
         </label></li>
       {/each}
     </ul>
-    <p class="hint">The times are the game's own, with your cooldown reduction as of your last cast. Place and size the overlay in Edit overlays.</p>
+    <p class="hint">The times are the game's own, with your cooldown reduction as of your last cast. Drag the squares where you want them, over the game or in Edit overlays.</p>
   {/if}
 </Panel>
