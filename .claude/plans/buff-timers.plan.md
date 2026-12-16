@@ -34,7 +34,7 @@ Ordered: implement top to bottom.
 
 - [x] **F1. Your timed buffs in the meter** (M) — a meter module tracking the timed abnormals on you now, sent as `Update.buffTimers`.
   - Acceptance (EARS):
-    - WHEN a timed abnormal (length 1 ms-3 h, not hidden) is added or changed on you THE meter SHALL list it with its name, icon, start and end on this machine's clock.
+    - WHEN a timed abnormal (length 1 ms-3 h, not hidden) is added or changed on you THE meter SHALL list it with its name, icon, end on this machine's clock and its length when seen added.
     - WHEN it is removed, or its end passes, THE meter SHALL stop listing it.
     - WHEN your self record comes (map load) THE meter SHALL replace the list with the timed abnormals it names.
     - WHILE several instances of one abnormal are on you THE meter SHALL list it once with the latest end and the stack count.

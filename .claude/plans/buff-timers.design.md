@@ -36,9 +36,9 @@ flowchart LR
 - Chosen (review): a fresh add (`2a 38`, or `2b 38` restarted) ends at `now + length`; a renewal moves the kept end by `end_new − end_old`; only an instance never seen (self record, a renewal of one from before) uses `end − gap`, the gap = server start − now of the latest fresh add (0 before one, over 10 min ignored).
 
 ## Data model
-- `SkillList.buffs?: Record<string, SeenBuff>` (by abnormal id as text) — `SeenBuff { name; icon?; lengthMs; lastMs }` · migration: `cleanSkillTracker` reads it when present (malformed entries dropped), else `{}`; `trim` keeps the newest `MAX_SEEN` buffs and drops picks of buffs no longer seen.
+- `SkillList.buffs?: Record<string, SeenBuff>` (by `buffKey(name)` as text, ADR-3) — `SeenBuff { name; icon?; lengthMs; lastMs }` · migration: `cleanSkillTracker` reads it when present (malformed entries dropped), else left absent (created on the first buff); `trim` keeps the newest `MAX_SEEN` buffs and drops picks of buffs no longer seen.
 - `SkillList.picked`: unchanged type; may now hold `BUFF_ID + id`.
-- Meter update (TS `MeterUpdate.buffTimers?: BuffTimer[]`): `{ abnormal, name, icon?, startMs, endMs, stacks }`.
+- Meter update (TS `MeterUpdate.buffTimers?: BuffTimer[]`): `{ abnormal, name, icon?, endMs, lengthMs?, stacks }` (no start: `lengthMs` from fresh adds only).
 
 ## Features
 
@@ -46,11 +46,11 @@ flowchart LR
 **Interfaces**
 ```rust
 // src-tauri/meter/src/buff_timers.rs
-pub struct BuffTimer { pub abnormal: u32, pub skill: u32, pub start_ms: i64, pub end_ms: i64, pub stacks: u32 }
+pub struct Timer { pub abnormal: u32, pub skill: u32, pub end_ms: i64, pub length_ms: Option<i64>, pub stacks: u32 }
 pub fn observe(frame: &[u8], me: i32, now_ms: i64);
-pub fn snapshot(now_ms: i64) -> Vec<BuffTimer>;
+pub fn snapshot(now_ms: i64) -> Vec<Timer>;
 // snapshot.rs
-#[serde(rename_all = "camelCase")] pub struct BuffTimer { pub abnormal: u32, pub name: String, pub icon: Option<String>, pub start_ms: i64, pub end_ms: i64, pub stacks: u32 }
+#[serde(rename_all = "camelCase")] pub struct BuffTimer { pub abnormal: u32, pub name: String, pub icon: Option<String>, pub end_ms: i64, pub length_ms: Option<i64>, pub stacks: u32 }
 // engine.rs Update
 pub buff_timers: Vec<crate::snapshot::BuffTimer>  // buffs::buff_name / buff_icon
 ```
@@ -71,7 +71,7 @@ pub buff_timers: Vec<crate::snapshot::BuffTimer>  // buffs::buff_name / buff_ico
 ```ts
 export const BUFF_ID = 1_000_000_000;
 export const isBuff = (id: number) => id >= BUFF_ID;
-export interface BuffTimer { abnormal: number; name: string; icon?: string | null; startMs: number; endMs: number; stacks: number }
+export interface BuffTimer { abnormal: number; name: string; icon?: string | null; endMs: number; lengthMs?: number | null; stacks: number }
 export interface SeenBuff { name: string; icon?: string; lengthMs: number; lastMs: number }
 export interface SkillList { seen: Record<string, SeenSkill>; buffs?: Record<string, SeenBuff>; picked: number[] }
 export function takeBuffs(lists: Record<string, SkillList>, name: string, buffs: BuffTimer[]): boolean;
@@ -104,6 +104,9 @@ export function buffOf(timers: BuffTimer[], pickId: number): BuffTimer | undefin
 ## Risks
 - Server clock gap wrong on the first add (lag) → off by the latency only (tens of ms), next add re-measures.
 - Many short procs flood the seen list → `MAX_SEEN` trims; only ticked ones get squares.
+
+## Build changes
+- 2026-12-16, review: no start sent (`lengthMs` instead); the caller's id counts beside the self record's; server-only ends use the gap as of each snapshot; exact ends survive a self record; pushed-out stacks dropped; the applying skill remembered per buff (one name); `takeBuffs` one entry per name per update (no save loop).
 
 ## Plan changes
 - Buffs keyed by name (ADR-3), the player's yes 2026-12-16.
