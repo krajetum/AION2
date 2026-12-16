@@ -7,11 +7,12 @@
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { NativeSelect, NativeSelectOption } from "$lib/components/ui/native-select/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
   import Panel from "$lib/components/app/Panel.svelte";
   import { setSkillPick } from "../../app/skill-tracker.ts";
   import { skillIconUrl } from "../../domain/meter.ts";
   import { cdText, picksOf, SKILL_SQUARE_SIZES, togglePick, trackerKey } from "../../domain/skill-tracker.ts";
-  import { sendSkillPicks, skillOverlay, skillSquareSize, unlinkAllSkillSquares } from "../../infra/meter.ts";
+  import { sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, unlinkAllSkillSquares } from "../../infra/meter.ts";
   import { isDesktop } from "../../infra/system.ts";
   import { act } from "../actions.ts";
   import { demoSeen } from "../skill-tracker.ts";
@@ -52,6 +53,12 @@
   <label class="{ROW} cursor-pointer"><span>Skill cooldowns overlay</span>
     <Switch checked={ui.data.settings.skillOverlay} disabled={!isDesktop()}
       onCheckedChange={(v) => act(() => { ui.data.settings.skillOverlay = v; skillOverlay(v).catch((e) => console.warn("Skill overlay", e)); })} /></label>
+  <div class={ROW}><span>Show</span>
+    <ToggleGroup.Root type="single" variant="outline" size="sm" value={ui.data.settings.skillOverlayMode} disabled={!isDesktop()}
+      onValueChange={(v) => { if (v !== "combat" && v !== "always") return; act(() => { ui.data.settings.skillOverlayMode = v; skillOverlayMode(v === "combat"); }); }}>
+      <ToggleGroup.Item value="combat" title="Shown while a fight moves, hidden after the DPS idle seconds">In combat only</ToggleGroup.Item>
+      <ToggleGroup.Item value="always">Permanent</ToggleGroup.Item>
+    </ToggleGroup.Root></div>
   <label class={ROW}><span>Square size</span><NativeSelect value={String(ui.data.settings.skillSquareSize)} disabled={!isDesktop()}
     onchange={(e) => { const v = +e.currentTarget.value; act(() => { ui.data.settings.skillSquareSize = v; skillSquareSize(v); }); }}>
     {#each SKILL_SQUARE_SIZES as [px, label]}<NativeSelectOption value={String(px)}>{label}</NativeSelectOption>{/each}
