@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { castOf, cdText, cleanSkillTracker, skillBase, picksOf, FLASH_MS, justReady, MAX_SEEN, takeCasts, timeLeft, togglePick, trackerKey, type Cooldown, type SkillList } from "./skill-tracker.ts";
+import { BUFF_ID, buffKey, buffOf, isBuff, takeBuffs, type BuffTimer, castOf, cdText, cleanSkillTracker, skillBase, picksOf, FLASH_MS, justReady, MAX_SEEN, takeCasts, timeLeft, togglePick, trackerKey, type Cooldown, type SkillList } from "./skill-tracker.ts";
 
 const banner: Cooldown = { skill: 12450040, name: "Battlefield Banner", icon: "ICON_TE_SKILL_14", castMs: 10_000, cdMs: 52_250 };
 
@@ -106,4 +106,51 @@ test("skill tracker: cleanSkillTracker merges a skill saved under several specia
   }, picked: [12450040, 12120040, 12450030] } });
   assert.deepEqual(Object.keys(got.a.seen).sort(), ["12120040", "12450030"]);
   assert.deepEqual(got.a.picked, [12450030, 12120040]);
+});
+
+// Buffs (2026-12-16, buff-timers.plan.md): the meter's timed buffs on you, one entry per name, picked with the skills.
+const frenzy: BuffTimer = { abnormal: 10000008, name: "Frenzy", icon: "ICON_BUFF", endMs: 20_000, lengthMs: 10_000, stacks: 1 };
+
+test("skill tracker: takeBuffs files a buff once by name and saves only on news", () => {
+  const lists: Record<string, SkillList> = {};
+  assert.equal(takeBuffs(lists, "A", [frenzy]), true);
+  const key = String(buffKey("Frenzy"));
+  assert.ok(isBuff(+key) && +key >= BUFF_ID);
+  assert.deepEqual(lists.a.buffs, { [key]: { name: "Frenzy", icon: "ICON_BUFF", lengthMs: 10_000, lastMs: 20_000 } });
+  // Another id of the same buff (another spec), renewed: the same entry, no save; a length only from a fresh add.
+  assert.equal(takeBuffs(lists, "A", [{ ...frenzy, abnormal: 10000015, endMs: 25_000, lengthMs: null }]), false);
+  assert.equal(lists.a.buffs![key].lastMs, 25_000);
+  assert.equal(takeBuffs(lists, "A", [{ ...frenzy, lengthMs: 12_000, endMs: 40_000 }]), true, "a new length is news");
+  assert.equal(buffKey(" frenzy "), buffKey("Frenzy"));
+  assert.notEqual(buffKey("Frenzy"), buffKey("Executor"));
+});
+
+test("skill tracker: picks hold skills and buffs in one order, and a buff pick survives casts and a reload", () => {
+  const lists: Record<string, SkillList> = {};
+  takeCasts(lists, "A", [banner]);
+  takeBuffs(lists, "A", [frenzy]);
+  togglePick(lists.a, buffKey("Frenzy"));
+  togglePick(lists.a, 12450040);
+  assert.deepEqual(picksOf(lists.a), [
+    { skill: buffKey("Frenzy"), name: "Frenzy", icon: "ICON_BUFF" },
+    { skill: 12450040, name: "Battlefield Banner", icon: "ICON_TE_SKILL_14" },
+  ]);
+  takeCasts(lists, "A", [{ ...banner, castMs: 99_000, cdMs: 50_000 }]);
+  assert.deepEqual(lists.a.picked, [buffKey("Frenzy"), 12450040]);
+  const back = cleanSkillTracker(JSON.parse(JSON.stringify(lists)));
+  assert.deepEqual(back.a.picked, [buffKey("Frenzy"), 12450040]);
+});
+
+test("skill tracker: cleanSkillTracker keeps buffs and drops bad ones; old saves have none", () => {
+  const k = String(buffKey("Frenzy"));
+  const got = cleanSkillTracker({ a: { seen: {}, buffs: { [k]: { name: "Frenzy", lengthMs: 10_000, lastMs: 5 }, "x": { name: "Bad" }, "7": { lengthMs: 1 } }, picked: [+k] } });
+  assert.deepEqual(got.a.buffs, { [k]: { name: "Frenzy", lengthMs: 10_000, lastMs: 5 } });
+  assert.deepEqual(got.a.picked, [+k]);
+  assert.equal(cleanSkillTracker({ a: { seen: {}, picked: [] } }).a.buffs, undefined);
+});
+
+test("skill tracker: buffOf finds the buff of a pick by name, any id", () => {
+  const other: BuffTimer = { ...frenzy, abnormal: 18038601, endMs: 30_000, stacks: 2 };
+  assert.equal(buffOf([frenzy, other], buffKey("Frenzy")), other, "the latest end");
+  assert.equal(buffOf([frenzy], buffKey("Executor")), undefined);
 });
