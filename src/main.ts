@@ -43,7 +43,7 @@ import { uploadFight } from "./app/guild.ts";
 import { crashReports } from "./infra/sentry.ts";
 import { soulsPopup } from "./infra/meter.ts";
 import { freshGains, popGains, popRows, popShowMs, progressText, soulPopupMs, type SoulPop } from "./domain/soul-pop.ts";
-import { cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillSquareSize, onSkillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
+import { cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, onSkillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
 import { showStatus } from "./ui/overlays.ts";
 import { fightsSnapshot, live, ui } from "./ui/state.svelte.ts";
 
@@ -88,6 +88,7 @@ async function main() {
     if (data.settings.netOverlay) await netOverlay(true).catch(() => {});
     await onSkillOverlay((on) => { if (ui.data.settings.skillOverlay !== on) act(() => { ui.data.settings.skillOverlay = on; }); });
     await skillSquareSize(data.settings.skillSquareSize).catch(() => {});
+    await skillOverlayMode(data.settings.skillOverlayMode === "combat").catch(() => {});
     await onSkillSquareSize((size) => { if (ui.data.settings.skillSquareSize !== size) act(() => { ui.data.settings.skillSquareSize = size; }); });
     if (data.settings.skillOverlay) await skillOverlay(true).catch(() => {});
     await meterCubeCodes(data.map.cubeCodes).catch(() => {});

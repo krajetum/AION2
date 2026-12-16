@@ -67,6 +67,8 @@ export async function onSkillPicks(fn: (p: SeenPick[]) => void): Promise<() => v
 /** Skill squares: one out of its group (a right-click), all out, their side in logical px (Settings › Overlays). */
 export const unlinkSkillSquare = (label: string) => (isTauri() ? invoke<void>("skill_square_unlink", { label }) : Promise.resolve());
 export const unlinkAllSkillSquares = () => (isTauri() ? invoke<void>("skill_square_unlink_all") : Promise.resolve());
+/** The squares only in combat (the DPS meter's activity) or always. */
+export const skillOverlayMode = (combat: boolean) => (isTauri() ? invoke<void>("skill_overlay_mode", { combat }) : Promise.resolve());
 export const skillSquareSize = (size: number) => (isTauri() ? invoke<void>("skill_square_size", { size }) : Promise.resolve());
 /** A square resized by its corner: the new side every square took (logical px), for the setting. */
 export const onSkillSquareSize = (fn: (size: number) => void) => (isTauri() ? listen<number>("skill-square-size", (e) => fn(e.payload)) : Promise.resolve(() => {}));

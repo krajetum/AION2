@@ -174,7 +174,9 @@ pub fn set_picks(skills: &[i64]) {
 
 /// Whether a picked square is open or should be: the open squares match the picks while `on`, none otherwise.
 /// Called from the meter's update loop (window calls off the UI thread).
-pub fn sync(app: &AppHandle, on: bool) {
+/// `show` false: the squares are made (hidden) and kept hidden: out of combat in "in combat only", so the first fight
+/// shows windows made earlier instead of building WebView2 windows mid-fight.
+pub fn sync(app: &AppHandle, on: bool, show: bool) {
     let picked = with(|s| s.picked.clone());
     for (label, w) in app.webview_windows() {
         if is_square(&label) && !(on && picked.contains(&label)) {
@@ -190,25 +192,19 @@ pub fn sync(app: &AppHandle, on: bool) {
     for (i, label) in picked.iter().enumerate() {
         match app.get_webview_window(label) {
             Some(w) => {
-                if !w.is_visible().unwrap_or(true) {
+                let visible = w.is_visible().unwrap_or(!show);
+                if show && !visible {
                     crate::meter::show_quiet(&w); // tao's show() takes the focus from the game
+                } else if !show && visible {
+                    crate::meter::hide_quiet(&w);
                 }
             }
             None => {
                 let after = picked[..i].iter().rev().find_map(|l| with(|s| s.at.get(l).copied()));
-                if let Err(e) = build(app, label, after) {
+                if let Err(e) = build(app, label, after, show) {
                     eprintln!("{label}: {e}");
                 }
             }
-        }
-    }
-}
-
-/// Hides the open squares without closing them (another window in front of the game).
-pub fn hide(app: &AppHandle) {
-    for (label, w) in app.webview_windows() {
-        if is_square(&label) {
-            crate::meter::hide_quiet(&w);
         }
     }
 }
@@ -224,7 +220,7 @@ fn side_px(app: &AppHandle) -> (f64, u32) {
     (scale, (size as f64 * scale).round() as u32)
 }
 
-fn build(app: &AppHandle, label: &str, after: Option<(i32, i32)>) -> Result<(), String> {
+fn build(app: &AppHandle, label: &str, after: Option<(i32, i32)>, show: bool) -> Result<(), String> {
     let (scale, side) = side_px(app);
     let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("index.html#{label}").into()))
         .title("AION 2 Companion – Skill cooldown")
@@ -242,6 +238,7 @@ fn build(app: &AppHandle, label: &str, after: Option<(i32, i32)>) -> Result<(), 
         .resizable(true)
         .max_inner_size(MAX_SIZE as f64, MAX_SIZE as f64)
         .maximizable(false)
+        .visible(show)
         .build()
         .map_err(|e| e.to_string())?;
     // A square never placed goes right of the one picked before it, else low in the middle of the main screen.

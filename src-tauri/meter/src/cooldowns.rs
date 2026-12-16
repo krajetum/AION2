@@ -37,6 +37,9 @@ pub struct Cast {
 #[derive(Default)]
 struct State {
     last: HashMap<u32, Cast>,
+    /// Your last cast of anything (a basic attack too), this machine's clock: "in combat" for the skill squares,
+    /// whatever target the meter shows (`last_own_cast_ms`).
+    last_own_cast_ms: i64,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -50,6 +53,11 @@ pub fn snapshot() -> Vec<Cast> {
     let mut v: Vec<Cast> = with(|s| s.last.values().copied().collect());
     v.sort_by_key(|c| c.skill);
     v
+}
+
+/// When you last cast anything (0 = never seen).
+pub fn last_own_cast_ms() -> i64 {
+    with(|s| s.last_own_cast_ms)
 }
 
 pub fn observe(frame: &[u8], me: i32, now_ms: i64) {
@@ -75,6 +83,9 @@ fn read(s: &mut State, frame: &[u8], me: i32, now_ms: i64) {
         }
         Some([0x02, 0x38]) if me != 0 => {
             if let Some((actor, skill, cd_ms)) = parse_cast(frame) {
+                if actor == me {
+                    s.last_own_cast_ms = now_ms;
+                }
                 if actor == me && (1..=MAX_CD_MS).contains(&cd_ms) {
                     s.last.insert(skill, Cast { skill, cast_ms: now_ms, cd_ms });
                 }
@@ -248,6 +259,18 @@ mod tests {
         feed(&mut s, PUNISHMENT_2, 175, 38_976);
         assert_eq!(skill_base(12092353), skill_base(12092351));
         assert_eq!(s.last[&12092353].cast_ms, 38_976);
+    }
+
+    /// Any cast of yours, cooldown or not, is combat for the skill squares' "in combat only" (2026-12-16 review: the
+    /// fight's rows stay empty against trash mobs in boss mode).
+    #[test]
+    fn any_cast_of_yours_is_the_last_cast() {
+        let mut s = State::default();
+        assert_eq!(s.last_own_cast_ms, 0);
+        feed(&mut s, WARDING, ME2, 2_637);
+        assert_eq!(s.last_own_cast_ms, 2_637);
+        feed(&mut s, WARDING, 99, 3_000); // someone else
+        assert_eq!(s.last_own_cast_ms, 2_637);
     }
 
     #[test]

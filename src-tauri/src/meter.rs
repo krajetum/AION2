@@ -58,6 +58,13 @@ struct Auto {
     skill_picks: Option<serde_json::Value>,
     /// At least one skill picked for the character played: the window shows only then (else it would sit over the game empty).
     skills_picked: bool,
+    /// The squares show only in combat (`settings.skillOverlayMode` "combat", the default) rather than always.
+    skills_combat: bool,
+    /// A fight moves: set by the idle watch (`watch`), like the DPS overlay's `wanted` but never by its own show / hide.
+    /// Only fights the meter shows (in boss mode, bosses): `casting` covers the rest.
+    in_combat: bool,
+    /// You cast something (a basic attack too) within the idle time (`casting`): combat against anything.
+    casting: bool,
     /// The soul points popup is on (`souls_popup`), and up until this time (ms): the last gain + its few seconds.
     souls: bool,
     souls_until: i64,
@@ -97,7 +104,7 @@ impl Auto {
             radar: self.radar && self.cube_near && front,
             net: self.net && front,
             souls: self.souls && self.souls_near && front,
-            skills: self.skills && self.skills_picked && front,
+            skills: self.skills && self.skills_picked && front && (!self.skills_combat || self.in_combat || self.casting),
         }
     }
     fn any(&self) -> bool {
@@ -133,6 +140,9 @@ impl Default for MeterState {
                 skills: false,
                 skill_picks: None,
                 skills_picked: false,
+                skills_combat: true,
+                in_combat: false,
+                casting: false,
                 souls: false,
                 souls_until: 0,
                 souls_near: false,
@@ -212,6 +222,29 @@ fn idle_step(a: &mut Auto, total: f64, paused: bool, now: Instant) -> Step {
     Step::Nothing
 }
 
+/// The idle watch's step, applied: the DPS overlay up or down, and the fight on or over (the skill squares'
+/// "in combat only", `in_combat`).
+fn watch(a: &mut Auto, total: f64, paused: bool, now: Instant) -> Step {
+    let step = idle_step(a, total, paused, now);
+    match step {
+        Step::Active => {
+            a.wanted = true;
+            a.in_combat = true;
+        }
+        Step::Idle(_) => {
+            a.wanted = false;
+            a.in_combat = false;
+        }
+        Step::Nothing => {}
+    }
+    step
+}
+
+/// Your last cast within the idle time (idle 0 = never over, as the fight; no cast seen = not casting).
+fn casting(last_cast_ms: i64, now_ms: i64, idle: Duration) -> bool {
+    last_cast_ms > 0 && (idle.is_zero() || now_ms - last_cast_ms < idle.as_millis() as i64)
+}
+
 /// Starts capturing (once; later calls only return the current update). The main window calls
 /// it at startup: boss timers, Odyle energy, character detection and the arena log need it.
 ///
@@ -261,12 +294,8 @@ fn start(app: AppHandle) -> Update {
                 let (step, want) = {
                     let state = app.state::<MeterState>();
                     let mut a = state.auto.lock().expect("meter state poisoned");
-                    let step = idle_step(&mut a, fight_total(&u), u.paused, Instant::now());
-                    match step {
-                        Step::Active => a.wanted = true,
-                        Step::Idle(_) => a.wanted = false,
-                        Step::Nothing => {}
-                    }
+                    let step = watch(&mut a, fight_total(&u), u.paused, Instant::now());
+                    a.casting = casting(aion2_meter::cooldowns::last_own_cast_ms(), aion2_meter::clock::now_ms(), a.idle);
                     a.cube_near = cube_news(&u.cubes, aion2_meter::clock::now_ms());
                     a.souls_near = aion2_meter::clock::now_ms() < a.souls_until;
                     if let Some(f) = front {
@@ -296,11 +325,12 @@ fn start(app: AppHandle) -> Update {
                 }
                 // The skill squares: one window per picked skill (skill_squares.rs), checked every tick (cheap).
                 if want.skills {
-                    crate::skill_squares::sync(&app, true);
+                    crate::skill_squares::sync(&app, true, true);
                 } else if app.state::<MeterState>().auto.lock().map(|a| a.skills && a.skills_picked).unwrap_or(false) {
-                    crate::skill_squares::hide(&app);
+                    // On and picked but not to be seen (out of combat, alt-tab): made and kept hidden.
+                    crate::skill_squares::sync(&app, true, false);
                 } else {
-                    crate::skill_squares::sync(&app, false);
+                    crate::skill_squares::sync(&app, false, false);
                 }
                 crate::places::flush();
                 let v = serde_json::to_value(&u).unwrap_or_default();
@@ -523,9 +553,17 @@ pub async fn skill_overlay(app: AppHandle, show: bool) -> Result<(), String> {
     let _ = app.emit("skill-overlay", show);
     if !show {
         close(&app, SKILLS);
-        crate::skill_squares::sync(&app, false);
+        crate::skill_squares::sync(&app, false, false);
     }
     Ok(())
+}
+
+/// The squares only in combat (`true`, `settings.skillOverlayMode` "combat") or always.
+#[tauri::command]
+pub fn skill_overlay_mode(app: AppHandle, combat: bool) {
+    if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
+        a.skills_combat = combat;
+    }
 }
 
 /// The skills the overlay shows (the app's picks for the character played, in order): kept for a window made later
@@ -817,6 +855,9 @@ mod tests {
             skills: false,
             skill_picks: None,
             skills_picked: false,
+            skills_combat: true,
+            in_combat: false,
+            casting: false,
             souls: false,
             souls_until: 0,
             souls_near: false,
@@ -838,6 +879,7 @@ mod tests {
         let mut a = auto(15);
         a.overlay = false;
         a.skills = true;
+        a.skills_combat = false; // permanent: combat has its own test
         assert!(!a.visible().skills && a.any(), "nothing picked: no window over the game");
         a.skills_picked = true;
         assert!(a.visible().skills);
@@ -926,5 +968,45 @@ mod tests {
         let mut a = auto(0);
         idle_step(&mut a, 100.0, false, t0);
         assert_eq!(idle_step(&mut a, 100.0, false, t0 + Duration::from_secs(3600)), Step::Nothing);
+    }
+
+    #[test]
+    fn skill_squares_follow_combat_when_asked() {
+        let mut a = auto(15);
+        a.skills = true;
+        a.skills_picked = true;
+        assert!(!a.visible().skills, "in combat only, out of combat: hidden");
+        a.in_combat = true;
+        assert!(a.visible().skills, "in a fight: shown");
+        a.in_combat = false;
+        a.edit = true;
+        assert!(a.visible().skills, "Edit overlays shows them anyway");
+        a.edit = false;
+        a.skills_combat = false;
+        assert!(a.visible().skills, "permanent: shown out of combat");
+    }
+
+    #[test]
+    fn idle_watch_sets_combat() {
+        let mut a = auto(15);
+        let t0 = Instant::now();
+        assert_eq!(watch(&mut a, 10.0, false, t0), Step::Active);
+        assert!(a.in_combat);
+        assert_eq!(watch(&mut a, 10.0, false, t0 + Duration::from_secs(16)), Step::Idle(true));
+        assert!(!a.in_combat);
+    }
+
+    /// Review 2026-12-16: in boss mode the fight's rows stay empty against trash mobs; your own casts are combat too.
+    #[test]
+    fn your_casts_are_combat_against_anything() {
+        assert!(!casting(0, 10_000, Duration::from_secs(15)), "no cast seen");
+        assert!(casting(5_000, 10_000, Duration::from_secs(15)));
+        assert!(!casting(5_000, 21_000, Duration::from_secs(15)), "idle time passed");
+        assert!(casting(5_000, 99_000_000, Duration::ZERO), "idle 0: never over");
+        let mut a = auto(15);
+        a.skills = true;
+        a.skills_picked = true;
+        a.casting = true;
+        assert!(a.visible().skills, "casting at a trash mob, no fight rows: shown");
     }
 }
