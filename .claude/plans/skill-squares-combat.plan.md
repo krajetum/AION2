@@ -1,6 +1,6 @@
 # Skill and buff squares: in combat only or permanent
 
-Status: designed · Design: skill-squares-combat.design.md · Type: feature · Planned: 2026-12-16
+Status: built · Design: skill-squares-combat.design.md · Type: feature · Planned: 2026-12-16
 
 ## Problem
 The player wants an option for the skill / buff squares overlay: shown only in combat, or always (permanent).
@@ -12,7 +12,7 @@ The player wants an option for the skill / buff squares overlay: shown only in c
 - **Decisions:** combat ends like the DPS meter (its idle seconds, same setting); squares hide with the fight even if a cooldown or buff still runs; default "In combat only" for everyone (the player's choice); with idle 0 the fight never ends, so they stay once a fight started.
 
 ## Features to implement
-- [ ] **F1. Combat-only squares** (S)
+- [x] **F1. Combat-only squares** (S)
   - Acceptance (EARS):
     - WHILE "In combat only" is set and no fight moves THE app SHALL hide the squares (kept open, hidden).
     - WHEN the fight moves (damage, healing or damage taken grow) THE app SHALL show them; WHEN the DPS idle time passes with no growth THE app SHALL hide them.

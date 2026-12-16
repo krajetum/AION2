@@ -1,6 +1,6 @@
 # Skill and buff squares: in combat only or permanent: design
 
-Status: ready for implementation · Plan: skill-squares-combat.plan.md · Designed: 2026-12-16
+Status: built · Plan: skill-squares-combat.plan.md · Designed: 2026-12-16
 
 ## Overview
 `Auto` gets `in_combat` (set by the idle watch: `Step::Active` → true, `Step::Idle` → false; never touched by the DPS overlay's own show / hide) and `skills_combat` (the mode). `visible().skills` adds `&& (!skills_combat || in_combat)`. The app sends the mode with `skill_overlay_mode(combat)` at start and on change.
@@ -28,6 +28,6 @@ UI: a ToggleGroup "Show: In combat only / Permanent" under the switch.
 - `save-file.test.ts` default and a bad value → "combat"
 
 ## Tasks
-- [ ] **T1.1** Rust flag, mode, command + tests — files: `src-tauri/src/meter.rs`, `lib.rs`
-- [ ] **T1.2** setting, infra, main, Settings control + test — files: `types.ts`, `save-file.ts`, test, `infra/meter.ts`, `main.ts`, `SkillPicker.svelte`
-- [ ] **T1.3** CLAUDE.md
+- [x] **T1.1** Rust flag, mode, command + tests — files: `src-tauri/src/meter.rs`, `lib.rs`
+- [x] **T1.2** setting, infra, main, Settings control + test — files: `types.ts`, `save-file.ts`, test, `infra/meter.ts`, `main.ts`, `SkillPicker.svelte`
+- [x] **T1.3** CLAUDE.md
