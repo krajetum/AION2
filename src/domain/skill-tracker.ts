@@ -44,14 +44,22 @@ export function takeBuffs(lists: Record<string, SkillList>, name: string, timers
   if (!key || !timers.length) return false;
   const list = (lists[key] ??= { seen: {}, picked: [] });
   const buffs = (list.buffs ??= {});
-  let changed = false;
+  // One entry per name: several ids of one buff in one update (Frenzy has 9) take the longest length, the kept icon
+  // (else the first), the latest end, so the same update never changes it twice (a save every 200 ms).
+  const byKey = new Map<string, BuffTimer[]>();
   for (const t of timers) {
     const id = String(buffKey(t.name));
+    byKey.set(id, [...(byKey.get(id) ?? []), t]);
+  }
+  let changed = false;
+  for (const [id, ts] of byKey) {
     const was = buffs[id];
-    const lengthMs = t.lengthMs ?? was?.lengthMs ?? 0;
-    const icon = t.icon ?? was?.icon;
-    if (!was || was.lengthMs !== lengthMs || was.name !== t.name || was.icon !== (icon ?? undefined)) changed = true;
-    buffs[id] = { name: t.name, ...(icon ? { icon } : {}), lengthMs, lastMs: Math.max(t.endMs, was?.lastMs ?? 0) };
+    const lengths = ts.map((t) => t.lengthMs).filter((l): l is number => typeof l === "number");
+    const lengthMs = lengths.length ? Math.max(...lengths) : was?.lengthMs ?? 0;
+    const icon = was?.icon ?? ts.find((t) => t.icon)?.icon ?? undefined;
+    const name = ts[0].name;
+    if (!was || was.lengthMs !== lengthMs || was.name !== name || was.icon !== icon) changed = true;
+    buffs[id] = { name, ...(icon ? { icon } : {}), lengthMs, lastMs: Math.max(...ts.map((t) => t.endMs), was?.lastMs ?? 0) };
   }
   if (changed) trim(list);
   return changed;

@@ -154,3 +154,13 @@ test("skill tracker: buffOf finds the buff of a pick by name, any id", () => {
   assert.equal(buffOf([frenzy, other], buffKey("Frenzy")), other, "the latest end");
   assert.equal(buffOf([frenzy], buffKey("Executor")), undefined);
 });
+
+test("skill tracker: two timers of one name in one update are one entry (longest length, first icon): no save loop", () => {
+  const lists: Record<string, SkillList> = {};
+  const a: BuffTimer = { ...frenzy, abnormal: 10000008, icon: "I1", lengthMs: 8_000 };
+  const b: BuffTimer = { ...frenzy, abnormal: 10000015, icon: "I2", lengthMs: 10_000 };
+  assert.equal(takeBuffs(lists, "A", [a, b]), true);
+  assert.deepEqual(lists.a.buffs![String(buffKey("Frenzy"))], { name: "Frenzy", icon: "I1", lengthMs: 10_000, lastMs: 20_000 });
+  assert.equal(takeBuffs(lists, "A", [a, b]), false, "the same update again saves nothing");
+  assert.equal(takeBuffs(lists, "A", [b, a]), false, "nor in the other order");
+});
