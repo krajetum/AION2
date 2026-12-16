@@ -71,6 +71,7 @@ pub fn run() {
             meter::skill_overlay,
             meter::skill_picks,
             meter::skill_picks_state,
+            meter::skill_overlay_mode,
             skill_squares::skill_square_unlink,
             skill_squares::skill_square_unlink_all,
             skill_squares::skill_square_links,
