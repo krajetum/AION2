@@ -6,8 +6,64 @@
 export interface Cooldown { skill: number; name: string; icon?: string | null; castMs: number; cdMs: number }
 /** A skill the meter saw a character use: its last cooldown (with the reductions of the time) and cast. */
 export interface SeenSkill { name: string; icon?: string; cdMs: number; lastMs: number }
-/** One character's skills: seen (by skill id as text) and the picked ones, in the order ticked. */
-export interface SkillList { seen: Record<string, SeenSkill>; picked: number[] }
+/** A timed buff on you now as the meter sends it (`MeterUpdate.buffTimers`, `buff_timers.rs`): this machine's clock;
+ *  `lengthMs` only when the meter saw it added; `stacks` from 1. */
+export interface BuffTimer { abnormal: number; name: string; icon?: string | null; endMs: number; lengthMs?: number | null; stacks: number }
+/** A buff the meter saw on a character: its full length (from the last fresh add) and when it last ended. */
+export interface SeenBuff { name: string; icon?: string; lengthMs: number; lastMs: number }
+/** One character's skills and buffs: seen skills (by skill id as text), seen buffs (by `buffKey` as text; absent in
+ *  saves from before buffs) and the picks of both, in the order ticked. */
+export interface SkillList { seen: Record<string, SeenSkill>; buffs?: Record<string, SeenBuff>; picked: number[] }
+
+/** Buff picks are `BUFF_ID` + a number from the buff's name: above every skill id (the largest ~30,012,371), and left
+ *  alone by `skillBase` (so a square window `skill-<id>` like a skill's). */
+export const BUFF_ID = 1_000_000_000;
+export const isBuff = (id: number) => id >= BUFF_ID;
+/** A buff is its name (2026-12-16, the player's choice): its ids carry the applying skill's specializations and one buff
+ *  has several (Frenzy: 9). FNV-1a of the lowercased name, under 100,000,000. */
+export function buffKey(name: string): number {
+  let h = 0x811c9dc5;
+  for (const ch of trackerKey(name)) {
+    h ^= ch.codePointAt(0)!;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return BUFF_ID + (h % 100_000_000);
+}
+
+/** The buff of a pick among the meter's timers: the one ending last (any of its ids). */
+export function buffOf(timers: BuffTimer[], pick: number): BuffTimer | undefined {
+  let best: BuffTimer | undefined;
+  for (const t of timers) if (buffKey(t.name) === pick && (!best || t.endMs > best.endMs)) best = t;
+  return best;
+}
+
+/** The meter's buffs on the character played into its seen buffs; true when it needs saving (a new buff, another
+ *  length, name or icon: a renewal moves `lastMs` in memory only). */
+export function takeBuffs(lists: Record<string, SkillList>, name: string, timers: BuffTimer[]): boolean {
+  const key = trackerKey(name);
+  if (!key || !timers.length) return false;
+  const list = (lists[key] ??= { seen: {}, picked: [] });
+  const buffs = (list.buffs ??= {});
+  // One entry per name: several ids of one buff in one update (Frenzy has 9) take the longest length, the kept icon
+  // (else the first), the latest end, so the same update never changes it twice (a save every 200 ms).
+  const byKey = new Map<string, BuffTimer[]>();
+  for (const t of timers) {
+    const id = String(buffKey(t.name));
+    byKey.set(id, [...(byKey.get(id) ?? []), t]);
+  }
+  let changed = false;
+  for (const [id, ts] of byKey) {
+    const was = buffs[id];
+    const lengths = ts.map((t) => t.lengthMs).filter((l): l is number => typeof l === "number");
+    const lengthMs = lengths.length ? Math.max(...lengths) : was?.lengthMs ?? 0;
+    const icon = was?.icon ?? ts.find((t) => t.icon)?.icon ?? undefined;
+    const name = ts[0].name;
+    if (!was || was.lengthMs !== lengthMs || was.name !== name || was.icon !== icon) changed = true;
+    buffs[id] = { name, ...(icon ? { icon } : {}), lengthMs, lastMs: Math.max(...ts.map((t) => t.endMs), was?.lastMs ?? 0) };
+  }
+  if (changed) trim(list);
+  return changed;
+}
 
 /** A picked skill as the overlay window gets it (the main window sends them, `skill_picks`). */
 export interface SeenPick { skill: number; name: string; icon?: string }
@@ -16,7 +72,7 @@ export interface SeenPick { skill: number; name: string; icon?: string }
 export function picksOf(list: SkillList | undefined): SeenPick[] {
   if (!list) return [];
   return list.picked.flatMap((skill) => {
-    const s = list.seen[String(skill)];
+    const s = isBuff(skill) ? list.buffs?.[String(skill)] : list.seen[String(skill)];
     return s ? [{ skill, name: s.name, ...(s.icon ? { icon: s.icon } : {}) }] : [];
   });
 }
@@ -91,13 +147,13 @@ export function cdText(ms: number) {
   return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : String(s);
 }
 
-/** The newest `MAX_SEEN` skills; picks only of skills seen. */
+/** The newest `MAX_SEEN` skills and buffs; picks only of skills / buffs seen. */
 function trim(list: SkillList) {
-  const ids = Object.keys(list.seen);
-  if (ids.length > MAX_SEEN) {
-    ids.sort((a, b) => list.seen[b].lastMs - list.seen[a].lastMs).slice(MAX_SEEN).forEach((id) => delete list.seen[id]);
+  for (const map of [list.seen, list.buffs ?? {}] as Record<string, { lastMs: number }>[]) {
+    const ids = Object.keys(map);
+    if (ids.length > MAX_SEEN) ids.sort((a, b) => map[b].lastMs - map[a].lastMs).slice(MAX_SEEN).forEach((id) => delete map[id]);
   }
-  list.picked = list.picked.filter((id) => String(id) in list.seen);
+  list.picked = list.picked.filter((id) => String(id) in (isBuff(id) ? list.buffs ?? {} : list.seen));
 }
 
 /** Saves from before `skillBase`: one skill seen under several specializations is kept once, the newest, picked once. */
@@ -130,6 +186,14 @@ export function cleanSkillTracker(v: unknown): Record<string, SkillList> {
       seen[id] = { name: s.name, ...(typeof s.icon === "string" ? { icon: s.icon } : {}), cdMs: s.cdMs, lastMs: s.lastMs };
     }
     const list: SkillList = { seen, picked: Array.isArray(raw.picked) ? raw.picked.filter((n: unknown) => Number.isInteger(n)) : [] };
+    if (raw.buffs && typeof raw.buffs === "object" && !Array.isArray(raw.buffs)) {
+      const buffs: Record<string, SeenBuff> = {};
+      for (const [id, b] of Object.entries(raw.buffs as Record<string, any>)) {
+        if (!/^\d+$/.test(id) || !isBuff(+id) || !b || typeof b.name !== "string" || !isNum(b.lengthMs) || !isNum(b.lastMs)) continue;
+        buffs[id] = { name: b.name, ...(typeof b.icon === "string" ? { icon: b.icon } : {}), lengthMs: b.lengthMs, lastMs: b.lastMs };
+      }
+      list.buffs = buffs;
+    }
     mergeSpecs(list);
     trim(list);
     out[key] = list;

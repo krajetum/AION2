@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Settings › Overlays: the skill cooldowns overlay's switch and the skills it shows, picked among the ones the meter saw
-  // the character played use (a skill appears after its first cast). One list per character; the overlay follows the
+  // Settings › Overlays: the skill cooldowns overlay's switch and what it shows, picked among the skills the meter saw
+  // the character played use (after its first cast) and the timed buffs it saw on them (after the first time on):
+  // two sections, never mixed (the player's wish, 2026-12-16). One list per character; the overlay follows the
   // character in game. In the browser preview the demo's skills, in memory only.
   import { Button } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
@@ -24,9 +25,10 @@
     void demoTick;
     if (!demo) return name ? ui.data.skillTracker[trackerKey(name)] : undefined;
     const l = demoSeen(ui.meter); // a plain object outside the save: a copy, so a tick shows
-    return l && { seen: { ...l.seen }, picked: [...l.picked] };
+    return l && { seen: { ...l.seen }, buffs: { ...l.buffs }, picked: [...l.picked] };
   });
   const seen = $derived(list ? Object.entries(list.seen).map(([id, s]) => ({ id: +id, ...s })).sort((a, b) => a.name.localeCompare(b.name)) : []);
+  const buffs = $derived(list?.buffs ? Object.entries(list.buffs).map(([id, b]) => ({ id: +id, ...b })).sort((a, b) => a.name.localeCompare(b.name)) : []);
 
   function pick(skill: number) {
     if (!name) return;
@@ -35,7 +37,18 @@
   }
 </script>
 
-<Panel title="Skill cooldowns">
+{#snippet row(id: number, label: string, icon: string | undefined, ms: number)}
+  {@const at = list?.picked.indexOf(id) ?? -1}
+  <li><label class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted/60">
+    <Checkbox checked={at >= 0} onCheckedChange={() => pick(id)} aria-label="Show {label}" />
+    {#if icon}<img class="size-6 rounded" src={skillIconUrl(icon)} alt="" loading="lazy">{:else}<span class="size-6 rounded bg-secondary" aria-hidden="true"></span>{/if}
+    <span class="min-w-0 flex-1 truncate">{label}</span>
+    {#if at >= 0}<span class="text-xs text-primary tabular-nums">#{at + 1}</span>{/if}
+    {#if ms > 0}<span class="text-xs text-muted-foreground tabular-nums">{cdText(ms)}{ms < 60_000 ? " s" : ""}</span>{/if}
+  </label></li>
+{/snippet}
+
+<Panel title="Skill cooldowns and buffs">
   <label class="{ROW} cursor-pointer"><span>Skill cooldowns overlay</span>
     <Switch checked={ui.data.settings.skillOverlay} disabled={!isDesktop()}
       onCheckedChange={(v) => act(() => { ui.data.settings.skillOverlay = v; skillOverlay(v).catch((e) => console.warn("Skill overlay", e)); })} /></label>
@@ -46,23 +59,27 @@
   <div class={ROW}><span class="text-sm text-muted-foreground">Each skill is its own square: drop one next to another to link them and move them together; right-click a square to unlink it; drag a square's corner to resize them all.</span>
     <Button size="sm" variant="outline" disabled={!isDesktop()} onclick={() => unlinkAllSkillSquares()}>Unlink all</Button></div>
   {#if !name}
-    <p class="hint">Log in to a character with the meter on: the skills you cast show up here to pick.</p>
-  {:else if !seen.length}
-    <p class="hint">No skill with a cooldown seen on {name} yet: cast the ones you want to track once, then tick them here.</p>
+    <p class="hint">Log in to a character with the meter on: the skills you cast and the buffs you get show up here to pick.</p>
   {:else}
-    <p class="hint">{name}{demo ? " (demo, not saved)" : ""}: tick the skills to show, in the order they appear on the overlay.</p>
-    <ul class="grid gap-1 sm:grid-cols-2">
-      {#each seen as s (s.id)}
-        {@const at = list?.picked.indexOf(s.id) ?? -1}
-        <li><label class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted/60">
-          <Checkbox checked={at >= 0} onCheckedChange={() => pick(s.id)} aria-label="Show {s.name}" />
-          {#if s.icon}<img class="size-6 rounded" src={skillIconUrl(s.icon)} alt="" loading="lazy">{:else}<span class="size-6 rounded bg-secondary" aria-hidden="true"></span>{/if}
-          <span class="min-w-0 flex-1 truncate">{s.name}</span>
-          {#if at >= 0}<span class="text-xs text-primary tabular-nums">#{at + 1}</span>{/if}
-          <span class="text-xs text-muted-foreground tabular-nums">{cdText(s.cdMs)}{s.cdMs < 60_000 ? " s" : ""}</span>
-        </label></li>
-      {/each}
-    </ul>
-    <p class="hint">The times are the game's own, with your cooldown reduction as of your last cast. Drag the squares where you want them, over the game or in Edit overlays.</p>
+    <p class="hint">{name}{demo ? " (demo, not saved)" : ""}: tick what to show; #n = its place among the squares.</p>
+    <h3 class="mt-3 text-sm font-medium">Skills</h3>
+    {#if !seen.length}
+      <p class="hint">No skill with a cooldown seen on {name} yet: cast the ones you want to track once, then tick them here.</p>
+    {:else}
+      <ul class="grid gap-1 sm:grid-cols-2">
+        {#each seen as s (s.id)}{@render row(s.id, s.name, s.icon, s.cdMs)}{/each}
+      </ul>
+      <p class="hint">Cooldowns are the game's own, with your cooldown reduction as of your last cast.</p>
+    {/if}
+    <h3 class="mt-3 text-sm font-medium">Buffs</h3>
+    {#if !buffs.length}
+      <p class="hint">No timed buff seen on {name} yet: once a buff is on you, it shows up here. Its square shows how long it still lasts, dimmed while it is off.</p>
+    {:else}
+      <ul class="grid gap-1 sm:grid-cols-2">
+        {#each buffs as b (b.id)}{@render row(b.id, b.name, b.icon, b.lengthMs)}{/each}
+      </ul>
+      <p class="hint">A buff's square shows how long it still lasts, dimmed while it is off, with its stacks from 2.</p>
+    {/if}
+    <p class="hint">Drag the squares where you want them, over the game or in Edit overlays.</p>
   {/if}
 </Panel>

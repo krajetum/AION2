@@ -9,7 +9,7 @@ import { charFor, eventsFrom, SUGGEST_MS, type MeterEvent } from "./domain/trigg
 import { autoTick } from "./app/auto.ts";
 import { settleChaotic, takeMissions } from "./app/missions.ts";
 import { takeSeasonMissions } from "./app/season.ts";
-import { takeSkillCasts } from "./app/skill-tracker.ts";
+import { takeSkillCasts, takeSkillBuffs } from "./app/skill-tracker.ts";
 import { picksOf, trackerKey } from "./domain/skill-tracker.ts";
 import { CHAOTIC_MAP, KINA_TASK } from "./domain/missions.ts";
 import type { Task } from "./domain/types.ts";
@@ -135,7 +135,11 @@ async function main() {
       autoTrack(eventsFrom(last, latest, Date.now()), latest);
       gameMissions(latest);
       // The skill tracker: every skill the character played cast (app/skill-tracker.ts), saved only when one is new or its cooldown changed.
-      if (!latest.demo && takeSkillCasts(ui.data, latest.profile?.name, latest.cooldowns)) save();
+      if (!latest.demo) {
+        const casts = takeSkillCasts(ui.data, latest.profile?.name, latest.cooldowns);
+        const buffs = takeSkillBuffs(ui.data, latest.profile?.name, latest.buffTimers);
+        if (casts || buffs) save();
+      }
       // Another character in game: the overlay shows its picks (also sent by the Settings picker on each tick).
       if (!latest.demo && (latest.profile?.name ?? "") !== picksFor) {
         picksFor = latest.profile?.name ?? "";
