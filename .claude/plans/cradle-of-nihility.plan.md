@@ -1,6 +1,6 @@
 # Map: Cradle of Nihility (dungeon)
 
-Status: ready for implementation · Type: feature · Planned: 2026-12-16
+Status: built · Type: feature · Planned: 2026-12-16
 
 ## Problem
 A new dungeon, Cradle of Nihility, has no map: the Map page and the radar don't show where you are in it.
@@ -17,7 +17,7 @@ A new dungeon, Cradle of Nihility, has no map: the Map page and the radar don't 
 - Picture: the player's two whole-map screenshots (2026-12-16 21:17:48 / :58) joined; fit from the 5 zoomed screenshots' marker vs the recorded positions + the entrance.
 
 ## Features to implement
-- [ ] **F1. Cradle of Nihility on the Map page** (S)
+- [x] **F1. Cradle of Nihility on the Map page** (S)
   - Acceptance (EARS):
     - WHILE you are in map 600122 or 600123 THE Map page SHALL show the Cradle of Nihility picture with your marker where the game's map puts you (within ~2% of the picture's width at the 5 screenshot spots).
     - THE dungeon SHALL be listed in the Map menu's Dungeons tab as "Cradle of Nihility".
@@ -27,3 +27,6 @@ A new dungeon, Cradle of Nihility, has no map: the Map page and the radar don't 
 
 ## Open questions
 - None blocking.
+
+## Build notes
+- 2026-12-17: the picture = screenshots 1 and 2 joined 523 px apart (OpenCV SIFT, scale 1.000, no rotation), blended across the overlap; the zoomed ones (3-7) matched 1:1 (scale 1.000); the arrow's centre read by hand; fit residuals ≤ 12 px. `isMapKey` was a hard-coded list (the new map couldn't be picked in the Dungeon select): now any `MAPS` key, tested.
