@@ -15,7 +15,7 @@ The player wants an option for the skill / buff squares overlay: shown only in c
 - [x] **F1. Combat-only squares** (S)
   - Acceptance (EARS):
     - WHILE "In combat only" is set and no fight moves THE app SHALL hide the squares (kept open, hidden).
-    - WHEN the fight moves (damage, healing or damage taken grow) THE app SHALL show them; WHEN the DPS idle time passes with no growth THE app SHALL hide them.
+    - WHEN the fight moves (damage, healing or damage taken grow) or you cast anything THE app SHALL show them; WHEN the DPS idle time passes with no growth THE app SHALL hide them.
     - WHILE "Permanent" is set THE app SHALL show them as today.
     - WHILE Edit overlays is open THE app SHALL show them in either mode.
     - THE setting SHALL default to "In combat only" and be in the skill / buff panel of Settings › Overlays.

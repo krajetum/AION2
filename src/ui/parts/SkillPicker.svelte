@@ -55,8 +55,8 @@
       onCheckedChange={(v) => act(() => { ui.data.settings.skillOverlay = v; skillOverlay(v).catch((e) => console.warn("Skill overlay", e)); })} /></label>
   <div class={ROW}><span>Show</span>
     <ToggleGroup.Root type="single" variant="outline" size="sm" value={ui.data.settings.skillOverlayMode} disabled={!isDesktop()}
-      onValueChange={(v) => { if (v !== "combat" && v !== "always") return; act(() => { ui.data.settings.skillOverlayMode = v; skillOverlayMode(v === "combat"); }); }}>
-      <ToggleGroup.Item value="combat" title="Shown while a fight moves, hidden after the DPS idle seconds">In combat only</ToggleGroup.Item>
+      onValueChange={(v) => { if (v !== "combat" && v !== "always") return; act(() => { ui.data.settings.skillOverlayMode = v; skillOverlayMode(v === "combat").catch((e) => console.warn("Skill overlay mode", e)); }); }}>
+      <ToggleGroup.Item value="combat" title="Shown while you fight (a cast of yours or a fight the meter shows), hidden after the DPS idle seconds (0 = never hidden once a fight started)">In combat only</ToggleGroup.Item>
       <ToggleGroup.Item value="always">Permanent</ToggleGroup.Item>
     </ToggleGroup.Root></div>
   <label class={ROW}><span>Square size</span><NativeSelect value={String(ui.data.settings.skillSquareSize)} disabled={!isDesktop()}

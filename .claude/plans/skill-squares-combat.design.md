@@ -31,3 +31,6 @@ UI: a ToggleGroup "Show: In combat only / Permanent" under the switch.
 - [x] **T1.1** Rust flag, mode, command + tests — files: `src-tauri/src/meter.rs`, `lib.rs`
 - [x] **T1.2** setting, infra, main, Settings control + test — files: `types.ts`, `save-file.ts`, test, `infra/meter.ts`, `main.ts`, `SkillPicker.svelte`
 - [x] **T1.3** CLAUDE.md
+
+## Build changes
+- 2026-12-16, review: in boss mode (the meter's default) the fight's rows stay empty against trash mobs and in PvP, so the idle watch alone saw no combat there: a cast of yours (`cooldowns::last_own_cast_ms`, any skill incl. basic attacks) within the idle time counts too (`Auto.casting`, `casting()`). Squares are built hidden before the first fight (`sync(app, on, show)`), not mid-fight. Paused: combat frozen as it was (the meter reads nothing while paused).
