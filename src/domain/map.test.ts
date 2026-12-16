@@ -594,7 +594,7 @@ const MAPS_ALL_KEYS = () => MAPS.map((m) => m.key);
 
 test("Cradle of Nihility fit puts the recorded run on the screenshots' arrow", () => {
   // 2026-12-16 21:17 (hard, 600123): where the recording had the player at each screenshot's time (interpolated) vs
-  // the arrow's centre on the joined picture; within 13 px.
+  // the arrow's centre on the joined picture; within 12 px (13 allowed).
   const near = (a: { x: number; y: number }, x: number, y: number) => Math.hypot(a.x - x, a.y - y) < 13;
   assert.ok(near(applyAffine(NIHILITY_FIT, 72933, 19996), 1768.8, 1232.5), "the entrance");
   assert.ok(near(applyAffine(NIHILITY_FIT, 51389, 40044), 1473.1, 1514.6), "the south-east boss island");
@@ -605,4 +605,5 @@ test("Cradle of Nihility fit puts the recorded run on the screenshots' arrow", (
   assert.deepEqual([600122, 600123].map(mapOf), ["nihility", "nihility"]);
   assert.equal(worldMap("nihility").name, "Cradle of Nihility");
   assert.ok(MAPS_ALL_KEYS().every(isMapKey), "every map's key is a map key (the page's picker and saves check it)");
+  assert.ok(![undefined, null, 42, "", "nope", "Nihility"].some(isMapKey), "anything else is not");
 });

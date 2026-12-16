@@ -21,7 +21,7 @@ A new dungeon, Cradle of Nihility, has no map: the Map page and the radar don't 
   - Acceptance (EARS):
     - WHILE you are in map 600122 or 600123 THE Map page SHALL show the Cradle of Nihility picture with your marker where the game's map puts you (within ~2% of the picture's width at the 5 screenshot spots).
     - THE dungeon SHALL be listed in the Map menu's Dungeons tab as "Cradle of Nihility".
-  - Where: `src/domain/map.ts` (`NIHILITY_FIT`, `NIHILITY_MAP_IDS`, `MAPS`), `src/ui/maps.ts`, `src/assets/ncsoft/cradle-of-nihility.png`, `domain/arena.ts` `KNOWN_MAPS` (names 600122/600123), CLAUDE.md.
+  - Where: `src/domain/map.ts` (`NIHILITY_FIT`, `NIHILITY_MAP_IDS`, `MAPS`), `src/ui/maps.ts`, `src/assets/ncsoft/cradle-of-nihility-map.webp`, `domain/arena.ts` `KNOWN_MAPS` (names 600122/600123), CLAUDE.md.
   - Tests: `npm test` `map.test.ts` (the fit puts the 5 recorded spots on their screenshot markers; ids on the entry; `mapLabel`); browser pane (the Map page with the picture).
   - Depends on: none
 

@@ -61,7 +61,7 @@ export function mergeRound(prev: ArenaMatch, m: ArenaMatch): boolean {
 
 /** Adds a match unless it is logged already (the meter resends the last one), or merges it into the last as
  *  its next round. Returns whether anything changed. */
-/** Instance dungeons (Krao Cave 600001 … Ferocious Horn Den 600093, Shattered Arkanis 610062): PvE, never a match. A party member's hit on
+/** Instance dungeons (Krao Cave 600001 … Ferocious Horn Den 600093, Shattered Arkanis 610062, Cradle of Nihility 600123): PvE, never a match. A party member's hit on
  *  a player-like target in Fire Temple (600023) went into the arena log as a match, 2026-11-18. */
 export const isDungeonMap = (mapId: number | null | undefined) => mapId != null && mapId >= 600_000 && mapId < 700_000;
 
