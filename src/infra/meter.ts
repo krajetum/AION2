@@ -3,7 +3,7 @@
 // labelled demo fight stands in, only to preview the UI.
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { SoulPop } from "../domain/soul-pop.ts";
-import type { BuffTimer, Cooldown, SeenPick } from "../domain/skill-tracker.ts";
+import { buffKey, type BuffTimer, type Cooldown, type SeenPick } from "../domain/skill-tracker.ts";
 import { listen } from "@tauri-apps/api/event";
 import type { ArenaMatch, BossTimer, MeterUpdate, MeterView, PlayerRow, RecorderStatus } from "../domain/meter.ts";
 
@@ -57,7 +57,7 @@ export const sendSkillPicks = (picks: SeenPick[]) => (isTauri() ? invoke<void>("
 /** The overlay window: the picks kept now (the window may be made after they were sent), then each change. Browser: the demo's. */
 export async function onSkillPicks(fn: (p: SeenPick[]) => void): Promise<() => void> {
   if (!isTauri()) {
-    fn(DEMO_COOLDOWNS.map(({ skill, name }) => ({ skill, name })));
+    fn([...DEMO_COOLDOWNS.map(({ skill, name }) => ({ skill, name })), ...DEMO_BUFF_NAMES.map((name) => ({ skill: buffKey(name), name }))]);
     return () => {};
   }
   const now = await invoke<SeenPick[] | null>("skill_picks_state");
@@ -195,6 +195,7 @@ function demoCooldowns(now: number): Cooldown[] {
   });
 }
 
+const DEMO_BUFF_NAMES = ["Demo buff A", "Demo buff B"];
 /** Two labelled demo buffs (browser preview: the buff squares): A on for 10 s of every 16 s, B with 2 stacks for 5 s
  *  of every 8 s (on, off and stacks: every look of a buff square). */
 function demoBuffs(now: number): BuffTimer[] {
