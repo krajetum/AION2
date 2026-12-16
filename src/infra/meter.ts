@@ -3,7 +3,7 @@
 // labelled demo fight stands in, only to preview the UI.
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { SoulPop } from "../domain/soul-pop.ts";
-import type { Cooldown, SeenPick } from "../domain/skill-tracker.ts";
+import type { BuffTimer, Cooldown, SeenPick } from "../domain/skill-tracker.ts";
 import { listen } from "@tauri-apps/api/event";
 import type { ArenaMatch, BossTimer, MeterUpdate, MeterView, PlayerRow, RecorderStatus } from "../domain/meter.ts";
 
@@ -195,6 +195,17 @@ function demoCooldowns(now: number): Cooldown[] {
   });
 }
 
+/** Two labelled demo buffs (browser preview: the buff squares): A on for 10 s of every 16 s, B with 2 stacks for 5 s
+ *  of every 8 s (on, off and stacks: every look of a buff square). */
+function demoBuffs(now: number): BuffTimer[] {
+  const t = now - demo.start, out: BuffTimer[] = [];
+  const a = t % 16_000;
+  if (a < 10_000) out.push({ abnormal: 1, name: "Demo buff A", icon: null, endMs: now + 10_000 - a, lengthMs: 10_000, stacks: 1 });
+  const b = t % 8_000;
+  if (b < 5_000) out.push({ abnormal: 2, name: "Demo buff B", icon: null, endMs: now + 5_000 - b, lengthMs: 5_000, stacks: 2 });
+  return out;
+}
+
 function demoUpdate(): MeterUpdate {
   const t = Date.now() - demo.start;
   if (!demo.paused) demo.dmg = DEMO_PARTY.map((p, i) => Math.round(p.rate * t / 1000 * (0.9 + 0.2 * Math.abs(Math.sin(t / 3000 + i)))));
@@ -220,7 +231,7 @@ function demoUpdate(): MeterUpdate {
   })).sort((a, b) => b.damage - a.damage);
   return {
     status: "connected", message: "Demo fight (browser preview, not real data)", port: null, device: null, pingMs: 42,
-    paused: demo.paused, partyOnly: demo.partyOnly, view: demo.view, demo: true, cooldowns: demoCooldowns(Date.now()),
+    paused: demo.paused, partyOnly: demo.partyOnly, view: demo.view, demo: true, cooldowns: demoCooldowns(Date.now()), buffTimers: demoBuffs(Date.now()),
     bosses: DEMO_BOSSES, odyle: { basic: 30, charged: 840, owner: "Main" },
     // The amounts after the shop of 2026-10-27 12:47.
     wallet: { owner: "Main", values: { "930100031": 5_061_092, "930100001": 0, "930100003": 225_824, "930100017": 35_085, "930100011": 235, "930100019": 10_620 }, atMs: DEMO_SEEN - 5 * 60_000,
