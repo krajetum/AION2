@@ -68,6 +68,20 @@ pub struct Cooldown {
     pub cd_ms: u32,
 }
 
+/// A timed buff on you now, for the skill overlay's buff squares (`buff_timers.rs` + its name and icon as the DPS Log's).
+#[derive(Debug, Clone, serde::Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BuffTimer {
+    pub abnormal: u32,
+    pub name: String,
+    pub icon: Option<String>,
+    /// When it ends, this machine's clock.
+    pub end_ms: i64,
+    /// Its full length when the meter saw it added.
+    pub length_ms: Option<i64>,
+    pub stacks: u32,
+}
+
 /// The icon file of a skill, the way A2Tools' `skillIcons.js` resolves it: theostones by quality and
 /// number, basic attacks none, then the game-data table, then the class's `ICON_<class>_SKILL_<nn>` pattern.
 /// The page loads `https://assets.playnccdn.com/static-aion2-gamedata/resources/<icon>.png`.

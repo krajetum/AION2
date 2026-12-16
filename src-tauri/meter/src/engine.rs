@@ -107,6 +107,8 @@ pub struct Update {
     pub pvp_deaths: Vec<i64>,
     /// Each of your skills' last cast with its cooldown (`cooldowns.rs`), with the skill's name and icon.
     pub cooldowns: Vec<crate::snapshot::Cooldown>,
+    /// Your timed buffs on now (`buff_timers.rs`), named and with icons as the DPS Log's buffs.
+    pub buff_timers: Vec<crate::snapshot::BuffTimer>,
 }
 
 /// A field boss as the map the player opened shows it (`capture::boss_map`).
@@ -488,6 +490,17 @@ impl Engine {
                     icon: crate::snapshot::skill_icon(c.skill as i32),
                     cast_ms: c.cast_ms,
                     cd_ms: c.cd_ms,
+                })
+                .collect(),
+            buff_timers: crate::buff_timers::snapshot(crate::clock::now_ms())
+                .into_iter()
+                .map(|b| crate::snapshot::BuffTimer {
+                    abnormal: b.abnormal,
+                    name: crate::buffs::buff_name(b.abnormal, b.skill),
+                    icon: crate::buffs::buff_icon(b.abnormal, b.skill),
+                    end_ms: b.end_ms,
+                    length_ms: b.length_ms,
+                    stacks: b.stacks,
                 })
                 .collect(),
             souls: crate::souls::snapshot()
