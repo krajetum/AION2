@@ -69,7 +69,7 @@
 <style>
   /* A buff not on you: its icon dimmed. */
   .off > :global(img), .off > span:not(.stacks) { filter: grayscale(1); opacity: 0.35; }
-  .stacks { text-shadow: 0 0 3px #000, 0 0 2px #000; }
+  .stacks { text-shadow: 0 0 3px var(--background), 0 0 2px var(--background); }
   .linked { border-color: color-mix(in oklch, var(--primary) 55%, transparent); }
   .editing { border: 2px dashed var(--primary); cursor: move; }
   /* The corner grip: on hover, always while editing the overlays. */
