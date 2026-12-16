@@ -1,6 +1,6 @@
 # Buff timers in the skill overlay: design
 
-Status: ready for implementation · Plan: buff-timers.plan.md · Designed: 2026-12-16
+Status: built · Plan: buff-timers.plan.md · Designed: 2026-12-16
 
 ## Overview
 A new meter module keeps the timed abnormals on you now (from the records `capture::abnormal` already parses) and the
@@ -63,8 +63,8 @@ pub buff_timers: Vec<crate::snapshot::BuffTimer>  // buffs::buff_name / buff_ico
 - real frame → `executor_from_the_recording` (2026-12-15 19:5x, you = 175)
 
 **Tasks**
-- [ ] **T1.1** module + tests — files: `meter/src/buff_timers.rs`, `meter/src/lib.rs` — proves: `cargo test -p aion2-meter buff_timers`
-- [ ] **T1.2** fed from the tap, sent in `Update.buffTimers`, `replay` prints `BUFF:` — files: `tap.rs`, `engine.rs`, `snapshot.rs`, `examples/replay.rs` — proves: replay of the 2026-12-15 recording prints Executor
+- [x] **T1.1** module + tests — files: `meter/src/buff_timers.rs`, `meter/src/lib.rs` — proves: `cargo test -p aion2-meter buff_timers`
+- [x] **T1.2** fed from the tap, sent in `Update.buffTimers`, `replay` prints `BUFF:` — files: `tap.rs`, `engine.rs`, `snapshot.rs`, `examples/replay.rs` — proves: replay of the 2026-12-15 recording prints Executor
 
 ### F2. Buffs seen and picked per character
 **Interfaces**
@@ -83,23 +83,23 @@ export function buffOf(timers: BuffTimer[], pickId: number): BuffTimer | undefin
 **Tests:** `skill-tracker.test.ts` "takeBuffs files a buff once and saves only on news", "picks hold skills and buffs in one order", "cleanSkillTracker keeps buffs and drops bad ones", "buffOf finds the buff of a pick".
 
 **Tasks**
-- [ ] **T2.1** domain: types, `buffKey`, `takeBuffs`, `buffOf`, `picksOf`, `trim` (keeps buff picks of seen buffs), `cleanSkillTracker` — files: `domain/skill-tracker.ts`, test — proves: the tests above + "a buff pick survives takeCasts and a reload"
-- [ ] **T2.2** app + main: `takeSkillBuffs` on each real update, `MeterUpdate.buffTimers` type — files: `app/skill-tracker.ts`, `domain/meter.ts`, `main.ts`
+- [x] **T2.1** domain: types, `buffKey`, `takeBuffs`, `buffOf`, `picksOf`, `trim` (keeps buff picks of seen buffs), `cleanSkillTracker` — files: `domain/skill-tracker.ts`, test — proves: the tests above + "a buff pick survives takeCasts and a reload"
+- [x] **T2.2** app + main: `takeSkillBuffs` on each real update, `MeterUpdate.buffTimers` type — files: `app/skill-tracker.ts`, `domain/meter.ts`, `main.ts`
 
 ### F3. Buffs section in the picker
 **Interfaces:** `SkillPicker.svelte`: `seenSkills`, `seenBuffs` derived; two lists under "Skills" / "Buffs" headings, each with its hint; `pick(id)` unchanged.
 **Errors & edge cases:** no buff seen yet → "No buff seen on X yet: …"; demo → one labelled demo buff (`demoSeen`, `infra/meter.ts` demo update carries `buffTimers`).
 **Tests:** browser pane (`web-ui`): both sections, ticking the demo buff shows #n.
 **Tasks**
-- [ ] **T3.1** picker sections + demo buff — files: `ui/parts/SkillPicker.svelte`, `ui/skill-tracker.ts`, `infra/meter.ts`
+- [x] **T3.1** picker sections + demo buff — files: `ui/parts/SkillPicker.svelte`, `ui/skill-tracker.ts`, `infra/meter.ts`
 
 ### F4. Buff squares
 **Interfaces:** `SkillSquare.svelte`: `isBuff(base)` → `timer = buffOf(buffTimers, base)`; on = `timer && timer.endMs > now`; text = `cdText(endMs - now)`; class `off` (grayscale, opacity .4) when not on; stack badge when `stacks >= 2`.
 **Errors & edge cases:** the buff never seen this session → dimmed; label route `#skill-\d+` already matches.
 **Tests:** browser pane `#skill-<BUFF_ID+demo>`: on with time, then dimmed; stacks badge.
 **Tasks**
-- [ ] **T4.1** square view — files: `ui/SkillSquare.svelte`
-- [ ] **T4.2** CLAUDE.md + plan status — files: `CLAUDE.md`, plan, design
+- [x] **T4.1** square view — files: `ui/SkillSquare.svelte`
+- [x] **T4.2** CLAUDE.md + plan status — files: `CLAUDE.md`, plan, design
 
 ## Risks
 - Server clock gap wrong on the first add (lag) → off by the latency only (tens of ms), next add re-measures.

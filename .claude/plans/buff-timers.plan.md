@@ -1,6 +1,6 @@
 # Buff timers in the skill overlay
 
-Status: designed · Design: buff-timers.design.md · Type: feature · Planned: 2026-12-16
+Status: built · Design: buff-timers.design.md · Type: feature · Planned: 2026-12-16
 
 ## Problem
 The player wants the skill overlay to show buffs too, each in its own square like a skill, but with how long the buff
@@ -32,7 +32,7 @@ Buffs are picked in Settings like skills, in their own section so the two lists 
 ## Features to implement
 Ordered: implement top to bottom.
 
-- [ ] **F1. Your timed buffs in the meter** (M) — a meter module tracking the timed abnormals on you now, sent as `Update.buffTimers`.
+- [x] **F1. Your timed buffs in the meter** (M) — a meter module tracking the timed abnormals on you now, sent as `Update.buffTimers`.
   - Acceptance (EARS):
     - WHEN a timed abnormal (length 1 ms-3 h, not hidden) is added or changed on you THE meter SHALL list it with its name, icon, start and end on this machine's clock.
     - WHEN it is removed, or its end passes, THE meter SHALL stop listing it.
@@ -43,7 +43,7 @@ Ordered: implement top to bottom.
   - Tests: `cargo test -p aion2-meter buff_timers` (add, end, removal, passive ignored, stacks, map load, offset) + the 2026-12-15 recording's Executor add.
   - Depends on: none
 
-- [ ] **F2. Buffs seen and picked per character** (S) — buffs into the save next to skills, in their own map.
+- [x] **F2. Buffs seen and picked per character** (S) — buffs into the save next to skills, in their own map.
   - Acceptance (EARS):
     - WHEN the meter lists a buff on the character played THE app SHALL add it to that character's seen buffs (name, icon, length, last seen).
     - THE app SHALL keep seen buffs apart from seen skills, and picks of both in one ordered list (buff picks as `BUFF_ID` + abnormal id).
@@ -52,7 +52,7 @@ Ordered: implement top to bottom.
   - Tests: `npm test` `skill-tracker.test.ts` (take, pick order across both, clean old saves).
   - Depends on: F1
 
-- [ ] **F3. Buffs section in the picker** (S) — Settings › Overlays: a Skills section and a Buffs section.
+- [x] **F3. Buffs section in the picker** (S) — Settings › Overlays: a Skills section and a Buffs section.
   - Acceptance (EARS):
     - THE picker SHALL show the character's seen skills and seen buffs in two separate sections, each with its own hint when empty.
     - WHEN a buff is ticked THE app SHALL add its square to the overlay, in the order ticked with the skills (#n).
@@ -60,7 +60,7 @@ Ordered: implement top to bottom.
   - Tests: UI check in the browser pane (`web-ui`, demo meter): two sections, ticking a buff shows #n.
   - Depends on: F2
 
-- [ ] **F4. Buff squares** (S) — a picked buff's square shows the time left while on, dimmed while off, stack count from 2.
+- [x] **F4. Buff squares** (S) — a picked buff's square shows the time left while on, dimmed while off, stack count from 2.
   - Acceptance (EARS):
     - WHILE the buff is on you THE square SHALL show its icon at full colour and the time left (`cdText`).
     - WHILE it is not THE square SHALL show its icon dimmed and no time.
