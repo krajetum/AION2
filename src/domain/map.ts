@@ -434,10 +434,10 @@ export const ARKANIS_MAP_IDS = [600063, 600065, 600068, 610062];
  * the picture (21:19-21:28, their capture times = the recording's) and the entrance, against where the recording had
  * the player at each one's time (interpolated): axis-aligned least squares, the same scale on both axes to 0.13%,
  * within 12 px of them; the walk of the whole run follows the islands. Normal (600122, recording of 2026-12-17 00:40)
- * loads with its entrance on the very spot: one layout.
+ * loads with its entrance on the very spot, 600121 (recording of 2026-12-17 12:51) 360 units from it (5 px): one layout.
  */
 export const NIHILITY_FIT: Affine = [0.013528, 0, 774.424, 0, 0.01351, 970.333];
-export const NIHILITY_MAP_IDS = [600122, 600123];
+export const NIHILITY_MAP_IDS = [600121, 600122, 600123];
 
 /**
  * The page's maps. Asmodian: the bundled world map and its fit (map 1110). Abyss: the player's screenshot
@@ -450,7 +450,7 @@ export const NIHILITY_MAP_IDS = [600122, 600123];
  * (a dungeon): three screenshots joined (2026-11-22), maps 600071-600073, VAKRON_FIT. Ferocious Horn
  * Den (a dungeon): two screenshots joined (2026-11-22), maps 600091-600093, HORN_FIT. Shattered Arkanis (a dungeon): two
  * screenshots joined (2026-11-25), maps 600063, 600065, 600068, 610062, ARKANIS_FIT. Cradle of Nihility (a dungeon):
- * two screenshots joined (2026-12-16), maps 600122-600123, NIHILITY_FIT.
+ * two screenshots joined (2026-12-16), maps 600121-600123, NIHILITY_FIT.
  */
 export const MAPS: WorldMap[] = [
   { key: "asmodian", name: "Asmodian", gameIds: [WORLD_MAP_ID], fit: BUNDLED_FIT, bundled: true },
