@@ -60,11 +60,9 @@ struct Auto {
     skills_picked: bool,
     /// The squares show only in combat (`settings.skillOverlayMode` "combat", the default) rather than always.
     skills_combat: bool,
-    /// A fight moves: set by the idle watch (`watch`), like the DPS overlay's `wanted` but never by its own show / hide.
-    /// Only fights the meter shows (in boss mode, bosses): `casting` covers the rest.
-    in_combat: bool,
-    /// You cast something (a basic attack too) within the idle time (`casting`): combat against anything.
-    casting: bool,
+    /// You dealt or took damage within the idle time (`fighting`, `combat_activity.rs`): the squares' combat. Not the
+    /// DPS meter's fight (heals grow it: a Cleric's squares never hid, 2026-12-17) nor your casts (a healer casts out of combat).
+    fighting: bool,
     /// The soul points popup is on (`souls_popup`), and up until this time (ms): the last gain + its few seconds.
     souls: bool,
     souls_until: i64,
@@ -104,7 +102,7 @@ impl Auto {
             radar: self.radar && self.cube_near && front,
             net: self.net && front,
             souls: self.souls && self.souls_near && front,
-            skills: self.skills && self.skills_picked && front && (!self.skills_combat || self.in_combat || self.casting),
+            skills: self.skills && self.skills_picked && front && (!self.skills_combat || self.fighting),
         }
     }
     fn any(&self) -> bool {
@@ -141,8 +139,7 @@ impl Default for MeterState {
                 skill_picks: None,
                 skills_picked: false,
                 skills_combat: true,
-                in_combat: false,
-                casting: false,
+                fighting: false,
                 souls: false,
                 souls_until: 0,
                 souls_near: false,
@@ -222,27 +219,20 @@ fn idle_step(a: &mut Auto, total: f64, paused: bool, now: Instant) -> Step {
     Step::Nothing
 }
 
-/// The idle watch's step, applied: the DPS overlay up or down, and the fight on or over (the skill squares'
-/// "in combat only", `in_combat`).
+/// The idle watch's step, applied: the DPS overlay up or down.
 fn watch(a: &mut Auto, total: f64, paused: bool, now: Instant) -> Step {
     let step = idle_step(a, total, paused, now);
     match step {
-        Step::Active => {
-            a.wanted = true;
-            a.in_combat = true;
-        }
-        Step::Idle(_) => {
-            a.wanted = false;
-            a.in_combat = false;
-        }
+        Step::Active => a.wanted = true,
+        Step::Idle(_) => a.wanted = false,
         Step::Nothing => {}
     }
     step
 }
 
-/// Your last cast within the idle time (idle 0 = never over, as the fight; no cast seen = not casting).
-fn casting(last_cast_ms: i64, now_ms: i64, idle: Duration) -> bool {
-    last_cast_ms > 0 && (idle.is_zero() || now_ms - last_cast_ms < idle.as_millis() as i64)
+/// Your last hit (dealt or taken) within the idle time (idle 0 = never over, as the DPS meter's fight; none seen = no).
+fn recent(last_ms: i64, now_ms: i64, idle: Duration) -> bool {
+    last_ms > 0 && (idle.is_zero() || now_ms - last_ms < idle.as_millis() as i64)
 }
 
 /// Starts capturing (once; later calls only return the current update). The main window calls
@@ -295,7 +285,7 @@ fn start(app: AppHandle) -> Update {
                     let state = app.state::<MeterState>();
                     let mut a = state.auto.lock().expect("meter state poisoned");
                     let step = watch(&mut a, fight_total(&u), u.paused, Instant::now());
-                    a.casting = casting(aion2_meter::cooldowns::last_own_cast_ms(), aion2_meter::clock::now_ms(), a.idle);
+                    a.fighting = recent(aion2_meter::combat_activity::last_hit_ms(), aion2_meter::clock::now_ms(), a.idle);
                     a.cube_near = cube_news(&u.cubes, aion2_meter::clock::now_ms());
                     a.souls_near = aion2_meter::clock::now_ms() < a.souls_until;
                     if let Some(f) = front {
@@ -856,8 +846,7 @@ mod tests {
             skill_picks: None,
             skills_picked: false,
             skills_combat: true,
-            in_combat: false,
-            casting: false,
+            fighting: false,
             souls: false,
             souls_until: 0,
             souls_near: false,
@@ -976,9 +965,9 @@ mod tests {
         a.skills = true;
         a.skills_picked = true;
         assert!(!a.visible().skills, "in combat only, out of combat: hidden");
-        a.in_combat = true;
+        a.fighting = true;
         assert!(a.visible().skills, "in a fight: shown");
-        a.in_combat = false;
+        a.fighting = false;
         a.edit = true;
         assert!(a.visible().skills, "Edit overlays shows them anyway");
         a.edit = false;
@@ -986,27 +975,21 @@ mod tests {
         assert!(a.visible().skills, "permanent: shown out of combat");
     }
 
+    /// 2026-12-17: a Cleric's heals grow the DPS meter's fight: that fight no longer makes the squares' combat.
     #[test]
-    fn idle_watch_sets_combat() {
-        let mut a = auto(15);
-        let t0 = Instant::now();
-        assert_eq!(watch(&mut a, 10.0, false, t0), Step::Active);
-        assert!(a.in_combat);
-        assert_eq!(watch(&mut a, 10.0, false, t0 + Duration::from_secs(16)), Step::Idle(true));
-        assert!(!a.in_combat);
-    }
-
-    /// Review 2026-12-16: in boss mode the fight's rows stay empty against trash mobs; your own casts are combat too.
-    #[test]
-    fn your_casts_are_combat_against_anything() {
-        assert!(!casting(0, 10_000, Duration::from_secs(15)), "no cast seen");
-        assert!(casting(5_000, 10_000, Duration::from_secs(15)));
-        assert!(!casting(5_000, 21_000, Duration::from_secs(15)), "idle time passed");
-        assert!(casting(5_000, 99_000_000, Duration::ZERO), "idle 0: never over");
+    fn the_dps_fight_alone_is_not_the_squares_combat() {
         let mut a = auto(15);
         a.skills = true;
         a.skills_picked = true;
-        a.casting = true;
-        assert!(a.visible().skills, "casting at a trash mob, no fight rows: shown");
+        assert_eq!(watch(&mut a, 10.0, false, Instant::now()), Step::Active);
+        assert!(!a.visible().skills, "heals growing the fight: still hidden");
+    }
+
+    #[test]
+    fn your_hits_within_the_idle_time_are_combat() {
+        assert!(!recent(0, 10_000, Duration::from_secs(15)), "no hit seen");
+        assert!(recent(5_000, 10_000, Duration::from_secs(15)));
+        assert!(!recent(5_000, 21_000, Duration::from_secs(15)), "idle time passed");
+        assert!(recent(5_000, 99_000_000, Duration::ZERO), "idle 0: never over");
     }
 }
