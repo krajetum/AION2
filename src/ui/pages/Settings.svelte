@@ -29,6 +29,7 @@
   import { showStatus } from "../overlays.ts";
   import LeadsRow from "../parts/LeadsRow.svelte";
   import Recorder from "../parts/Recorder.svelte";
+  import SkillPicker from "../parts/SkillPicker.svelte";
   import { ui } from "../state.svelte.ts";
 
   const s = $derived(ui.data.settings);
@@ -220,6 +221,7 @@
       (e) => { commit(e, (v) => setOverlayOpacity(ui.data, v), () => s.overlayOpacity); overlayStyle(s.overlayFollowGame, s.overlayOpacity); }, false, 5)} {s.overlayOpacity}%</span></label>
     <p class="hint">Overlays remember where you put them and never take the focus from the game. Over the game they need borderless or windowed fullscreen.</p>
   </Panel>
+  <SkillPicker />
 {:else if sub === "cube"}
   <Panel title="Cube popup">
     {@render toggle("Hidden cube popup", s.cubePopup, (on) => { s.cubePopup = on; cubePopup(s.cubePopup, s.cubePopupSize); }, !isDesktop())}

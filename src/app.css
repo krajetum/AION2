@@ -154,6 +154,8 @@
 @layer base {
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground font-sans; }
+  /* Whatever can be clicked shows the hand (the player, 2026-12-15: less practised players didn't see what was clickable). */
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), [role="tab"], [role="radio"], [role="switch"], [role="checkbox"], [role="menuitem"], [role="option"], a[href], summary, select:not(:disabled), label:has(> input:not(:disabled), > button:not(:disabled)) { cursor: pointer; }
 }
 
 @layer components {
@@ -165,6 +167,18 @@
   }
   .bar-row.heal { --cls: var(--hps); }
   .bar-row.taken { --cls: var(--taken); }
+}
+
+/* ---------- the skill cooldowns overlay (ui/SkillsOverlay.svelte) ---------- */
+@layer components {
+  .skill-cd { container-type: size; }
+  .skill-cd > span.absolute { text-shadow: 0 1px 2px var(--background), 0 0 4px var(--background); } /* its size follows the window (the component) */
+  .skill-cd.cooling img { filter: brightness(0.35) saturate(0.4); }
+  .skill-cd.flash { animation: skill-ready 1s ease-out; }
+  @keyframes skill-ready {
+    0% { box-shadow: 0 0 0 3px var(--gold), inset 0 0 0 100cqh color-mix(in srgb, var(--gold) 45%, transparent); }
+    100% { box-shadow: 0 0 0 0 transparent, inset 0 0 0 100cqh transparent; }
+  }
 }
 
 /* ---------- shell: nav · main · inspector (App.svelte) ---------- */
@@ -199,8 +213,9 @@
   .tab svg { flex: none; width: 16px; height: 16px; color: var(--muted-foreground); }
   .tab .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tab:hover { color: var(--foreground); background: var(--sidebar-accent); }
-  .tab[aria-current="page"] { color: var(--foreground); background: var(--sidebar-accent); }
+  .tab[aria-current="page"] { color: var(--primary); font-weight: 600; background: color-mix(in srgb, var(--primary) 16%, transparent); }
   .tab[aria-current="page"] svg { color: var(--primary); }
+  .tab[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 5px; bottom: 5px; width: 3px; border-radius: 2px; background: var(--primary); }
   .side-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--sidebar-border); }
 
   /* The bar over every page: search (the palette) in the middle, the meter's status on the right. */

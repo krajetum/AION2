@@ -1,0 +1,223 @@
+{ "frames": [
+  {"frame":{"x":0,"y":0,"w":48,"h":48},"duration":250},
+  {"frame":{"x":48,"y":0,"w":48,"h":48},"duration":250},
+  {"frame":{"x":96,"y":0,"w":48,"h":48},"duration":250},
+  {"frame":{"x":144,"y":0,"w":48,"h":48},"duration":250},
+  {"frame":{"x":0,"y":48,"w":48,"h":48},"duration":125},
+  {"frame":{"x":48,"y":48,"w":48,"h":48},"duration":125},
+  {"frame":{"x":96,"y":48,"w":48,"h":48},"duration":125},
+  {"frame":{"x":144,"y":48,"w":48,"h":48},"duration":125},
+  {"frame":{"x":192,"y":48,"w":48,"h":48},"duration":125},
+  {"frame":{"x":240,"y":48,"w":48,"h":48},"duration":125},
+  {"frame":{"x":0,"y":96,"w":48,"h":48},"duration":111},
+  {"frame":{"x":48,"y":96,"w":48,"h":48},"duration":111},
+  {"frame":{"x":96,"y":96,"w":48,"h":48},"duration":111},
+  {"frame":{"x":144,"y":96,"w":48,"h":48},"duration":111},
+  {"frame":{"x":0,"y":144,"w":48,"h":48},"duration":100},
+  {"frame":{"x":48,"y":144,"w":48,"h":48},"duration":100},
+  {"frame":{"x":96,"y":144,"w":48,"h":48},"duration":100},
+  {"frame":{"x":144,"y":144,"w":48,"h":48},"duration":100},
+  {"frame":{"x":192,"y":144,"w":48,"h":48},"duration":100},
+  {"frame":{"x":240,"y":144,"w":48,"h":48},"duration":100},
+  {"frame":{"x":0,"y":192,"w":48,"h":48},"duration":125},
+  {"frame":{"x":48,"y":192,"w":48,"h":48},"duration":125},
+  {"frame":{"x":96,"y":192,"w":48,"h":48},"duration":125},
+  {"frame":{"x":144,"y":192,"w":48,"h":48},"duration":125},
+  {"frame":{"x":192,"y":192,"w":48,"h":48},"duration":125},
+  {"frame":{"x":240,"y":192,"w":48,"h":48},"duration":125},
+  {"frame":{"x":0,"y":240,"w":48,"h":48},"duration":333},
+  {"frame":{"x":48,"y":240,"w":48,"h":48},"duration":333},
+  {"frame":{"x":96,"y":240,"w":48,"h":48},"duration":333},
+  {"frame":{"x":144,"y":240,"w":48,"h":48},"duration":333},
+  {"frame":{"x":0,"y":288,"w":48,"h":48},"duration":167},
+  {"frame":{"x":48,"y":288,"w":48,"h":48},"duration":167},
+  {"frame":{"x":96,"y":288,"w":48,"h":48},"duration":167},
+  {"frame":{"x":144,"y":288,"w":48,"h":48},"duration":167},
+  {"frame":{"x":0,"y":336,"w":48,"h":48},"duration":83},
+  {"frame":{"x":48,"y":336,"w":48,"h":48},"duration":83},
+  {"frame":{"x":96,"y":336,"w":48,"h":48},"duration":83},
+  {"frame":{"x":144,"y":336,"w":48,"h":48},"duration":83},
+  {"frame":{"x":0,"y":384,"w":48,"h":48},"duration":167},
+  {"frame":{"x":48,"y":384,"w":48,"h":48},"duration":167},
+  {"frame":{"x":96,"y":384,"w":48,"h":48},"duration":167},
+  {"frame":{"x":144,"y":384,"w":48,"h":48},"duration":167},
+  {"frame":{"x":0,"y":432,"w":48,"h":48},"duration":125},
+  {"frame":{"x":48,"y":432,"w":48,"h":48},"duration":125},
+  {"frame":{"x":96,"y":432,"w":48,"h":48},"duration":125},
+  {"frame":{"x":0,"y":480,"w":48,"h":48},"duration":100},
+  {"frame":{"x":48,"y":480,"w":48,"h":48},"duration":100},
+  {"frame":{"x":96,"y":480,"w":48,"h":48},"duration":100},
+  {"frame":{"x":144,"y":480,"w":48,"h":48},"duration":100},
+  {"frame":{"x":0,"y":528,"w":48,"h":48},"duration":125},
+  {"frame":{"x":48,"y":528,"w":48,"h":48},"duration":125},
+  {"frame":{"x":96,"y":528,"w":48,"h":48},"duration":125},
+  {"frame":{"x":144,"y":528,"w":48,"h":48},"duration":125},
+  {"frame":{"x":192,"y":528,"w":48,"h":48},"duration":125},
+  {"frame":{"x":240,"y":528,"w":48,"h":48},"duration":125},
+  {"frame":{"x":0,"y":576,"w":48,"h":48},"duration":250},
+  {"frame":{"x":48,"y":576,"w":48,"h":48},"duration":250},
+  {"frame":{"x":96,"y":576,"w":48,"h":48},"duration":250},
+  {"frame":{"x":144,"y":576,"w":48,"h":48},"duration":250},
+  {"frame":{"x":192,"y":576,"w":48,"h":48},"duration":250},
+  {"frame":{"x":240,"y":576,"w":48,"h":48},"duration":250},
+  {"frame":{"x":0,"y":624,"w":48,"h":48},"duration":125},
+  {"frame":{"x":48,"y":624,"w":48,"h":48},"duration":125},
+  {"frame":{"x":96,"y":624,"w":48,"h":48},"duration":125},
+  {"frame":{"x":144,"y":624,"w":48,"h":48},"duration":125},
+  {"frame":{"x":192,"y":624,"w":48,"h":48},"duration":125},
+  {"frame":{"x":240,"y":624,"w":48,"h":48},"duration":125},
+  {"frame":{"x":0,"y":672,"w":48,"h":48},"duration":167},
+  {"frame":{"x":48,"y":672,"w":48,"h":48},"duration":167},
+  {"frame":{"x":96,"y":672,"w":48,"h":48},"duration":167},
+  {"frame":{"x":144,"y":672,"w":48,"h":48},"duration":167},
+  {"frame":{"x":192,"y":672,"w":48,"h":48},"duration":167},
+  {"frame":{"x":240,"y":672,"w":48,"h":48},"duration":167},
+  {"frame":{"x":0,"y":720,"w":48,"h":48},"duration":100},
+  {"frame":{"x":48,"y":720,"w":48,"h":48},"duration":100},
+  {"frame":{"x":96,"y":720,"w":48,"h":48},"duration":100},
+  {"frame":{"x":144,"y":720,"w":48,"h":48},"duration":100},
+  {"frame":{"x":0,"y":768,"w":48,"h":48},"duration":100},
+  {"frame":{"x":48,"y":768,"w":48,"h":48},"duration":100},
+  {"frame":{"x":96,"y":768,"w":48,"h":48},"duration":100},
+  {"frame":{"x":144,"y":768,"w":48,"h":48},"duration":100},
+  {"frame":{"x":192,"y":768,"w":48,"h":48},"duration":100},
+  {"frame":{"x":240,"y":768,"w":48,"h":48},"duration":100}
+],
+"meta": {
+ "app": "scripts/mascot-legacy-atlas.mjs",
+ "image": "<class>-<m|f>-<elyos|asmo>-winter.png",
+ "format": "RGBA8888",
+ "size": {
+  "w": 288,
+  "h": 816
+ },
+ "scale": "1",
+ "frameTags": [
+  {
+   "name": "idle",
+   "from": 0,
+   "to": 3,
+   "direction": "forward"
+  },
+  {
+   "name": "walk",
+   "from": 4,
+   "to": 9,
+   "direction": "forward"
+  },
+  {
+   "name": "shout",
+   "from": 10,
+   "to": 13,
+   "direction": "forward"
+  },
+  {
+   "name": "happy",
+   "from": 14,
+   "to": 19,
+   "direction": "forward"
+  },
+  {
+   "name": "celebrate",
+   "from": 20,
+   "to": 25,
+   "direction": "forward"
+  },
+  {
+   "name": "sad",
+   "from": 26,
+   "to": 29,
+   "direction": "forward"
+  },
+  {
+   "name": "held",
+   "from": 30,
+   "to": 33,
+   "direction": "forward"
+  },
+  {
+   "name": "thrown",
+   "from": 34,
+   "to": 37,
+   "direction": "forward"
+  },
+  {
+   "name": "dizzy",
+   "from": 38,
+   "to": 41,
+   "direction": "forward"
+  },
+  {
+   "name": "land",
+   "from": 42,
+   "to": 44,
+   "direction": "forward",
+   "repeat": "1"
+  },
+  {
+   "name": "rift",
+   "from": 45,
+   "to": 48,
+   "direction": "forward"
+  },
+  {
+   "name": "fight",
+   "from": 49,
+   "to": 54,
+   "direction": "forward"
+  },
+  {
+   "name": "cocoa",
+   "from": 55,
+   "to": 60,
+   "direction": "forward"
+  },
+  {
+   "name": "skate",
+   "from": 61,
+   "to": 66,
+   "direction": "forward"
+  },
+  {
+   "name": "gift",
+   "from": 67,
+   "to": 72,
+   "direction": "forward"
+  },
+  {
+   "name": "sparkler",
+   "from": 73,
+   "to": 76,
+   "direction": "forward"
+  },
+  {
+   "name": "snowball",
+   "from": 77,
+   "to": 82,
+   "direction": "forward",
+   "repeat": "1"
+  }
+ ],
+ "slices": [
+  {
+   "name": "feet",
+   "color": "#0000ffff",
+   "keys": [
+    {
+     "frame": 0,
+     "bounds": {
+      "x": 0,
+      "y": 0,
+      "w": 48,
+      "h": 48
+     },
+     "pivot": {
+      "x": 24,
+      "y": 48
+     }
+    }
+   ]
+  }
+ ]
+}
+}

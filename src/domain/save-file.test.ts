@@ -170,3 +170,20 @@ test("save file: appTheme: old saves and junk values become default, puurfect is
   assert.equal(theme(), "default");
   assert.equal(defaultData().settings.appTheme, "default");
 });
+
+test("save file: normalize gives an empty skill tracker and the overlay off, keeps a clean one", () => {
+  const old = normalize({ tasks: [], characters: [{ id: "c", name: "Main" }] });
+  assert.deepEqual(old.skillTracker, {});
+  assert.equal(old.settings.skillOverlay, false);
+  const kept = normalize({ tasks: [], characters: [{ id: "c", name: "Main" }], skillTracker: { main: { seen: { "1": { name: "Taunt", cdMs: 21_750, lastMs: 5 } }, picked: [1, 2] } } });
+  assert.deepEqual(kept.skillTracker, { main: { seen: { "1": { name: "Taunt", cdMs: 21_750, lastMs: 5 } }, picked: [1] } });
+});
+
+test("save file: the skill squares show in combat only by default; a bad value goes back to it", () => {
+  assert.equal(defaultData().settings.skillOverlayMode, "combat");
+  assert.equal(normalize({ ...defaultData(), settings: { ...defaultData().settings, skillOverlayMode: "always" } } as any).settings.skillOverlayMode, "always");
+  assert.equal(normalize({ ...defaultData(), settings: { ...defaultData().settings, skillOverlayMode: "sometimes" } } as any).settings.skillOverlayMode, "combat");
+  const old: any = defaultData();
+  delete old.settings.skillOverlayMode;
+  assert.equal(normalize(old).settings.skillOverlayMode, "combat");
+});

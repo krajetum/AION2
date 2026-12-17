@@ -10,6 +10,8 @@
     "radar",
     "net",
     "souls",
+    "skills",
+    "skill-*",
     "hud"
   ],
   "permissions": [

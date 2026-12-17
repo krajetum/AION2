@@ -2,6 +2,7 @@
 import { cleanPresets, defaultPresets, PRESET_COUNT } from "./hud.ts";
 import { cleanBis } from "./bis.ts";
 import { cleanKept } from "./keep.ts";
+import { cleanSkillTracker } from "./skill-tracker.ts";
 import { cleanCrafting, emptyCrafting } from "./crafting.ts";
 import { cleanMarks, emptyMarks } from "./codes.ts";
 import { CHANNELS, cleanLeads, isTheme, LEAD_CHANNELS, SOUND_THEMES } from "./alerts.ts";
@@ -34,6 +35,7 @@ export function defaultData(): AppData {
     bossAlerts: {},
     bis: {},
     keptLines: {},
+    skillTracker: {},
     bossDefaulted: [],
     bossNames: {},
     arena: { matches: [], maps: {}, kills: [] },
@@ -74,6 +76,9 @@ export function defaultData(): AppData {
       cubePopup: false,
       cubePopupSize: 1,
       netOverlay: false,
+      skillOverlay: false,
+      skillSquareSize: 44,
+      skillOverlayMode: "combat",
       soulPopup: true,
       soulPopupSize: 1,
       soulPopupSeconds: 3,
@@ -141,6 +146,7 @@ export function normalize(raw: any): AppData {
     bosses: Array.isArray(raw.bosses) ? raw.bosses : [],
     bis: cleanBis(raw.bis),
     keptLines: cleanKept(raw.keptLines),
+    skillTracker: cleanSkillTracker(raw.skillTracker),
     bossDefaulted: Array.isArray(raw.bossDefaulted) ? raw.bossDefaulted.filter((n: unknown) => Number.isInteger(n)) : [],
     bossNames: Object.fromEntries(Object.entries(raw.bossNames ?? {}).filter(([, v]) => typeof v === "string" && v.trim()) as [string, string][]),
     bossAlerts: Object.fromEntries(Object.entries(raw.bossAlerts ?? {}).map(([id, a]: [string, any]) =>
@@ -168,6 +174,7 @@ export function normalize(raw: any): AppData {
     settings: { ...d.settings, ...rs, warnHours: { ...d.settings.warnHours, ...rs.warnHours }, channels,
       mascotGender: rs.mascotGender === "f" ? "f" : "m",
       appTheme: rs.appTheme === "puurfect" ? "puurfect" : "default",
+      skillOverlayMode: rs.skillOverlayMode === "always" ? "always" : "combat",
       followPlaying: rs.followPlaying === true,
       overlayPresets: cleanPresets(rs.overlayPresets),
       overlayPreset: Number.isInteger(rs.overlayPreset) && rs.overlayPreset >= 0 && rs.overlayPreset < PRESET_COUNT ? rs.overlayPreset : 0,

@@ -1,5 +1,5 @@
 //! The companion's readers on A2Tools' frame tap (`capture::frame_tap`, one slot): every frame the
-//! parser reads goes to the packet recorder (while it records), your position, the hidden cubes, your kills' soul points, your pet collection and Genus Insight, duties and commands.
+//! parser reads goes to the packet recorder (while it records), your position, the hidden cubes, your kills' soul points, your pet collection and Genus Insight, duties and commands, your skills' cooldowns, your timed buffs.
 
 use std::sync::{Arc, Once};
 
@@ -18,6 +18,8 @@ pub fn install() {
             crate::currencies::observe(frame, crate::clock::now_ms());
             crate::missions::observe(frame, crate::clock::now_ms());
             crate::roster::observe(frame, crate::clock::now_ms());
+            crate::cooldowns::observe(frame, crate::position::me(), crate::clock::now_ms());
+            crate::buff_timers::observe(frame, crate::position::me(), crate::clock::now_ms());
             crate::recorder::frame(frame);
         })));
     });

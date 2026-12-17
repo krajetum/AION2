@@ -5,7 +5,7 @@ import { KNOWN_PET_NAMES } from "./pet-names.ts";
 import { MOB_SOULS } from "./mob-souls.ts";
 
 /** The maps the page offers: one image each, with its own points and fit. */
-export type MapKey = "asmodian" | "elyos" | "abyss" | "krao" | "urugugu" | "fire" | "draupnir" | "vakron" | "horn" | "arkanis";
+export type MapKey = "asmodian" | "elyos" | "abyss" | "krao" | "urugugu" | "fire" | "draupnir" | "vakron" | "horn" | "arkanis" | "nihility";
 export interface WorldMap {
   key: MapKey;
   name: string;
@@ -175,7 +175,7 @@ export function linkKinds(map: Pick<MapData, "pets" | "mobPets">): number {
   return changed;
 }
 
-export const isMapKey = (k: unknown): k is MapKey => k === "asmodian" || k === "elyos" || k === "abyss" || k === "krao" || k === "urugugu" || k === "fire" || k === "draupnir" || k === "vakron" || k === "horn" || k === "arkanis";
+export const isMapKey = (k: unknown): k is MapKey => MAPS.some((m) => m.key === k);
 
 /**
  * The meter's cube news into the save: new codes, and openings not already found at the same spot
@@ -428,6 +428,18 @@ export const ARKANIS_FIT: Affine = [0.0256462, 0, 918.814, 0, 0.0256462, 919.883
 export const ARKANIS_MAP_IDS = [600063, 600065, 600068, 610062];
 
 /**
+ * Game → pixel fit of the bundled Cradle of Nihility map (src/assets/ncsoft/cradle-of-nihility-map.webp: the player's
+ * two whole-map screenshots at the start of a run, the same zoom, joined 523 px apart (blended across their overlap),
+ * 2026-12-16), from the packet recording of 2026-12-16 21:17 (hard, map 600123): five zoomed screenshots matched 1:1 to
+ * the picture (21:19-21:28, their capture times = the recording's) and the entrance, against where the recording had
+ * the player at each one's time (interpolated): axis-aligned least squares, the same scale on both axes to 0.13%,
+ * within 12 px of them; the walk of the whole run follows the islands. Normal (600122, recording of 2026-12-17 00:40)
+ * loads with its entrance on the very spot, 600121 (recording of 2026-12-17 12:51) 360 units from it (5 px): one layout.
+ */
+export const NIHILITY_FIT: Affine = [0.013528, 0, 774.424, 0, 0.01351, 970.333];
+export const NIHILITY_MAP_IDS = [600121, 600122, 600123];
+
+/**
  * The page's maps. Asmodian: the bundled world map and its fit (map 1110). Abyss: the player's screenshot
  * (2026-10-25), map 20 (the map loads of the same recording), ABYSS_FIT. Elyos (Verteron): the player's screenshot
  * (2026-10-25), map 1010 (map load and field-boss map of 2026-10-26), ELYOS_FIT. Krao Cave (a dungeon): the player's
@@ -437,7 +449,8 @@ export const ARKANIS_MAP_IDS = [600063, 600065, 600068, 610062];
  * two screenshots joined (2026-11-22), maps 600031-600033, DRAUPNIR_FIT. Vakron Sky Island
  * (a dungeon): three screenshots joined (2026-11-22), maps 600071-600073, VAKRON_FIT. Ferocious Horn
  * Den (a dungeon): two screenshots joined (2026-11-22), maps 600091-600093, HORN_FIT. Shattered Arkanis (a dungeon): two
- * screenshots joined (2026-11-25), maps 600063, 600065, 600068, 610062, ARKANIS_FIT.
+ * screenshots joined (2026-11-25), maps 600063, 600065, 600068, 610062, ARKANIS_FIT. Cradle of Nihility (a dungeon):
+ * two screenshots joined (2026-12-16), maps 600121-600123, NIHILITY_FIT.
  */
 export const MAPS: WorldMap[] = [
   { key: "asmodian", name: "Asmodian", gameIds: [WORLD_MAP_ID], fit: BUNDLED_FIT, bundled: true },
@@ -450,6 +463,7 @@ export const MAPS: WorldMap[] = [
   { key: "vakron", name: "Vakron Sky Island", gameIds: VAKRON_MAP_IDS, fit: VAKRON_FIT, bundled: true, dungeon: true },
   { key: "horn", name: "Ferocious Horn Den", gameIds: HORN_MAP_IDS, fit: HORN_FIT, bundled: true, dungeon: true },
   { key: "arkanis", name: "Shattered Arkanis", gameIds: ARKANIS_MAP_IDS, fit: ARKANIS_FIT, bundled: true, dungeon: true },
+  { key: "nihility", name: "Cradle of Nihility", gameIds: NIHILITY_MAP_IDS, fit: NIHILITY_FIT, bundled: true, dungeon: true },
 ];
 export const worldMap = (key: MapKey): WorldMap => MAPS.find((m) => m.key === key)!;
 /**

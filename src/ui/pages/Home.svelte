@@ -66,7 +66,7 @@
   <Codes />
   <TwitchDrops />
 
-  <Panel title="Tracked field bosses">{#snippet actions()}<a class="text-primary hover:underline" href="#bosses">All bosses</a>{/snippet}
+  <Panel title="Tracked field bosses">{#snippet actions()}<a class="text-primary underline underline-offset-2 hover:decoration-2" href="#bosses">All bosses</a>{/snippet}
     {#if tracked.length}<Table.Root><Table.Body>{#each tracked as b (b.mapId + ":" + b.bossId)}{@const st = bossState(b, ui.now)}{@const a = ui.data.bossAlerts[b.bossId]}<Table.Row>
       <Table.Cell class="whitespace-normal"><div class="font-medium {st === 'unknown' ? 'text-muted-foreground' : ''}">{bossLabel(b, ui.data.bossNames)}</div>
         <div class="text-xs text-muted-foreground">Map {b.mapId} · alert {a.leads.join(", ")} min before · {a.repeat ? "every respawn" : "once"}</div></Table.Cell>
@@ -76,7 +76,7 @@
     {:else}<p class="hint">No boss tracked. Ring the bell on a boss in <a class="underline" href="#bosses">Field Bosses</a> to see it here.</p>{/if}
   </Panel>
 
-  <Panel title="Still to do today">{#snippet actions()}<a class="text-primary hover:underline" href="#daily">Daily list</a>{/snippet}
+  <Panel title="Still to do today">{#snippet actions()}<a class="text-primary underline underline-offset-2 hover:decoration-2" href="#daily">Daily list</a>{/snippet}
     {#each cads[0].left.slice(0, 6) as t (t.id)}<TaskRow {t} />{:else}<p class="hint">Every daily task is done.</p>{/each}
     {#if cads[0].left.length > 6}<p class="hint">+{cads[0].left.length - 6} more in <a class="underline" href="#daily">Daily</a></p>{/if}
   </Panel>
@@ -88,7 +88,7 @@
     <p class="hint">A square per day, the last five weeks, today last: filled when every daily task was done before the reset.</p>
   </Panel>
 
-  <Panel title="Last arena match">{#snippet actions()}<a class="text-primary hover:underline" href="#arena">PvP Log</a>{/snippet}
+  <Panel title="Last arena match">{#snippet actions()}<a class="text-primary underline underline-offset-2 hover:decoration-2" href="#arena">PvP Log</a>{/snippet}
     {#if match}{@const t = matchTotals(match)}<dl class="text-sm">
       <dt>Map</dt><dd>{ui.data.arena.maps[match.mapId] || `Map ${match.mapId}`} · {hm(match.startMs)}</dd>
       <dt>Time</dt><dd>{clock(t.ms)}</dd>
@@ -97,7 +97,7 @@
     {:else}<p class="hint">No match logged yet.</p>{/if}
   </Panel>
 
-  <Panel title="Latest news">{#snippet actions()}<a class="text-primary hover:underline" href="#news">All news</a>{/snippet}
+  <Panel title="Latest news">{#snippet actions()}<a class="text-primary underline underline-offset-2 hover:decoration-2" href="#news">All news</a>{/snippet}
     {#each news as n (n.gid)}<article class="border-b py-2 last:border-0"><a class="font-medium hover:underline {n.read ? 'text-muted-foreground' : ''}" href={n.url} target="_blank" rel="noopener" onclick={() => markRead(n.gid)}>{#if !n.read}<span class="mr-2 inline-block size-1.5 rounded-full bg-primary align-middle"></span>{/if}{n.title}</a>
       <div class="text-xs text-muted-foreground">{new Date(n.date * 1000).toLocaleDateString([], { dateStyle: "medium" })}</div></article>{:else}<p class="hint">No news yet.</p>{/each}
   </Panel>

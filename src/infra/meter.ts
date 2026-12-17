@@ -3,6 +3,7 @@
 // labelled demo fight stands in, only to preview the UI.
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { SoulPop } from "../domain/soul-pop.ts";
+import { buffKey, type BuffTimer, type Cooldown, type SeenPick } from "../domain/skill-tracker.ts";
 import { listen } from "@tauri-apps/api/event";
 import type { ArenaMatch, BossTimer, Kill, MeterUpdate, MeterView, PlayerRow, RecorderStatus } from "../domain/meter.ts";
 
@@ -49,6 +50,36 @@ export const meterOverlayHide = () => (isTauri() ? invoke<void>("meter_overlay_h
 export const meterIdle = (secs: number) => (isTauri() ? invoke<void>("meter_idle", { secs }) : Promise.resolve());
 /** The event countdown overlay on or off (desktop only). */
 export const netOverlay = (show: boolean) => (isTauri() ? invoke<void>("net_overlay", { show }) : Promise.resolve());
+/** The skill cooldowns overlay on or off (desktop only). */
+export const skillOverlay = (show: boolean) => (isTauri() ? invoke<void>("skill_overlay", { show }) : Promise.resolve());
+/** The skills the overlay shows (the picks of the character played, in order). */
+export const sendSkillPicks = (picks: SeenPick[]) => (isTauri() ? invoke<void>("skill_picks", { picks }) : Promise.resolve());
+/** The overlay window: the picks kept now (the window may be made after they were sent), then each change. Browser: the demo's. */
+export async function onSkillPicks(fn: (p: SeenPick[]) => void): Promise<() => void> {
+  if (!isTauri()) {
+    fn([...DEMO_COOLDOWNS.map(({ skill, name }) => ({ skill, name })), ...DEMO_BUFF_NAMES.map((name) => ({ skill: buffKey(name), name }))]);
+    return () => {};
+  }
+  const now = await invoke<SeenPick[] | null>("skill_picks_state");
+  if (now) fn(now);
+  return listen<SeenPick[]>("skill-picks", (e) => fn(e.payload));
+}
+/** Skill squares: one out of its group (a right-click), all out, their side in logical px (Settings › Overlays). */
+export const unlinkSkillSquare = (label: string) => (isTauri() ? invoke<void>("skill_square_unlink", { label }) : Promise.resolve());
+export const unlinkAllSkillSquares = () => (isTauri() ? invoke<void>("skill_square_unlink_all") : Promise.resolve());
+/** The squares only in combat (the DPS meter's activity) or always. */
+export const skillOverlayMode = (combat: boolean) => (isTauri() ? invoke<void>("skill_overlay_mode", { combat }) : Promise.resolve());
+export const skillSquareSize = (size: number) => (isTauri() ? invoke<void>("skill_square_size", { size }) : Promise.resolve());
+/** A square resized by its corner: the new side every square took (logical px), for the setting. */
+export const onSkillSquareSize = (fn: (size: number) => void) => (isTauri() ? listen<number>("skill-square-size", (e) => fn(e.payload)) : Promise.resolve(() => {}));
+/** The squares linked to another: now, then each change. */
+export async function onSkillLinks(fn: (labels: string[]) => void): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  fn(await invoke<string[]>("skill_square_links"));
+  return listen<string[]>("skill-links", (e) => fn(e.payload));
+}
+/** The skill overlay was turned on or off (also from the overlay itself). */
+export const onSkillOverlay = (fn: (on: boolean) => void) => (isTauri() ? listen<boolean>("skill-overlay", (e) => fn(e.payload)) : Promise.resolve(() => {}));
 /** The soul points popup: the switch, and a combo to show until `untilMs` (domain/soul-pop.ts). */
 /** `rows` = pets the popup lists (domain/soul-pop.ts `popRows`): the window grows to fit them (0 = its usual size). */
 export const soulsPopup = (on: boolean, pop?: SoulPop, untilMs?: number, scale?: number, rows?: number) =>
@@ -169,6 +200,31 @@ function demoSeason() {
   return { owner: "Demo Alt", atMs: now, counters: c.map(([id, value, steps]) => ({ id, value, steps, ms: now - 60_000 })) };
 }
 
+/** Three labelled demo skills cast again 3 s after each is ready (browser preview: the skill tracker). */
+const DEMO_COOLDOWNS = [
+  { skill: 11910000, name: "Demo skill A", cdMs: 8_000 },
+  { skill: 11920000, name: "Demo skill B", cdMs: 21_750 },
+  { skill: 11930000, name: "Demo skill C", cdMs: 75_000 },
+];
+function demoCooldowns(now: number): Cooldown[] {
+  return DEMO_COOLDOWNS.map((d) => {
+    const period = d.cdMs + 3_000;
+    return { ...d, icon: null, castMs: demo.start + Math.floor((now - demo.start) / period) * period };
+  });
+}
+
+const DEMO_BUFF_NAMES = ["Demo buff A", "Demo buff B"];
+/** Two labelled demo buffs (browser preview: the buff squares): A on for 10 s of every 16 s, B with 2 stacks for 5 s
+ *  of every 8 s (on, off and stacks: every look of a buff square). */
+function demoBuffs(now: number): BuffTimer[] {
+  const t = now - demo.start, out: BuffTimer[] = [];
+  const a = t % 16_000;
+  if (a < 10_000) out.push({ abnormal: 1, name: "Demo buff A", icon: null, endMs: now + 10_000 - a, lengthMs: 10_000, stacks: 1 });
+  const b = t % 8_000;
+  if (b < 5_000) out.push({ abnormal: 2, name: "Demo buff B", icon: null, endMs: now + 5_000 - b, lengthMs: 5_000, stacks: 2 });
+  return out;
+}
+
 function demoUpdate(): MeterUpdate {
   const t = Date.now() - demo.start;
   if (!demo.paused) demo.dmg = DEMO_PARTY.map((p, i) => Math.round(p.rate * t / 1000 * (0.9 + 0.2 * Math.abs(Math.sin(t / 3000 + i)))));
@@ -194,7 +250,7 @@ function demoUpdate(): MeterUpdate {
   })).sort((a, b) => b.damage - a.damage);
   return {
     status: "connected", message: "Demo fight (browser preview, not real data)", port: null, device: null, pingMs: 42,
-    paused: demo.paused, partyOnly: demo.partyOnly, view: demo.view, demo: true,
+    paused: demo.paused, partyOnly: demo.partyOnly, view: demo.view, demo: true, cooldowns: demoCooldowns(Date.now()), buffTimers: demoBuffs(Date.now()),
     bosses: DEMO_BOSSES, odyle: { basic: 30, charged: 840, owner: "Main" },
     // The amounts after the shop of 2026-10-27 12:47.
     wallet: { owner: "Main", values: { "930100031": 5_061_092, "930100001": 0, "930100003": 225_824, "930100017": 35_085, "930100011": 235, "930100019": 10_620 }, atMs: DEMO_SEEN - 5 * 60_000,

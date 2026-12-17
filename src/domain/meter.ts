@@ -99,6 +99,8 @@ export interface MeterUpdate {
   gathers?: Gather[]; // your gathers since the meter started (the last 300)
   wallet?: MeterWallet | null; // your currencies, on their character (src/domain/wallet.ts)
   missions?: import("./missions.ts").MeterMissions | null; // duty board, redeems, purchases, today's mob Kina (src/domain/missions.ts)
+  cooldowns?: import("./skill-tracker.ts").Cooldown[]; // your skills' last casts with their cooldown (the meter's cooldowns.rs)
+  buffTimers?: import("./skill-tracker.ts").BuffTimer[]; // your timed buffs on now (the meter's buff_timers.rs)
   lostPackets?: number; // thrown away since the start: the parser fell behind (crowded fights)
   demo?: boolean; // browser preview only
 }

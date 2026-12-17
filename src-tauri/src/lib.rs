@@ -5,6 +5,7 @@ mod mcp;
 mod meter;
 mod places;
 mod savefile;
+mod skill_squares;
 mod telemetry;
 mod updates;
 
@@ -67,6 +68,14 @@ pub fn run() {
             meter::cube_popup,
             meter::radar_overlay,
             meter::net_overlay,
+            meter::skill_overlay,
+            meter::skill_picks,
+            meter::skill_picks_state,
+            meter::skill_overlay_mode,
+            skill_squares::skill_square_unlink,
+            skill_squares::skill_square_unlink_all,
+            skill_squares::skill_square_links,
+            skill_squares::skill_square_size,
             meter::souls_popup,
             meter::souls_popup_state,
             meter::hud_edit,
@@ -86,6 +95,7 @@ pub fn run() {
             crash::install(app.handle());
             telemetry::start(app.handle()); // after crash.rs: Sentry's panic hook runs first, then crash.log
             places::load(app.handle());
+            skill_squares::load(app.handle());
             places::autosave();
             if let Some(w) = app.get_webview_window("main") {
                 places::keep_place(app.handle(), "main", &w);

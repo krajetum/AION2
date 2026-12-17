@@ -17,13 +17,14 @@ const EVENTS: &str = "events";
 const CUBE: &str = "cube";
 const RADAR: &str = "radar";
 const NET: &str = "net";
+const SKILLS: &str = "skills";
 const SOULS: &str = "souls";
 /// The "Edit overlays" panel (like the game's Edit HUD): every overlay that is on shows with a frame to drag and resize.
 const HUD: &str = "hud";
 /// Updates between two checks of the windows against what should show (5 × 200 ms).
 const RECHECK_EVERY: u32 = 5;
 /// The overlay windows, in the panel's order.
-pub const OVERLAYS: [&str; 6] = [OVERLAY, EVENTS, CUBE, RADAR, NET, SOULS];
+pub const OVERLAYS: [&str; 7] = [OVERLAY, EVENTS, CUBE, RADAR, NET, SOULS, SKILLS];
 
 /// Seconds without damage, healing or damage taken before the fight resets (and the overlay hides).
 const DEFAULT_IDLE_SECS: u32 = 15;
@@ -52,6 +53,18 @@ struct Auto {
     radar: bool,
     /// The small ping and packet loss overlay is on.
     net: bool,
+    /// The skill cooldowns overlay is on, and the picks it shows (the app's `SeenPick[]`, for a window just made).
+    skills: bool,
+    skill_picks: Option<serde_json::Value>,
+    /// At least one skill picked for the character played: the window shows only then (else it would sit over the game empty).
+    skills_picked: bool,
+    /// The squares show only in combat (`settings.skillOverlayMode` "combat", the default) rather than always.
+    skills_combat: bool,
+    /// A fight moves: set by the idle watch (`watch`), like the DPS overlay's `wanted` but never by its own show / hide.
+    /// Only fights the meter shows (in boss mode, bosses): `casting` covers the rest.
+    in_combat: bool,
+    /// You cast something (a basic attack too) within the idle time (`casting`): combat against anything.
+    casting: bool,
     /// The soul points popup is on (`souls_popup`), and up until this time (ms): the last gain + its few seconds.
     souls: bool,
     souls_until: i64,
@@ -82,7 +95,7 @@ impl Auto {
     fn visible(&self) -> Visible {
         let front = self.front || !self.follow_game;
         if self.edit {
-            return Visible { dps: self.overlay, events: self.events, cube: self.cube, radar: self.radar, net: self.net, souls: self.souls };
+            return Visible { dps: self.overlay, events: self.events, cube: self.cube, radar: self.radar, net: self.net, souls: self.souls, skills: self.skills };
         }
         Visible {
             dps: self.overlay && self.wanted && front,
@@ -91,10 +104,11 @@ impl Auto {
             radar: self.radar && self.cube_near && front,
             net: self.net && front,
             souls: self.souls && self.souls_near && front,
+            skills: self.skills && self.skills_picked && front && (!self.skills_combat || self.in_combat || self.casting),
         }
     }
     fn any(&self) -> bool {
-        self.overlay || self.events || self.cube || self.radar || self.net || self.souls
+        self.overlay || self.events || self.cube || self.radar || self.net || self.souls || self.skills
     }
 }
 
@@ -106,6 +120,7 @@ struct Visible {
     radar: bool,
     net: bool,
     souls: bool,
+    skills: bool,
 }
 
 impl Default for MeterState {
@@ -122,6 +137,12 @@ impl Default for MeterState {
                 cube_scale: 1.0,
                 radar: false,
                 net: false,
+                skills: false,
+                skill_picks: None,
+                skills_picked: false,
+                skills_combat: true,
+                in_combat: false,
+                casting: false,
                 souls: false,
                 souls_until: 0,
                 souls_near: false,
@@ -201,6 +222,29 @@ fn idle_step(a: &mut Auto, total: f64, paused: bool, now: Instant) -> Step {
     Step::Nothing
 }
 
+/// The idle watch's step, applied: the DPS overlay up or down, and the fight on or over (the skill squares'
+/// "in combat only", `in_combat`).
+fn watch(a: &mut Auto, total: f64, paused: bool, now: Instant) -> Step {
+    let step = idle_step(a, total, paused, now);
+    match step {
+        Step::Active => {
+            a.wanted = true;
+            a.in_combat = true;
+        }
+        Step::Idle(_) => {
+            a.wanted = false;
+            a.in_combat = false;
+        }
+        Step::Nothing => {}
+    }
+    step
+}
+
+/// Your last cast within the idle time (idle 0 = never over, as the fight; no cast seen = not casting).
+fn casting(last_cast_ms: i64, now_ms: i64, idle: Duration) -> bool {
+    last_cast_ms > 0 && (idle.is_zero() || now_ms - last_cast_ms < idle.as_millis() as i64)
+}
+
 /// Starts capturing (once; later calls only return the current update). The main window calls
 /// it at startup: boss timers, Odyle energy, character detection and the arena log need it.
 ///
@@ -250,12 +294,8 @@ fn start(app: AppHandle) -> Update {
                 let (step, want) = {
                     let state = app.state::<MeterState>();
                     let mut a = state.auto.lock().expect("meter state poisoned");
-                    let step = idle_step(&mut a, fight_total(&u), u.paused, Instant::now());
-                    match step {
-                        Step::Active => a.wanted = true,
-                        Step::Idle(_) => a.wanted = false,
-                        Step::Nothing => {}
-                    }
+                    let step = watch(&mut a, fight_total(&u), u.paused, Instant::now());
+                    a.casting = casting(aion2_meter::cooldowns::last_own_cast_ms(), aion2_meter::clock::now_ms(), a.idle);
                     a.cube_near = cube_news(&u.cubes, aion2_meter::clock::now_ms());
                     a.souls_near = aion2_meter::clock::now_ms() < a.souls_until;
                     if let Some(f) = front {
@@ -282,6 +322,15 @@ fn start(app: AppHandle) -> Update {
                         }
                     }
                     shown = Some(want);
+                }
+                // The skill squares: one window per picked skill (skill_squares.rs), checked every tick (cheap).
+                if want.skills {
+                    crate::skill_squares::sync(&app, true, true);
+                } else if app.state::<MeterState>().auto.lock().map(|a| a.skills && a.skills_picked).unwrap_or(false) {
+                    // On and picked but not to be seen (out of combat, alt-tab): made and kept hidden.
+                    crate::skill_squares::sync(&app, true, false);
+                } else {
+                    crate::skill_squares::sync(&app, false, false);
                 }
                 crate::places::flush();
                 let v = serde_json::to_value(&u).unwrap_or_default();
@@ -494,6 +543,47 @@ pub async fn net_overlay(app: AppHandle, show: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// The skill cooldowns overlay on or off (it hides with the others while another window is in front).
+#[tauri::command]
+pub async fn skill_overlay(app: AppHandle, show: bool) -> Result<(), String> {
+    if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
+        a.skills = show;
+    }
+    // The main window saves the switch, also when it is turned off from the overlay itself.
+    let _ = app.emit("skill-overlay", show);
+    if !show {
+        close(&app, SKILLS);
+        crate::skill_squares::sync(&app, false, false);
+    }
+    Ok(())
+}
+
+/// The squares only in combat (`true`, `settings.skillOverlayMode` "combat") or always.
+#[tauri::command]
+pub fn skill_overlay_mode(app: AppHandle, combat: bool) {
+    if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
+        a.skills_combat = combat;
+    }
+}
+
+/// The skills the overlay shows (the app's picks for the character played, in order): kept for a window made later
+/// (`skill_picks_state`), sent to an open one as `skill-picks`.
+#[tauri::command]
+pub fn skill_picks(app: AppHandle, picks: serde_json::Value) {
+    if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
+        a.skills_picked = picks.as_array().is_some_and(|p| !p.is_empty());
+        let ids: Vec<i64> = picks.as_array().into_iter().flatten().filter_map(|p| p.get("skill")?.as_i64()).collect();
+        crate::skill_squares::set_picks(&ids);
+        a.skill_picks = Some(picks.clone());
+    }
+    let _ = app.emit("skill-picks", picks);
+}
+
+#[tauri::command]
+pub fn skill_picks_state(app: AppHandle) -> Option<serde_json::Value> {
+    app.state::<MeterState>().auto.lock().ok()?.skill_picks.clone()
+}
+
 /// The soul points popup: `on` = the switch (Settings), `scale` = its size; `pop` = the app's combo
 /// (`domain/soul-pop.ts` `SoulPop`), shown until `until_ms` (wall clock, ms). The window is made hidden as soon as the
 /// switch is on, so it is loaded when the first gain comes (made then, it showed for a moment only); a window made
@@ -556,7 +646,7 @@ pub fn meter_item_codes(codes: Vec<u32>) {
 /// overlays go back to showing only when they have something to say; their places stay as they were moved.
 #[tauri::command]
 pub async fn hud_edit(app: AppHandle, on: bool) -> Result<(), String> {
-    let from = if on { crate::places::now(&app, &OVERLAYS) } else { Vec::new() };
+    let from = if on { crate::places::now(&app, &overlay_labels(&app).iter().map(String::as_str).collect::<Vec<_>>()) } else { Vec::new() };
     if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
         if on && !a.edit {
             a.edit_from = from;
@@ -593,14 +683,22 @@ pub async fn hud_cancel(app: AppHandle) -> Result<(), String> {
 /// Where each overlay is now (physical pixels; size only for the ones the player sizes by hand).
 #[tauri::command]
 pub fn overlay_places(app: AppHandle) -> Vec<(String, crate::places::Place)> {
-    crate::places::now(&app, &OVERLAYS)
+    crate::places::now(&app, &overlay_labels(&app).iter().map(String::as_str).collect::<Vec<_>>())
 }
 
 /// Moves (and sizes) the overlays to a preset's places, open or not.
 #[tauri::command]
 pub fn overlay_set_places(app: AppHandle, places: Vec<(String, crate::places::Place)>) {
-    let places: Vec<_> = places.into_iter().filter(|(l, _)| OVERLAYS.contains(&l.as_str())).collect();
+    let places: Vec<_> =
+        places.into_iter().filter(|(l, _)| OVERLAYS.contains(&l.as_str()) || crate::skill_squares::is_square(l)).collect();
     crate::places::put(&app, &places);
+}
+
+/// The overlays' labels with the skill squares open now (their spots go into presets and Cancel too).
+fn overlay_labels(app: &AppHandle) -> Vec<String> {
+    let mut v: Vec<String> = OVERLAYS.iter().map(|s| s.to_string()).collect();
+    v.extend(crate::skill_squares::open_labels(app));
+    v
 }
 
 fn close(app: &AppHandle, label: &str) {
@@ -613,18 +711,16 @@ fn set_visible(app: &AppHandle, label: &str, on: bool) {
     match (app.get_webview_window(label), on) {
         (Some(w), true) => {
             if !w.is_visible().unwrap_or(false) {
-                let _ = w.show();
+                show_quiet(&w);
             }
         }
-        (Some(w), false) => {
-            let _ = w.hide();
-        }
+        (Some(w), false) => hide_quiet(&w),
         (None, true) => {
             if let Err(e) = build(app, label) {
                 eprintln!("{label} overlay: {e}");
             } else if label == SOULS {
                 if let Some(w) = app.get_webview_window(label) {
-                    let _ = w.show();
+                    show_quiet(&w);
                 }
             }
         }
@@ -632,12 +728,44 @@ fn set_visible(app: &AppHandle, label: &str, on: bool) {
     }
 }
 
+/// Shows an overlay window without activating it, back on top of the always-on-top windows
+/// (tao's `show()` = `SW_SHOW`, which takes the focus from the game). Posted to the window's thread:
+/// this runs on the meter's thread. `hwnd()` failing = the window is gone: nothing to do.
+#[cfg(windows)]
+pub(crate) fn show_quiet(w: &tauri::WebviewWindow) {
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    if let Ok(h) = w.hwnd() {
+        let flags = SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS;
+        let _ = unsafe { SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, flags) };
+    }
+}
+
+/// Hides it the same way: tao only sends `ShowWindow` when its own flags change, so a window shown through
+/// Win32 must be hidden through Win32 too (overlays are not maximizable: no flag ever changes on them).
+#[cfg(windows)]
+pub(crate) fn hide_quiet(w: &tauri::WebviewWindow) {
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_HIDE};
+    if let Ok(h) = w.hwnd() {
+        let _ = unsafe { ShowWindowAsync(h, SW_HIDE) };
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn show_quiet(w: &tauri::WebviewWindow) {
+    let _ = w.show();
+}
+
+#[cfg(not(windows))]
+pub(crate) fn hide_quiet(w: &tauri::WebviewWindow) {
+    let _ = w.hide();
+}
+
 /// Overlays whose size the player sets by dragging their corner (remembered with their spot): the cube and
 /// soul points popups take theirs from Settings, the events overlay's height follows its list.
 pub fn sized_by_hand(label: &str) -> crate::places::Sizing {
     use crate::places::Sizing;
     match label {
-        OVERLAY | RADAR | NET => Sizing::Both,
+        OVERLAY | RADAR | NET | SKILLS => Sizing::Both,
         EVENTS => Sizing::Width,
         _ => Sizing::None,
     }
@@ -671,6 +799,8 @@ fn build(app: &AppHandle, label: &str) -> Result<(), String> {
         ("AION 2 Companion – Events", 300.0, 230.0, 200.0, 80.0)
     } else if label == NET {
         ("AION 2 Companion – Network", 150.0, 34.0, 110.0, 28.0)
+    } else if label == SKILLS {
+        ("AION 2 Companion – Skill cooldowns", 260.0, 56.0, 60.0, 32.0)
     } else if label == RADAR {
         ("AION 2 Companion – Radar", 220.0, 220.0, 120.0, 120.0)
     } else if label == SOULS {
@@ -702,6 +832,7 @@ fn build(app: &AppHandle, label: &str) -> Result<(), String> {
         .focusable(false)
         .visible(label != SOULS) // made hidden ahead of its first gain (`souls_popup`)
         .resizable(true)
+        .maximizable(false) // a double-click on a drag region would maximize it, and tao would re-send its stale visibility
         .build()
         .map(|w| crate::places::follow(app, label, &w, sized_by_hand(label)))
         .map_err(|e| e.to_string())
@@ -721,6 +852,12 @@ mod tests {
             cube_scale: 1.0,
             radar: false,
             net: false,
+            skills: false,
+            skill_picks: None,
+            skills_picked: false,
+            skills_combat: true,
+            in_combat: false,
+            casting: false,
             souls: false,
             souls_until: 0,
             souls_near: false,
@@ -738,11 +875,26 @@ mod tests {
     }
 
     #[test]
+    fn the_skill_cooldowns_overlay_follows_the_game() {
+        let mut a = auto(15);
+        a.overlay = false;
+        a.skills = true;
+        a.skills_combat = false; // permanent: combat has its own test
+        assert!(!a.visible().skills && a.any(), "nothing picked: no window over the game");
+        a.skills_picked = true;
+        assert!(a.visible().skills);
+        a.front = false;
+        assert!(!a.visible().skills, "hidden while another window is in front");
+        a.edit = true;
+        assert!(a.visible().skills, "shown while editing the overlays");
+    }
+
+    #[test]
     fn overlays_hide_when_the_game_is_not_in_front() {
         let mut a = auto(15);
         a.wanted = true;
         a.events = true;
-        let v = |dps, events, cube, radar| Visible { dps, events, cube, radar, net: false, souls: false };
+        let v = |dps, events, cube, radar| Visible { dps, events, cube, radar, net: false, souls: false, skills: false };
         a.cube = true;
         a.radar = true;
         assert_eq!(a.visible(), v(true, true, false, false), "the cube popup and the radar wait for a cube");
@@ -816,5 +968,45 @@ mod tests {
         let mut a = auto(0);
         idle_step(&mut a, 100.0, false, t0);
         assert_eq!(idle_step(&mut a, 100.0, false, t0 + Duration::from_secs(3600)), Step::Nothing);
+    }
+
+    #[test]
+    fn skill_squares_follow_combat_when_asked() {
+        let mut a = auto(15);
+        a.skills = true;
+        a.skills_picked = true;
+        assert!(!a.visible().skills, "in combat only, out of combat: hidden");
+        a.in_combat = true;
+        assert!(a.visible().skills, "in a fight: shown");
+        a.in_combat = false;
+        a.edit = true;
+        assert!(a.visible().skills, "Edit overlays shows them anyway");
+        a.edit = false;
+        a.skills_combat = false;
+        assert!(a.visible().skills, "permanent: shown out of combat");
+    }
+
+    #[test]
+    fn idle_watch_sets_combat() {
+        let mut a = auto(15);
+        let t0 = Instant::now();
+        assert_eq!(watch(&mut a, 10.0, false, t0), Step::Active);
+        assert!(a.in_combat);
+        assert_eq!(watch(&mut a, 10.0, false, t0 + Duration::from_secs(16)), Step::Idle(true));
+        assert!(!a.in_combat);
+    }
+
+    /// Review 2026-12-16: in boss mode the fight's rows stay empty against trash mobs; your own casts are combat too.
+    #[test]
+    fn your_casts_are_combat_against_anything() {
+        assert!(!casting(0, 10_000, Duration::from_secs(15)), "no cast seen");
+        assert!(casting(5_000, 10_000, Duration::from_secs(15)));
+        assert!(!casting(5_000, 21_000, Duration::from_secs(15)), "idle time passed");
+        assert!(casting(5_000, 99_000_000, Duration::ZERO), "idle 0: never over");
+        let mut a = auto(15);
+        a.skills = true;
+        a.skills_picked = true;
+        a.casting = true;
+        assert!(a.visible().skills, "casting at a trash mob, no fight rows: shown");
     }
 }

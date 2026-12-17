@@ -45,6 +45,10 @@ pub mod currencies;
 pub mod roster;
 /// Duties, commands and the daily mob-Kina counter.
 pub mod missions;
+/// Companion: your skills' cooldowns from your casts (the skill tracker overlay).
+pub mod cooldowns;
+/// Companion: your timed buffs on now (the skill overlay's buff squares).
+pub mod buff_timers;
 /// The companion's readers on the parser's frame tap.
 pub mod tap;
 /// Companion: packet loss on the game connection (TCP resends).
