@@ -602,7 +602,8 @@ test("Cradle of Nihility fit puts the recorded run on the screenshots' arrow", (
   assert.ok(near(applyAffine(NIHILITY_FIT, -32702, 3845), 334.3, 1025.1), "the west islands, middle");
   assert.ok(near(applyAffine(NIHILITY_FIT, -33470, -12082), 315.3, 812.6), "the west islands, by the boss");
   assert.ok(near(applyAffine(NIHILITY_FIT, -33339, -47805), 328.3, 322.0), "the north-west end");
-  assert.deepEqual([600122, 600123].map(mapOf), ["nihility", "nihility"]);
+  assert.deepEqual([600121, 600122, 600123].map(mapOf), ["nihility", "nihility", "nihility"]);
+  assert.ok(near(applyAffine(NIHILITY_FIT, 73790, 19740), 1772.6, 1237.0), "600121's entrance (2026-12-17 12:51), 360 units from the hard one's");
   assert.equal(worldMap("nihility").name, "Cradle of Nihility");
   assert.ok(MAPS_ALL_KEYS().every(isMapKey), "every map's key is a map key (the page's picker and saves check it)");
   assert.ok(![undefined, null, 42, "", "nope", "Nihility"].some(isMapKey), "anything else is not");

@@ -30,3 +30,4 @@ A new dungeon, Cradle of Nihility, has no map: the Map page and the radar don't 
 
 ## Build notes
 - 2026-12-17: the picture = screenshots 1 and 2 joined 523 px apart (OpenCV SIFT, scale 1.000, no rotation), blended across the overlap; the zoomed ones (3-7) matched 1:1 (scale 1.000); the arrow's centre read by hand; fit residuals ≤ 12 px. `isMapKey` was a hard-coded list (the new map couldn't be picked in the Dungeon select): now any `MAPS` key, tested.
+- 2026-12-17 12:51: a third difficulty, **600121** (the player's recording), entrance at (73,790, 19,740), 360 units from the hard one's: the same layout, added to the entry.
