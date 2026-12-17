@@ -62,6 +62,7 @@ and sends nothing to the game or anywhere else.
     `apply_damage` counts a direct hit as a new cast (`SkillCombatData::cast_count`) when the actor's last hit of that skill
     on any target was more than `CAST_GAP_MS` (400 ms) before (`Inner::last_skill_hit`, cleared on flush); the details
     sum it into `DetailSkillEntry::casts` (serde default 0). Nothing else changes.
+16. `combat/data_storage.rs` (2026-12-17): `append_damage` hands every damage packet to the companion's `combat_activity::hit` (your hits and hits on you, for the skill squares' "in combat only"); nothing else changes.
 
 ## Written for the companion
 
@@ -72,7 +73,7 @@ teleports and your own buffs), `src/cubes.rs` (hidden cubes in view and opened),
 `DataStorage::pvp_ledger`, a read-only copy of the companion's PvP ledger),
 `src/souls.rs` (your mob kills that gave soul points, and where the mob died),
 `src/abyss_bosses.rs` (the Abyss's open-world bosses, for the Others row),
-`src/pets.rs` (your pet collection, sent on entering the world), `src/genus.rs` (your Genus Insight lines, at the end of the same record), `src/gather.rs` (your gathering), `src/currencies.rs` (your currencies from the inventory), `src/roster.rs` (the arena's line-up), `src/cooldowns.rs` (your skills' cooldowns from your casts), `src/buff_timers.rs` (your timed buffs on now, from the abnormal records),
+`src/pets.rs` (your pet collection, sent on entering the world), `src/genus.rs` (your Genus Insight lines, at the end of the same record), `src/gather.rs` (your gathering), `src/currencies.rs` (your currencies from the inventory), `src/roster.rs` (the arena's line-up), `src/cooldowns.rs` (your skills' cooldowns from your casts), `src/buff_timers.rs` (your timed buffs on now, from the abnormal records), `src/combat_activity.rs` (when you last dealt or took damage),
 `src/tap.rs` (all of them on A2Tools' frame tap), `src/capture/tcp_order.rs` (TCP segments in stream order), `src/netstats.rs` (packet loss),
 `src/lib.rs`, `examples/smoke.rs`. Same license (GPL-3.0).
 
