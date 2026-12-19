@@ -1,6 +1,7 @@
 // Field-boss respawn timers from the maps the player opened in game (the meter's "bosses"). Pure.
 import { dueLeads } from "./alerts.ts";
 import type { BossTimer } from "./meter.ts";
+import { mapOf, type MapKey } from "./map.ts";
 import type { BossAlert } from "./types.ts";
 
 /** The saved timers with the maps read since: a map read again replaces its bosses.
@@ -90,6 +91,16 @@ export function takeBossSpots(spots: BossSpots, bosses: BossTimer[]): boolean {
     changed = true;
   }
   return changed;
+}
+
+/** Where a boss spawns on one of the app's map pictures (game units). */
+export type BossSpot = { key: MapKey; x: number; y: number };
+
+/** A boss's spawn point: the one the meter saw (on a map the app draws), else the bundled one, else null. */
+export function spotOf(bossId: number, seen: BossSpots, bundled: Record<string, BossSpot>): BossSpot | null {
+  const s = seen[String(bossId)], key = s ? mapOf(s.mapId) : null;
+  if (s && key) return { key, x: s.x, y: s.y };
+  return bundled[String(bossId)] ?? null;
 }
 
 /** The timers without the meter's positions, as the save keeps them. */

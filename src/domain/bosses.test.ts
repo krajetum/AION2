@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bossBoard, bossesByMap, bossKey, bossLabel, bossState, cleanFavorites, dueBossAlerts, favoriteSplit, isUnnamed, mergeBosses, moveFavorite, nextBossWave, takeBossSpots, toggleFavorite } from "./bosses.ts";
+import { bossBoard, bossesByMap, bossKey, bossLabel, bossState, cleanFavorites, dueBossAlerts, favoriteSplit, isUnnamed, mergeBosses, moveFavorite, nextBossWave, spotOf, takeBossSpots, toggleFavorite } from "./bosses.ts";
 import type { BossAlert } from "./types.ts";
 
 const MIN = 60_000;
@@ -149,4 +149,12 @@ test("takeBossSpots keeps the newest position, ignores timers without one", () =
   assert.equal(takeBossSpots(spots, [t(101007, 20)]), false, "down now: the spot stays");
   assert.equal(takeBossSpots(spots, [t(101007, 30, [-34600, -36400, 5899])]), true);
   assert.equal((spots as any)["101007"].x, -34600);
+});
+
+test("spotOf: seen first, else bundled, else null", () => {
+  const bundled = { "111001": { key: "asmodian" as const, x: 1, y: 2 }, "101007": { key: "elyos" as const, x: 9, y: 9 } };
+  const seen = { "101007": { mapId: 1010, x: -34622, y: -36461, seenMs: 1 }, "111001": { mapId: 424242, x: 5, y: 5, seenMs: 1 } };
+  assert.deepEqual(spotOf(101007, seen, bundled), { key: "elyos", x: -34622, y: -36461 });
+  assert.deepEqual(spotOf(111001, seen, bundled), { key: "asmodian", x: 1, y: 2 }, "a seen map no picture shows: the bundled one");
+  assert.equal(spotOf(2001, seen, bundled), null);
 });
