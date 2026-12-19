@@ -27,11 +27,55 @@ export function bossState(b: BossTimer, now: number): BossState {
   return b.timeMs > now ? "due" : "passed";
 }
 
-/** The bosses worth a timer: next respawns first, then the ones up. */
-export function bossBoard(bosses: BossTimer[], now: number, max = 6): BossTimer[] {
-  const due = bosses.filter((b) => bossState(b, now) === "due").sort((a, b) => a.timeMs - b.timeMs);
-  const up = bosses.filter((b) => b.up).sort((a, b) => b.seenMs - a.seenMs);
-  return [...due, ...up].slice(0, max);
+/** The bosses worth a timer: the favourites first (in the player's order), then next respawns, then the ones up. */
+export function bossBoard(bosses: BossTimer[], now: number, max = 6, favs: string[] = []): BossTimer[] {
+  const fav = new Set(favs);
+  const first = favs.flatMap((id) => bosses.filter((b) => String(b.bossId) === id));
+  const rest = bosses.filter((b) => !fav.has(String(b.bossId)));
+  const due = rest.filter((b) => bossState(b, now) === "due").sort((a, b) => a.timeMs - b.timeMs);
+  const up = rest.filter((b) => b.up).sort((a, b) => b.seenMs - a.seenMs);
+  return [...first, ...due, ...up].slice(0, max);
+}
+
+// ---------- favourites (the player's starred bosses, by boss id, in their order) ----------
+
+export function toggleFavorite(favs: string[], bossId: number): string[] {
+  const id = String(bossId);
+  return favs.includes(id) ? favs.filter((f) => f !== id) : [...favs, id];
+}
+
+/** The favourite at `from` moved to `to` (clamped); a `from` out of range changes nothing. */
+export function moveFavorite(favs: string[], from: number, to: number): string[] {
+  if (from < 0 || from >= favs.length) return [...favs];
+  const out = [...favs];
+  const [id] = out.splice(from, 1);
+  out.splice(Math.max(0, Math.min(to, out.length)), 0, id);
+  return out;
+}
+
+/** The favourites in the player's order (those with a timer), and every other boss by map. */
+export function favoriteSplit(bosses: BossTimer[], favs: string[], now: number) {
+  const fav = new Set(favs);
+  return {
+    favorites: favs.flatMap((id) => bosses.filter((b) => String(b.bossId) === id)),
+    maps: bossesByMap(bosses.filter((b) => !fav.has(String(b.bossId))), now),
+  };
+}
+
+export function cleanFavorites(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  return [...new Set(v.filter((x): x is string => typeof x === "string" && /^\d+$/.test(x)))];
+}
+
+/** A boss's last position seen in game (the game sends it while the boss is up), by boss id. */
+export type BossSpots = Record<string, { mapId: number; x: number; y: number; seenMs: number }>;
+
+export function cleanBossSpots(v: unknown): BossSpots {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const ok = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+  return Object.fromEntries(Object.entries(v as Record<string, any>).filter(([id, s]) =>
+    /^\d+$/.test(id) && s && ok(s.mapId) && ok(s.x) && ok(s.y) && ok(s.seenMs))
+    .map(([id, s]) => [id, { mapId: s.mapId, x: s.x, y: s.y, seenMs: s.seenMs }]));
 }
 
 const ORDER: Record<BossState, number> = { up: 0, due: 1, passed: 2, unknown: 3 };

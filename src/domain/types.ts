@@ -121,6 +121,8 @@ export interface AppData {
   keptLines: import("./keep.ts").KeptLines; // Players › Upgrades: lines the player keeps, per character and slot (src/domain/keep.ts)
   bossDefaulted: number[];               // bosses already armed once by default (BOSS_CHANNELS `armed`): not again after the player turns one off
   bossNames: Record<string, string>;     // world-map boss id → the player's name for a boss the game data doesn't name
+  bossFavorites: string[];               // starred boss ids, in the player's order (Field bosses › Favourites, src/domain/bosses.ts)
+  bossSpots: import("./bosses.ts").BossSpots; // boss id → its last position seen in game (the Map button)
   arena: ArenaLog;                    // arena matchup log (src/domain/arena.ts)
   map: MapData;                       // points on the player's own map image (src/domain/map.ts); the image stays out
   pets: Record<string, PetCollection>; // character name → its pet collection as last read (src/domain/pets.ts)

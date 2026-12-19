@@ -1,6 +1,6 @@
 # Field bosses: favourites, your order, a Map button and a favourites overlay: design
 
-Status: ready for implementation · Plan: boss-favorites.plan.md · Designed: 2026-12-19
+Status: building · Plan: boss-favorites.plan.md · Designed: 2026-12-19
 
 ## Overview
 Favourites are a saved, ordered list of boss ids. The Field bosses page splits off a Favourites panel at the top, reordered by
@@ -76,7 +76,7 @@ favourites out of their maps, in order" · "bossBoard lists favourites first" ·
 and spots" · "favoriteSplit with no favourites gives none" (the panel hides) · browser pane (demo bosses): star, panel, drag.
 
 **Tasks**
-- [ ] **T1.1** domain + save fields + tests — files: `domain/bosses.ts` (+ test), `types.ts`, `save-file.ts` (+ test) — proves: the tests above
+- [x] **T1.1** domain + save fields + tests — files: `domain/bosses.ts` (+ test), `types.ts`, `save-file.ts` (+ test) — proves: the tests above
 - [ ] **T1.2** app + Bosses page star and Favourites panel + right column — files: `app/bosses.ts`, `ui/pages/Bosses.svelte`, `ui/App.svelte` — proves: `npm run check`, browser pane
 - [ ] **T1.3** press-and-hold drag reorder — files: `ui/pages/Bosses.svelte` — proves: browser pane (Playwright: hold, move, release → new order saved)
 

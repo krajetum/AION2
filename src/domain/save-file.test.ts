@@ -187,3 +187,12 @@ test("save file: the skill squares show in combat only by default; a bad value g
   delete old.settings.skillOverlayMode;
   assert.equal(normalize(old).settings.skillOverlayMode, "combat");
 });
+
+test("save file: normalize gives empty boss favourites and spots", () => {
+  const d = normalize({ tasks: [], characters: [{ id: "c", name: "Main" }] });
+  assert.deepEqual(d.bossFavorites, []);
+  assert.deepEqual(d.bossSpots, {});
+  const kept = normalize({ tasks: [], characters: [{ id: "c", name: "Main" }], bossFavorites: ["101007", "x"], bossSpots: { "101007": { mapId: 1110, x: 1, y: 2, seenMs: 3 }, "5": { x: "no" } } });
+  assert.deepEqual(kept.bossFavorites, ["101007"]);
+  assert.deepEqual(kept.bossSpots, { "101007": { mapId: 1110, x: 1, y: 2, seenMs: 3 } });
+});

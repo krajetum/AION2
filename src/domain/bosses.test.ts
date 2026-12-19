@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bossBoard, bossesByMap, bossKey, bossLabel, bossState, dueBossAlerts, isUnnamed, mergeBosses, nextBossWave } from "./bosses.ts";
+import { bossBoard, bossesByMap, bossKey, bossLabel, bossState, cleanFavorites, dueBossAlerts, favoriteSplit, isUnnamed, mergeBosses, moveFavorite, nextBossWave, toggleFavorite } from "./bosses.ts";
 import type { BossAlert } from "./types.ts";
 
 const MIN = 60_000;
@@ -102,4 +102,38 @@ test("Immortal Gartua's alert has its own channel (sound, volume, switch); other
   assert.equal(bossChannel(" immortal gartua "), "gartua");
   assert.equal(bossChannel("High Commander Lagta"), "boss");
   assert.deepEqual(CHANNELS.find((c) => c.id === "gartua")?.sound, ["gartua", "boss", "event"]);
+});
+
+test("favourites: toggleFavorite adds at the end and removes", () => {
+  assert.deepEqual(toggleFavorite(["1"], 2), ["1", "2"]);
+  assert.deepEqual(toggleFavorite(["1", "2"], 1), ["2"]);
+});
+
+test("favourites: moveFavorite moves an id", () => {
+  assert.deepEqual(moveFavorite(["a", "b", "c"], 0, 2), ["b", "c", "a"]);
+  assert.deepEqual(moveFavorite(["a", "b", "c"], 2, 0), ["c", "a", "b"]);
+  assert.deepEqual(moveFavorite(["a", "b"], 0, 9), ["b", "a"]);
+  assert.deepEqual(moveFavorite(["a", "b"], 5, 0), ["a", "b"]);
+});
+
+test("favourites: favoriteSplit takes favourites out of their maps, in order; none = none", () => {
+  const all = [b(1, 10, false, 5 * MIN, 1), b(1, 11, false, 6 * MIN, 1), b(2, 20, true, 0, 2)];
+  const s = favoriteSplit(all, ["20", "11", "99"], 0);
+  assert.deepEqual(s.favorites.map((x) => x.bossId), [20, 11]);
+  assert.deepEqual(s.maps.map((m) => [m.mapId, m.bosses.map((x) => x.bossId)]), [[1, [10]]]);
+  const none = favoriteSplit(all, [], 0);
+  assert.deepEqual(none.favorites, []);
+  assert.equal(none.maps.length, 2);
+});
+
+test("favourites: bossBoard lists favourites first", () => {
+  const all = [b(1, 10, false, 5 * MIN, 1), b(1, 11, false, 60 * MIN, 1), b(2, 20, true, 0, 2)];
+  assert.deepEqual(bossBoard(all, 0).map((x) => x.bossId), [10, 11, 20]);
+  assert.deepEqual(bossBoard(all, 0, 6, ["11"]).map((x) => x.bossId), [11, 10, 20]);
+  assert.deepEqual(bossBoard(all, 0, 2, ["20", "11"]).map((x) => x.bossId), [20, 11]);
+});
+
+test("favourites: cleanFavorites keeps digit strings once", () => {
+  assert.deepEqual(cleanFavorites(["1", 2, "x", "1", "3"]), ["1", "3"]);
+  assert.deepEqual(cleanFavorites("no"), []);
 });
