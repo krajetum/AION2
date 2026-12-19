@@ -189,3 +189,14 @@ test("skill tracker: filterBuffs keeps names containing the text (any case) and 
   assert.deepEqual(filterBuffs(all, " exec ", []).map((b) => b.id), [1]);
   assert.deepEqual(filterBuffs(all, "FRE", [3]).map((b) => b.id), [2, 3], "ticked ones stay");
 });
+
+test("skill tracker: a name with class and other ids is Class, and stays Class (review 2026-12-19: Punishment, Slow…)", () => {
+  const lists: Record<string, SkillList> = {};
+  const other: BuffTimer = { ...frenzy, name: "Punishment", abnormal: 10000020, kind: "buff" };
+  const cls: BuffTimer = { ...frenzy, name: "Punishment", abnormal: 120900001, kind: "class" };
+  takeBuffs(lists, "A", [other, cls]);
+  const key = String(buffKey("Punishment"));
+  assert.equal(lists.a.buffs![key].kind, "class", "any class id wins in one update");
+  assert.equal(takeBuffs(lists, "A", [other]), false, "only the other id later: still Class, no save");
+  assert.equal(lists.a.buffs![key].kind, "class");
+});

@@ -33,6 +33,7 @@
   const buffs = $derived(list?.buffs ? Object.entries(list.buffs).map(([id, b]) => ({ id: +id, ...b })).sort((a, b) => a.name.localeCompare(b.name)) : []);
   // The Buffs section's search (2026-12-19, buff-groups.plan.md): by name, ticked ones always listed; then its groups.
   let buffSearch = $state("");
+  $effect(() => { void name; buffSearch = ""; }); // another character: its list unfiltered
   const shownBuffs = $derived(filterBuffs(buffs, buffSearch, list?.picked ?? []));
   const GROUPS: [BuffGroup, string][] = [["class", "Class"], ["consumable", "Consumables"], ["other", "Other (common buffs and debuffs)"]];
   const grouped = $derived(GROUPS.map(([g, title]) => ({ g, title, items: shownBuffs.filter((b) => (b.kind ?? "other") === g) })).filter((x) => x.items.length));

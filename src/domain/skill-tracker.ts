@@ -73,8 +73,10 @@ export function takeBuffs(lists: Record<string, SkillList>, name: string, timers
     const lengthMs = lengths.length ? Math.max(...lengths) : was?.lengthMs ?? 0;
     const icon = was?.icon ?? ts.find((t) => t.icon)?.icon ?? undefined;
     const name = ts[0].name;
-    const kindOf = ts.find((t) => t.kind)?.kind;
-    const kind = kindOf ? buffGroup(kindOf) : was?.kind;
+    // One name, several ids (58 names have class and other ids: Punishment, Slow…): Class if any id is, and a name
+    // once Class stays Class (else the group would flip as the ids come and go).
+    const groups = ts.filter((t) => t.kind).map((t) => buffGroup(t.kind));
+    const kind: BuffGroup | undefined = was?.kind === "class" || groups.includes("class") ? "class" : groups[0] ?? was?.kind;
     if (!was || was.lengthMs !== lengthMs || was.name !== name || was.icon !== icon || was.kind !== kind) changed = true;
     buffs[id] = { name, ...(icon ? { icon } : {}), lengthMs, lastMs: Math.max(...ts.map((t) => t.endMs), was?.lastMs ?? 0), ...(kind ? { kind } : {}) };
   }

@@ -178,6 +178,9 @@ pub fn by_player(tracks: &[BuffTrack], target_id: i32, duration_ms: i64) -> Hash
 #[cfg(test)]
 mod tests {
 
+
+    use super::*;
+
     /// 2026-12-19: the skill picker's Buffs groups. A class buff = its class skill's id × 10 + n (Executor 120900001 by
     /// Punishment 1209…); else the consumables' ranges; else "buff" (common effects and debuffs alike).
     #[test]
@@ -190,8 +193,6 @@ mod tests {
         assert_eq!(timer_kind(10_000_008), "buff", "a boss's enrage, not a class buff");
         assert_eq!(timer_kind(200), "buff");
     }
-
-    use super::*;
 
     fn t(on: i32, id: u32, by: i32, up: i64) -> BuffTrack {
         BuffTrack { on, summon: false, id, by, skill: 0, passive: false, segs: String::new(), up }
