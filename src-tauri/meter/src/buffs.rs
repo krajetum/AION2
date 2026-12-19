@@ -44,6 +44,17 @@ pub fn kind_of(id: u32) -> &'static str {
     }
 }
 
+/// A buff timer's kind for the skill picker's groups (2026-12-19): "class" = applied by a class skill (its id = the
+/// skill's id × 10 + n, nine digits from 110,000,000), else `kind_of` ("scroll" / "food" / "potion" / "buff"; the game's
+/// table doesn't say buff or debuff).
+pub fn timer_kind(id: u32) -> &'static str {
+    if (110_000_000..200_000_000).contains(&id) {
+        "class"
+    } else {
+        kind_of(id)
+    }
+}
+
 /// Scrolls and food first in a player's list, then the rest by time up.
 fn rank(kind: &str) -> u8 {
     match kind { "scroll" | "food" => 0, _ => 1 }
@@ -166,7 +177,22 @@ pub fn by_player(tracks: &[BuffTrack], target_id: i32, duration_ms: i64) -> Hash
 
 #[cfg(test)]
 mod tests {
+
+
     use super::*;
+
+    /// 2026-12-19: the skill picker's Buffs groups. A class buff = its class skill's id × 10 + n (Executor 120900001 by
+    /// Punishment 1209…); else the consumables' ranges; else "buff" (common effects and debuffs alike).
+    #[test]
+    fn timer_kinds() {
+        assert_eq!(timer_kind(120_900_001), "class");
+        assert_eq!(timer_kind(127_300_021), "class");
+        assert_eq!(timer_kind(22_100_001), "scroll");
+        assert_eq!(timer_kind(21_100_001), "food");
+        assert_eq!(timer_kind(20_100_001), "potion");
+        assert_eq!(timer_kind(10_000_008), "buff", "a boss's enrage, not a class buff");
+        assert_eq!(timer_kind(200), "buff");
+    }
 
     fn t(on: i32, id: u32, by: i32, up: i64) -> BuffTrack {
         BuffTrack { on, summon: false, id, by, skill: 0, passive: false, segs: String::new(), up }

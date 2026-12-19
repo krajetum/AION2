@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { Button } from "$lib/components/ui/button/index.js";
+  import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
+  import * as Calendar from "$lib/components/ui/calendar/index.js";
+  import * as Popover from "$lib/components/ui/popover/index.js";
+  import CalendarDays from "@lucide/svelte/icons/calendar-days";
+  import { parseDate } from "@internationalized/date";
   import { NativeSelect, NativeSelectOption } from "$lib/components/ui/native-select/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
@@ -13,8 +17,8 @@
   import { refreshGuild } from "../../actions.ts";
   import { can, type GuildLink, type GuildView } from "../../../domain/guild.ts";
   import {
-    addWeeks, bestDays, blockOf, callupFor, dayWindow, DEFAULT_WINDOW, decodeWeek, hourKind, unblocked, classesOf, DAY_NAMES, DAYS, emptyWeek, freeBySlot, hourLabel, hoursFor, ownWeek, setDay, setRange,
-    slotNow, slotOf, slotStart, weekOf, withClasses, NO_CLASS, type Availability, type MemberAvailability, type Week,
+    bestDays, blockOf, callupFor, dayWindow, DEFAULT_WINDOW, decodeWeek, hourKind, unblocked, classesOf, DAY_NAMES, DAYS, emptyWeek, freeBySlot, hourLabel, hoursFor, ownWeek, setDay, setRange,
+    slotNow, slotOf, slotStart, weekOf, withClasses, isPickable, weekOfDate, weekTag, addWeeks, PLAN_WEEKS, NO_CLASS, type Availability, type MemberAvailability, type Week,
   } from "../../../domain/raidplan.ts";
   import { RAID_PLAN } from "../../../config.ts";
   import { officialProfile } from "../../../infra/armory.ts";
@@ -38,10 +42,19 @@
   }
   $effect(() => { void load(); });
 
-  // ---- The week shown: this one or the next (server time) ----
+  // ---- The week shown: picked in the calendar, this one to 3 weeks ahead (server time; issue #234) ----
   const thisWeek = $derived(weekOf(ui.now));
-  let offset = $state(0);
-  const week = $derived(addWeeks(thisWeek, offset));
+  let week = $state(weekOf(ui.now));
+  let picking = $state(false);
+  // The week rolled over while the page was open: the week shown can't be a past one.
+  $effect(() => { if (week < thisWeek) week = thisWeek; });
+  /** A day picked: its week. Unsaved hours of the week shown would be dropped (the draft resets): asked first. */
+  const pickDay = (d: string) => {
+    const w = weekOfDate(d);
+    picking = false;
+    if (w === week || (dirty && !confirm(`Your hours for ${weekLabel(week)} aren't saved. Show ${weekLabel(w)} and drop them?`))) return;
+    week = w; picked = null;
+  };
   const dateOf = (day: number) => new Date(Date.parse(week + "T12:00:00Z") + day * 86_400_000);
   const shortDate = (d: Date) => d.toLocaleDateString([], { day: "numeric", month: "short", timeZone: "UTC" });
   const weekLabel = (w: string) => `${shortDate(new Date(Date.parse(w + "T12:00:00Z")))} – ${shortDate(new Date(Date.parse(w + "T12:00:00Z") + 6 * 86_400_000))}`;
@@ -51,15 +64,15 @@
   /** Thursday 12:00 server time isn't 12:00 on this PC: say so. */
   const localDiffers = $derived(new Date(slotStart(week, slotOf(3, 12))).getHours() !== 12);
 
-  // ---- My hours: a draft of the week shown, saved for every week or this week only ----
+  // ---- My hours: a draft of the week shown, saved as the usual week ("Repeat every week") or for that week only ----
   let tab = $state<"mine" | "guild">("mine");
-  let scope = $state<"every" | "week">("every");
+  let repeat = $state(true);
   let draft = $state<Week>(emptyWeek());
   let dirty = $state(false);
   const own = $derived(ownWeek(mine, week));
-  /** Start from what counts for the week shown; "only this week" is picked when it has its own hours. */
+  /** Start from what counts for the week shown; "Repeat every week" starts off when it has its own hours. */
   function reset() {
-    scope = own ? "week" : "every";
+    repeat = !own;
     draft = hoursFor(mine, week);
     dirty = false;
   }
@@ -91,18 +104,18 @@
   const dayFull = (day: number) => [...Array(24).keys()].every((h) => draft[slotOf(day, h)] || blockOf(slotOf(day, h)));
 
   const save = () => run(async () => {
-    if (scope === "every") await saveAvailability(ui.data, { slots: draft, ...(own ? { week: { start: week, slots: null } } : {}) });
+    if (repeat) await saveAvailability(ui.data, { slots: draft, ...(own ? { week: { start: week, slots: null } } : {}) });
     else await saveAvailability(ui.data, { week: { start: week, slots: draft } });
     await load();
-  }, scope === "every" ? "Saved for every week" : `Saved for the week of ${weekLabel(week)}`);
+  }, repeat ? "Saved for every week" : `Saved for the week of ${weekLabel(week)}`);
   const backToEvery = () => run(async () => {
     await saveAvailability(ui.data, { week: { start: week, slots: null } });
     await load();
-  }, "This week follows your usual hours again");
+  }, `The week of ${weekLabel(week)} follows your usual hours again`);
   const hoursCount = $derived(draft.filter(Boolean).length);
   /** Every week's hours, to colour what "only this week" changes. */
   const usual = $derived(mine ? unblocked(decodeWeek(mine.slots)) : emptyWeek());
-  const kind = (s: number) => hourKind(draft[s], usual[s], scope === "week");
+  const kind = (s: number) => hourKind(draft[s], usual[s], !repeat);
 
   // ---- Everyone ----
   // A member who joined by typing a name has no class on their card: ask their official profile on their own server
@@ -168,7 +181,7 @@
 
   // ---- Guests: players outside the static an officer adds (a stand-in while someone is away) ----
   let gName = $state(""), gClass = $state(""), gDays = $state<boolean[]>(Array(7).fill(false)), gFrom = $state(20), gTo = $state(23);
-  let gScope = $state<"every" | "week">("week");
+  let gRepeat = $state(false);
   let editing = $state<string | null>(null);
   const guestDays = (m: MemberAvailability) => DAYS.filter((_, day) => hoursFor(m, week).slice(day * 24, day * 24 + 24).some(Boolean));
   function editGuest(m: MemberAvailability) {
@@ -177,7 +190,7 @@
     gDays = DAYS.map((_, day) => h.slice(day * 24, day * 24 + 24).some(Boolean));
     const any = h.findIndex(Boolean);
     if (any >= 0) { const day = Math.floor(any / 24); gFrom = any % 24; let t = gFrom; while (t < 24 && h[slotOf(day, t)]) t++; gTo = t; }
-    gScope = ownWeek(m, week) ? "week" : "every";
+    gRepeat = !ownWeek(m, week);
   }
   function clearGuest() { editing = null; gName = ""; gClass = ""; gDays = Array(7).fill(false); gFrom = 20; gTo = 23; }
   const guestWeek = () => gDays.reduce((w, on, day) => (on ? setRange(w, day, gFrom, gTo, true) : w), emptyWeek());
@@ -188,10 +201,10 @@
     const w = guestWeek();
     void run(async () => {
       if (editing && editing !== name) await saveGuest(ui.data, { name: editing, remove: true });
-      await saveGuest(ui.data, { name, className: gClass, ...(gScope === "every" ? { slots: w } : { week: { start: week, slots: w } }) });
+      await saveGuest(ui.data, { name, className: gClass, ...(gRepeat ? { slots: w } : { week: { start: week, slots: w } }) });
       await load();
       clearGuest();
-    }, gScope === "every" ? `${name} added for every week` : `${name} added for the week of ${weekLabel(week)}`);
+    }, gRepeat ? `${name} added for every week` : `${name} added for the week of ${weekLabel(week)}`);
   };
   const removeGuest = (name: string) => {
     if (!confirm(`Remove ${name} from the raid plan?`)) return;
@@ -200,11 +213,25 @@
   const range = (d: { day: number; from: number; to: number }) => `${DAY_NAMES[d.day]} ${dateOf(d.day).getUTCDate()}, ${hourLabel(d.from)}–${hourLabel(d.to)}`;
 </script>
 
+<!-- The week shown, picked in a calendar: in the left column (My hours) or the header (Everyone). -->
+{#snippet weekPicker(full: boolean)}
+  <Popover.Root bind:open={picking}>
+    <Popover.Trigger class={buttonVariants({ variant: "outline", size: full ? "default" : "sm", class: full ? "w-full justify-between" : "" })} aria-label="Week shown">
+      <span class="flex items-center gap-2"><CalendarDays />{weekLabel(week)}</span> <span class="text-xs text-muted-foreground">{weekTag(week, thisWeek)}</span></Popover.Trigger>
+    <Popover.Content class="w-auto p-0" align={full ? "start" : "end"}>
+      <Calendar.Calendar type="single" weekStartsOn={1} preventDeselect value={parseDate(week)} placeholder={parseDate(week)}
+        minValue={parseDate(thisWeek)} maxValue={parseDate(addWeeks(thisWeek, PLAN_WEEKS)).subtract({ days: 1 })}
+        isDateDisabled={(d) => !isPickable(d.toString(), thisWeek)} onValueChange={(v) => { if (v) pickDay(v.toString()); }}>
+        {#snippet day({ day: d })}<Calendar.Day class={weekOfDate(d.toString()) === week ? "bg-primary/20" : ""} />{/snippet}
+      </Calendar.Calendar>
+      <p class="px-3 pb-3 text-xs text-muted-foreground">Pick a day: its week (Monday–Sunday) is shown. This week to 3 weeks ahead.</p>
+    </Popover.Content>
+  </Popover.Root>
+{/snippet}
+
 <Panel title="Raid plan">
   {#snippet actions()}
-    <ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Week" value={String(offset)} onValueChange={(v) => { if (v) { offset = Number(v); picked = null; } }}>
-      <ToggleGroup.Item value="0">This week <small class="text-muted-foreground">{weekLabel(thisWeek)}</small></ToggleGroup.Item><ToggleGroup.Item value="1">Next week <small class="text-muted-foreground">{weekLabel(addWeeks(thisWeek, 1))}</small></ToggleGroup.Item>
-    </ToggleGroup.Root>
+    {#if summary && tab === "guild"}{@render weekPicker(false)}{/if}
     {#if summary}<ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="View" value={tab} onValueChange={(v) => { if (v) { tab = v as typeof tab; } }}>
       <ToggleGroup.Item value="mine">My hours</ToggleGroup.Item><ToggleGroup.Item value="guild">Everyone (summary)</ToggleGroup.Item>
     </ToggleGroup.Root>{/if}{/snippet}
@@ -215,39 +242,44 @@
 
 {#if !loaded}<p class="hint">Loading…</p>
 {:else if tab === "mine" || !summary}
-<Panel>
-  <div class="tools">
-    <ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Save for" value={scope} onValueChange={(v) => { if (v) { scope = v as typeof scope; dirty = true; } }}>
-      <ToggleGroup.Item value="every">Every week</ToggleGroup.Item><ToggleGroup.Item value="week">Only {offset ? "next" : "this"} week</ToggleGroup.Item>
-    </ToggleGroup.Root>
-    <span class="dim">{hoursCount} h free{own ? ` · this week has its own hours` : mine ? " · your usual hours" : ""}</span>
-    <span class="grow"></span>
-    {#if own}<Button variant="ghost" size="sm" disabled={gs.busy} onclick={backToEvery} title="Forget this week's own hours: your every-week hours count again">Use my usual hours</Button>{/if}
-    <Button variant="ghost" size="sm" disabled={!dirty || gs.busy} onclick={reset}>Undo changes</Button>
-    <Button size="sm" disabled={!dirty || gs.busy} onclick={save}>Save</Button>
+<!-- Two columns (the approved redesign, issue #234): the week, how to save it and the range form left; the grid right. Stacked when narrow. -->
+<div class="@container w-full"><div class="flex flex-col gap-x-4 @3xl:flex-row @3xl:items-start">
+<Panel class="@3xl:w-72 @3xl:shrink-0" title="Week">
+  <div class="flex flex-col gap-3">
+    {@render weekPicker(true)}
+    <div class="flex flex-col gap-2 border-t pt-3">
+      <label class="flex cursor-pointer items-center justify-between gap-3 text-sm">Repeat every week <Switch checked={repeat} onCheckedChange={(v) => { repeat = v; dirty = true; }} /></label>
+      <p class="hint small">{repeat
+        ? "On: your usual hours, for every week without hours of its own."
+        : `Off: saved for ${weekLabel(week)} only; your usual hours stay for the other weeks.`}</p>
+      <span class="dim text-sm">{hoursCount} h free{own ? ` · own hours for ${weekLabel(week)}` : mine ? " · your usual hours" : ""}</span>
+      {#if own}<Button variant="ghost" size="sm" class="self-start" disabled={gs.busy} onclick={backToEvery} title="Forget {weekLabel(week)}'s own hours: your every-week hours count again">Use my usual hours</Button>{/if}
+    </div>
+    <div class="flex gap-2">
+      <Button variant="outline" size="sm" class="flex-1" disabled={!dirty || gs.busy} onclick={reset}>Undo changes</Button>
+      <Button size="sm" class="flex-1" disabled={!dirty || gs.busy} onclick={save}>Save</Button>
+    </div>
+    {#if dirty}<p class="hint warn">Not saved yet.</p>{/if}
+    <form class="range border-t pt-3" onsubmit={(e) => { e.preventDefault(); applyRange(); }}>
+      <NativeSelect size="sm" bind:value={rDay} aria-label="Day">{#each DAY_NAMES as d, i}<NativeSelectOption value={i}>{d}</NativeSelectOption>{/each}</NativeSelect>
+      <label>from <NativeSelect size="sm" bind:value={rFrom}>{#each Array(24) as _, h}<NativeSelectOption value={h}>{hourLabel(h)}</NativeSelectOption>{/each}</NativeSelect></label>
+      <label>to <NativeSelect size="sm" bind:value={rTo}>{#each Array(24) as _, h}<NativeSelectOption value={h + 1}>{hourLabel(h + 1)}</NativeSelectOption>{/each}</NativeSelect></label>
+      <ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Free or not" value={rFree ? "free" : "busy"} onValueChange={(v) => { if (v) { rFree = v === "free"; } }}>
+        <ToggleGroup.Item value="free">Free</ToggleGroup.Item><ToggleGroup.Item value="busy">Not free</ToggleGroup.Item>
+      </ToggleGroup.Root>
+      <Button type="submit" variant="outline" size="sm" disabled={rTo <= rFrom}>Apply</Button>
+    </form>
   </div>
-  <p class="hint small">{scope === "every"
-    ? "Your usual week: it counts for every week that has no hours of its own."
-    : `Only the week of ${weekLabel(week)}: your usual hours stay as they are for the other weeks.`}
-    Click or drag over hours to mark them; again to clear.</p>
+</Panel>
+
+<Panel class="min-w-0 flex-1" title="My hours · {weekLabel(week)}" count="{hoursCount} h free · click or drag over hours to mark them, again to clear">
   <div class="legend" aria-label="Colours">
     <span><i class="free"></i>Free every week</span>
-    {#if scope === "week"}<span><i class="freeWeek"></i>Free only this week</span>{/if}
+    {#if !repeat}<span><i class="freeWeek"></i>Free only {weekLabel(week)}</span>{/if}
     <span><i class="busy"></i>Not free every week</span>
-    {#if scope === "week"}<span><i class="busyWeek"></i>Not free only this week</span>{/if}
+    {#if !repeat}<span><i class="busyWeek"></i>Not free only {weekLabel(week)}</span>{/if}
     <span><i class="blocked"></i>Blocked</span>
   </div>
-
-  <form class="range" onsubmit={(e) => { e.preventDefault(); applyRange(); }}>
-    <NativeSelect size="sm" bind:value={rDay} aria-label="Day">{#each DAY_NAMES as d, i}<NativeSelectOption value={i}>{d}</NativeSelectOption>{/each}</NativeSelect>
-    <label>from <NativeSelect size="sm" bind:value={rFrom}>{#each Array(24) as _, h}<NativeSelectOption value={h}>{hourLabel(h)}</NativeSelectOption>{/each}</NativeSelect></label>
-    <label>to <NativeSelect size="sm" bind:value={rTo}>{#each Array(24) as _, h}<NativeSelectOption value={h + 1}>{hourLabel(h + 1)}</NativeSelectOption>{/each}</NativeSelect></label>
-    <ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Free or not" value={rFree ? "free" : "busy"} onValueChange={(v) => { if (v) { rFree = v === "free"; } }}>
-      <ToggleGroup.Item value="free">Free</ToggleGroup.Item><ToggleGroup.Item value="busy">Not free</ToggleGroup.Item>
-    </ToggleGroup.Root>
-    <Button type="submit" variant="outline" size="sm" disabled={rTo <= rFrom}>Apply</Button>
-  </form>
-
   <div class="grid" role="group" aria-label="My free hours" onpointerup={() => (painting = null)} onpointerleave={() => (painting = null)}>
     <div class="corner"></div>
     {#each DAYS as d, day}<div class="day">
@@ -264,12 +296,12 @@
       {/each}
     {/each}
   </div>
-  {#if dirty}<p class="hint warn">Not saved yet.</p>{/if}
 </Panel>
+</div></div>
 {:else}
 <Panel>
   <p class="dim">{members?.length ?? 0} of {view.memberCount} members marked their hours{notMarked ? ` · ${notMarked} not yet` : ""}{guests.length ? ` · ${guests.length} ${guests.length === 1 ? "guest" : "guests"}` : ""}.</p>
-  <h3 class="mt-4 mb-2 text-sm font-semibold">Call-ups, {offset ? "next" : "this"} week</h3>
+  <h3 class="mt-4 mb-2 text-sm font-semibold">Call-ups, {weekTag(week, thisWeek)} ({weekLabel(week)})</h3>
   <ol class="best">{#each dayRows as d (d.day)}{@const on = plannedOn(d.day)}{@const best = days.find((x) => x.day === d.day)}
     <li><div class="what"><b>{DAY_NAMES[d.day]} {dateOf(d.day).getUTCDate()}</b>
       {#if plans && !on.length}<span class="inline-flex items-center gap-1 text-sm">
@@ -317,7 +349,7 @@
     like a member's, without inviting them to the static.{plans ? "" : " Officers add them."}</p>
   {#if guests.length}<ul class="mb-3 space-y-1">{#each guests as m (m.name)}
     <li class="flex flex-wrap items-center gap-2 text-sm"><b>{m.name}</b> <span class="dim">{m.className || NO_CLASS}</span>
-      <span class="dim">· {guestDays(m).join(", ") || `no hours ${offset ? "next" : "this"} week`}{ownWeek(m, week) ? " (only this week)" : ""}</span>
+      <span class="dim">· {guestDays(m).join(", ") || `no hours ${weekTag(week, thisWeek)}`}{ownWeek(m, week) ? ` (only ${weekLabel(week)})` : ""}</span>
       {#if plans}<span class="grow"></span><Button variant="ghost" size="sm" disabled={gs.busy} onclick={() => editGuest(m)}>Edit</Button>
         <Button variant="ghost" size="sm" disabled={gs.busy} onclick={() => removeGuest(m.name)}>Remove</Button>{/if}</li>{/each}</ul>{/if}
   {#if plans}<form class="space-y-2" onsubmit={(e) => { e.preventDefault(); saveGuestNow(); }}>
@@ -331,9 +363,8 @@
       {#each DAYS as d, day}<label class="inline-flex items-center gap-1.5 text-sm"><Checkbox checked={gDays[day]} onCheckedChange={(v) => { gDays[day] = !!v; }} />{d} {dateOf(day).getUTCDate()}</label>{/each}
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="For" value={gScope} onValueChange={(v) => { if (v) { gScope = v as typeof gScope; } }}>
-        <ToggleGroup.Item value="week">Only {offset ? "next" : "this"} week</ToggleGroup.Item><ToggleGroup.Item value="every">Every week</ToggleGroup.Item>
-      </ToggleGroup.Root>
+      <label class="flex cursor-pointer items-center gap-2 text-sm"><Switch checked={gRepeat} onCheckedChange={(v) => { gRepeat = v; }} />Repeat every week</label>
+      <span class="text-xs text-muted-foreground">{gRepeat ? "Every week without hours of its own" : `Only ${weekLabel(week)}`}</span>
       <span class="grow"></span>
       {#if editing}<Button variant="ghost" size="sm" onclick={clearGuest}>Cancel</Button>{/if}
       <Button type="submit" size="sm" disabled={gs.busy || !gName.trim() || !gDays.some(Boolean) || gTo <= gFrom}>{editing ? "Save guest" : "Add guest"}</Button>
@@ -343,7 +374,6 @@
 {/if}
 
 <style>
-  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 4px; }
   .grow { flex: 1; }
   .small { font-size: var(--fs-sm); }
   .warn { color: var(--warn-ink); }

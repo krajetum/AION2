@@ -53,6 +53,20 @@ export function weekOf(now: number, tz = RAID_PLAN.timeZone): string {
   return new Date(Date.UTC(p.y, p.m0, p.d - back)).toISOString().slice(0, 10);
 }
 export const addWeeks = (week: string, n: number) => new Date(Date.parse(week + "T00:00:00Z") + n * 7 * 86_400_000).toISOString().slice(0, 10);
+/** Weeks the Raid plan's calendar offers: this week + 3, = the Worker's MAX_WEEKS (weeks with hours of their own). */
+export const PLAN_WEEKS = 4;
+/** The Monday of a calendar date "YYYY-MM-DD" (the date as shown, no zone). */
+export function weekOfDate(date: string): string {
+  const d = new Date(date + "T00:00:00Z");
+  return new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
+}
+/** A date the picker offers: its week is thisWeek or one of the next PLAN_WEEKS - 1. */
+export const isPickable = (date: string, thisWeek: string) => { const w = weekOfDate(date); return w >= thisWeek && w < addWeeks(thisWeek, PLAN_WEEKS); };
+/** "this week" / "next week" / "in 2 weeks" … for a week relative to thisWeek. */
+export function weekTag(week: string, thisWeek: string): string {
+  const n = Math.round((Date.parse(week) - Date.parse(thisWeek)) / (7 * 86_400_000));
+  return n <= 0 ? "this week" : n === 1 ? "next week" : `in ${n} weeks`; // the page never shows a past week
+}
 /** The instant an hour of a week starts (for "now" and labels). */
 export function slotStart(week: string, slot: number, tz = RAID_PLAN.timeZone): number {
   const [y, m, d] = week.split("-").map(Number);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addWeeks, bestDays, callupFor, dayWindow, parseAvailability, CALLUP_LEADS, hourKind, NO_CLASS, withClasses, blockOf, classesOf, decodeWeek, emptyWeek, encodeWeek, freeBySlot, hoursFor, setDay, setRange, slotNow, slotOf, slotStart, unblocked, weekOf, WEEK_HOURS, type MemberAvailability } from "./raidplan.ts";
+import { addWeeks, isPickable, PLAN_WEEKS, weekOfDate, weekTag, bestDays, callupFor, dayWindow, parseAvailability, CALLUP_LEADS, hourKind, NO_CLASS, withClasses, blockOf, classesOf, decodeWeek, emptyWeek, encodeWeek, freeBySlot, hoursFor, setDay, setRange, slotNow, slotOf, slotStart, unblocked, weekOf, WEEK_HOURS, type MemberAvailability } from "./raidplan.ts";
 
 const B = [
   { day: 2, from: 9, to: 15, label: "Maintenance" },
@@ -137,4 +137,26 @@ test("the Worker's guests come back as guests", () => {
   const r = parseAvailability({ mine: null, members: [], guests: [{ name: "Sub", className: "Ranger", slots: "0".repeat(42), weeks: {} }, { name: "", slots: "0".repeat(42) }] })!;
   assert.deepEqual(r.guests.map((g) => [g.name, g.guest, g.serverId]), [["Sub", true, null]]);
   assert.deepEqual(parseAvailability({ mine: null })!.guests, []);
+});
+
+test("weekOfDate: a Monday is itself, a Sunday goes back 6 days, across a month and a year end", () => {
+  assert.equal(weekOfDate("2026-12-07"), "2026-12-07");
+  assert.equal(weekOfDate("2026-12-13"), "2026-12-07");
+  assert.equal(weekOfDate("2026-11-01"), "2026-10-26");
+  assert.equal(weekOfDate("2027-01-02"), "2026-12-28");
+  assert.equal(weekOfDate("2026-10-25"), "2026-10-19"); // the DST change's Sunday: civil dates, no zone
+});
+
+test("isPickable: thisWeek's Monday and the Sunday 3 weeks on are pickable; the Sunday before and the Monday 4 weeks on are not", () => {
+  const w = "2026-12-07";
+  assert.equal(PLAN_WEEKS, 4);
+  assert.ok(isPickable("2026-12-07", w));
+  assert.ok(isPickable("2027-01-03", w));
+  assert.ok(!isPickable("2026-12-06", w));
+  assert.ok(!isPickable("2027-01-04", w));
+});
+
+test("weekTag: this week / next week / in 2 weeks / in 3 weeks", () => {
+  const w = "2026-12-07";
+  assert.deepEqual([0, 1, 2, 3].map((n) => weekTag(addWeeks(w, n), w)), ["this week", "next week", "in 2 weeks", "in 3 weeks"]);
 });

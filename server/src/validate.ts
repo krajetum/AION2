@@ -409,7 +409,7 @@ export function parseServerId(s: string): number | null {
 /** Raid plan: a week of hours (7 x 24, Monday 00:00 first, server time), one bit each, as 42 hex digits (domain/raidplan.ts). */
 export const WEEK_HOURS = 168;
 export const SLOTS_HEX = WEEK_HOURS / 4;
-export const MAX_WEEKS = 3; // "only this week" entries kept per member: this week, next week, one more
+export const MAX_WEEKS = 4; // "only this week" entries kept per member: this week and the next 3 (the app's calendar, PLAN_WEEKS)
 const DAY_MS = 86_400_000;
 const isSlots = (v: unknown): v is string => typeof v === "string" && v.length === SLOTS_HEX && /^[0-9a-fA-F]+$/.test(v);
 const WEEK_RE = /^\d{4}-\d{2}-\d{2}$/;

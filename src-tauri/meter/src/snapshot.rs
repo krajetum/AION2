@@ -80,6 +80,8 @@ pub struct BuffTimer {
     /// Its full length when the meter saw it added.
     pub length_ms: Option<i64>,
     pub stacks: u32,
+    /// `buffs::timer_kind`: "class" / "scroll" / "food" / "potion" / "buff" (the picker's groups).
+    pub kind: &'static str,
 }
 
 /// The icon file of a skill, the way A2Tools' `skillIcons.js` resolves it: theostones by quality and

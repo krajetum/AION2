@@ -11,27 +11,17 @@ import {
 } from "../domain/armory.ts";
 import { demoJson } from "./armory-demo.ts";
 import { serversIn } from "../domain/servers.ts";
+import { makeQueue } from "./queue.ts";
 
 const SEARCH_MS = 60_000, PROFILE_MS = 10 * 60_000, FAILED_MS = 60_000, SEARCH_FAILED_MS = 5_000;
 /** Requests in flight at once, and the least time between two starts. A request takes ~1 s to answer, so one at a time
  *  made a profile's ~25 pieces take half a minute (the player's video, 2026-11-06). */
 const MAX_AT_ONCE = 4, START_GAP_MS = 150;
-const cache = new Map<string, { until: number; p: Promise<any> }>();
-let inFlight = 0, lastStart = 0;
-/** Requests waiting for a slot: the page being looked at first, background lookups after. The Arena's kill history
- *  asks for every player's profile: put first, they made a profile's pieces wait (the player: "the gear loads too
- *  slowly", 2026-11-25). */
-const waiting = { first: [] as (() => void)[], later: [] as (() => void)[] };
-
-/** A slot to send a request: waits while 4 are in flight, then keeps starts START_GAP_MS apart. */
-async function slot(first = false): Promise<() => void> {
-  while (inFlight >= MAX_AT_ONCE) await new Promise<void>((r) => (first ? waiting.first : waiting.later).push(r));
-  inFlight++;
-  const wait = lastStart + START_GAP_MS - Date.now();
-  lastStart = Math.max(Date.now(), lastStart + START_GAP_MS);
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  return () => { inFlight--; (waiting.first.shift() ?? waiting.later.shift())?.(); };
-}
+const cache = new Map<string, { until: number; p: Promise<any>; failed?: boolean }>();
+/** Waiting requests: the page being looked at first, background lookups after, a clicked lookup (`urge`) first among
+ *  those. The Arena's kill history asks for every player's profile: put first, they made a profile's pieces wait (the
+ *  player: "the gear loads too slowly", 2026-11-25). */
+const q = makeQueue(MAX_AT_ONCE, START_GAP_MS);
 
 /** The site not answering: after `DOWN_AFTER` failures in a row (timeouts, errors: maintenance, 2026-11-25), background
  *  lookups fail at once for `DOWN_MS` instead of queueing; each took the 15 s timeout, and a kill history's hundred
@@ -43,10 +33,11 @@ const DOWN_TEXT = "the official site is not answering (maintenance?)";
 
 async function getJson(url: string, first = false): Promise<any> {
   // The browser preview: the demo characters (armory-demo.ts), through the queue as the site's answers.
-  if (!isTauri()) { const done = await slot(first); try { return demoJson(url); } finally { done(); } }
+  if (!isTauri()) { const done = await q.slot(first, url); try { return demoJson(url); } finally { done(); } }
   if (!first && siteDown()) throw new Error(DOWN_TEXT);
-  const done = await slot(first);
-  if (!first && siteDown()) { done(); throw new Error(DOWN_TEXT); }
+  const done = await q.slot(first, url);
+  // A clicked URL is tried even when a background lookup queued it (the click shares its promise, `kept`).
+  if (!first && !q.isUrgent(url) && siteDown()) { done(); throw new Error(DOWN_TEXT); }
   try {
     // From the Rust side (src-tauri/src/armory.rs): the HTTP plugin's Origin header gets a 403 from the search.
     const res = await invoke<{ status: number; json: boolean; body: string }>("armory_get", { url });
@@ -66,12 +57,13 @@ export function within<T>(p: Promise<T>, ms = 25_000): Promise<T> {
   return Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error(DOWN_TEXT)), ms))]);
 }
 
-function kept<T>(key: string, keepMs: number, make: () => Promise<T>, failedMs = FAILED_MS): Promise<T> {
+/** A request kept `keepMs` (a failure `failedMs`); a `first` call (a click) tries again over a kept failure. */
+function kept<T>(key: string, keepMs: number, make: () => Promise<T>, failedMs = FAILED_MS, first = false): Promise<T> {
   const now = Date.now(), k = cache.get(key);
-  if (k && now < k.until) return k.p;
+  if (k && now < k.until && !(first && k.failed)) return k.p;
   const p = make();
   cache.set(key, { until: now + keepMs, p });
-  p.catch(() => cache.set(key, { until: Date.now() + failedMs, p }));
+  p.catch(() => cache.set(key, { until: Date.now() + failedMs, p, failed: true }));
   return p;
 }
 
@@ -83,7 +75,7 @@ export function searchPlayers(name: string, serverId: number, first = true): Pro
     // One retry: a server whose search failed once was left out of the region's results for a minute (the player
     // was "not found" on it).
     try { return parseSearch(await getJson(url, first)); } catch { await new Promise((r) => setTimeout(r, 400)); return parseSearch(await getJson(url, first)); }
-  }, SEARCH_FAILED_MS);
+  }, SEARCH_FAILED_MS, first);
 }
 
 /** Exact names first, then by level, then by name; one row per character. */
@@ -117,13 +109,18 @@ export async function searchRegion(name: string, region: string, onPart?: (s: Re
 
 /** A character's profile, by the id the search gave. */
 export function profileOf(characterId: string, serverId: number, first = true): Promise<Profile | null> {
-  return kept(`p|${serverId}|${characterId}`, PROFILE_MS, async () => parseInfo(await getJson(infoUrl(characterId, serverId), first), Date.now()));
+  return kept(`p|${serverId}|${characterId}`, PROFILE_MS, async () => parseInfo(await getJson(infoUrl(characterId, serverId), first), Date.now()), FAILED_MS, first);
 }
 
-/** The profile of exactly that name on that server, or null when not found: a background lookup (after the Players page's). */
-export async function officialProfile(name: string, serverId: number): Promise<Profile | null> {
-  const hit = pickFound(await searchPlayers(name, serverId, false), name, serverId);
-  return hit ? profileOf(hit.characterId, serverId, false) : null;
+/** The profile of exactly that name on that server, or null when not found: a background lookup (after the Players
+ *  page's). `first` = the player clicked it (an opened match, a player card): its requests go before the other
+ *  background ones, even when already queued, and a kept failure is tried again. */
+export async function officialProfile(name: string, serverId: number, first = false): Promise<Profile | null> {
+  if (first) q.urge(searchUrl(name, serverId) ?? "");
+  const hit = pickFound(await searchPlayers(name, serverId, first), name, serverId);
+  if (!hit) return null;
+  if (first) q.urge(infoUrl(hit.characterId, serverId));
+  return profileOf(hit.characterId, serverId, first);
 }
 
 /** A character's equipment, arcana, pet, wings and skills, by the id the search gave. */

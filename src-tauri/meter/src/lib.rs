@@ -49,6 +49,8 @@ pub mod missions;
 pub mod cooldowns;
 /// Companion: your timed buffs on now (the skill overlay's buff squares).
 pub mod buff_timers;
+/// Companion: when you last dealt or took damage (the skill squares' "in combat only").
+pub mod combat_activity;
 /// The companion's readers on the parser's frame tap.
 pub mod tap;
 /// Companion: packet loss on the game connection (TCP resends).

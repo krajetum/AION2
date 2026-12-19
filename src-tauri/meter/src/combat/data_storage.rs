@@ -1424,6 +1424,9 @@ impl DataStorage {
             inner.despawned_summon_ids.remove(&actor_id);
         }
 
+        // Companion: your hits and hits on you, for the skill squares' "in combat only" (`combat_activity.rs`).
+        crate::combat_activity::hit(actor_id, target_id, pdp.total_damage() as i64);
+
         // NPC actors using NPC skills: track damage received on the player target, then skip
         let uses_npc_skill = (1_000_000..=9_999_999).contains(&skill_code);
         if inner.mob_storage.contains_key(&actor_id)

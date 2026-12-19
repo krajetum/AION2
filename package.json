@@ -1,7 +1,7 @@
 {
   "name": "aion2-companion",
   "private": true,
-  "version": "0.3.153",
+  "version": "0.3.159",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "test": "node --test \"src/**/*.test.ts\" \"server/**/*.test.ts\""
   },
   "dependencies": {
+    "@internationalized/date": "^3.12.4",
     "@lucide/svelte": "1.77.0",
     "@sentry/svelte": "^11.11.0",
     "@tauri-apps/api": "^2",
