@@ -135,7 +135,7 @@ export function loadSpawns(raw: unknown): Record<string, BossSpot>; // shape che
 
 **Tasks**
 - [x] **T4.1** `loadSpawns` + an empty `boss-spawns.json` + tests — files: `domain/bosses.ts` (+ test), `src/assets/boss-spawns.json` — proves: tests
-- [ ] **T4.2** fill `boss-spawns.json` from the player's screenshots: the Asmodian world came 2026-12-20 (a composite of 7 game
+- [x] **T4.2** fill `boss-spawns.json` from the player's screenshots: the Asmodian world came 2026-12-20 (a composite of 7 game
   map screenshots, `/mnt/user-data/uploads/896adf94-image.png`, skulls with the player's red labels): each screenshot registered to
   `world-map.webp` (OpenCV features + RANSAC, run once in the session: no script or dependency added to the repo), skull centres
   mapped through it to the picture's pixels, then to game units by `invertAffine(BUNDLED_FIT)`, names matched to
@@ -192,4 +192,5 @@ icons from Lucide, the full list of Rust places an overlay touches, the fixture 
 saved timers, two missing tests. All fixed above.
 
 ## Open questions
+- T4.2 (2026-12-20): 23 of the 24 Asmodian bosses placed; one unlabelled skull in the screenshots (east of the Asmodian map's south-east land, map picture ≈ (2488, 2310)) is probably Drakan Battalion Weapon Guruta (111016), the only boss without a label: left out until the player confirms. Verteron and the Abyss: waiting for screenshots.
 - The screenshots for Verteron (Elyos) and the Abyss (T4.2 covers the Asmodian world first).
