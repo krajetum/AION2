@@ -169,6 +169,14 @@
   .bar-row.taken { --cls: var(--taken); }
 }
 
+/* ---------- Field bosses › Favourites: press and hold to move (ui/pages/Bosses.svelte) ---------- */
+@layer components {
+  [data-fav-row] { user-select: none; touch-action: none; }
+  [data-fav-row].fav-lifted { opacity: 0.55; cursor: grabbing; background: var(--muted); }
+  [data-fav-row].fav-over { box-shadow: inset 0 2px 0 var(--primary); }
+  [data-fav-row].fav-under { box-shadow: inset 0 -2px 0 var(--primary); }
+}
+
 /* ---------- the skill cooldowns overlay (ui/SkillsOverlay.svelte) ---------- */
 @layer components {
   .skill-cd { container-type: size; }
