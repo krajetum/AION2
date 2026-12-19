@@ -192,3 +192,26 @@ export function nextBossWave(bosses: BossTimer[], now: number, names: Record<str
   const wave = due.filter((b) => minute(b.timeMs) === minute(first));
   return { timeMs: first, names: [...new Set(wave.map((b) => bossLabel(b, names)))].sort((a, b) => a.localeCompare(b, "en", { numeric: true })) };
 }
+
+/** A tile of the favourites overlay: timeMs = when it respawns, or since when it is up. */
+export interface BossTile { bossId: number; name: string; up: boolean; timeMs: number }
+/** How long before a favourite's respawn the overlay shows it, in minutes (Settings › Overlays). */
+export const BOSS_LEADS = [5, 10, 15] as const;
+
+/** The overlay's tiles: favourites alive (up, or their respawn time passed with no map read since: alive until a map says
+ *  otherwise) first, then the ones due within `leadMin`, soonest first. */
+export function overlayBosses(bosses: BossTimer[], favs: string[], names: Record<string, string>, now: number, leadMin: number): BossTile[] {
+  const fav = new Set(favs);
+  return bosses
+    .filter((b) => fav.has(String(b.bossId)))
+    .map((b) => ({ bossId: b.bossId, name: bossLabel(b, names), up: b.up || (!!b.timeMs && b.timeMs <= now), timeMs: b.timeMs }))
+    .filter((t) => t.up || (t.timeMs > 0 && t.timeMs - now <= leadMin * 60_000))
+    .sort((a, b) => Number(b.up) - Number(a.up) || a.timeMs - b.timeMs);
+}
+
+/** Whether the overlay needs new tiles: other bosses, names or states, or a time moved a minute or more (times from the
+ *  meter or the Worker shift a little on each read: never compared with ===). */
+export function tilesChanged(a: BossTile[], b: BossTile[]): boolean {
+  return a.length !== b.length || a.some((t, i) => t.bossId !== b[i].bossId || t.up !== b[i].up || t.name !== b[i].name
+    || Math.abs(t.timeMs - b[i].timeMs) >= 60_000);
+}

@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bossBoard, bossesByMap, bossKey, bossLabel, bossState, cleanFavorites, dueBossAlerts, favoriteSplit, isUnnamed, loadSpawns, mergeBosses, moveFavorite, nextBossWave, spotOf, takeBossSpots, toggleFavorite } from "./bosses.ts";
+import { bossBoard, bossesByMap, bossKey, bossLabel, bossState, cleanFavorites, dueBossAlerts, favoriteSplit, isUnnamed, loadSpawns, overlayBosses, tilesChanged, mergeBosses, moveFavorite, nextBossWave, spotOf, takeBossSpots, toggleFavorite } from "./bosses.ts";
 import type { BossAlert } from "./types.ts";
 
 const MIN = 60_000;
@@ -173,4 +173,31 @@ test("loadSpawns keeps well-formed spots on known maps", () => {
 test("the bundled spawn file loads with every entry kept", async () => {
   const file = (await import("../assets/boss-spawns.json", { with: { type: "json" } })).default as { spawns: Record<string, unknown> };
   assert.equal(Object.keys(loadSpawns(file)).length, Object.keys(file.spawns).length);
+});
+
+test("overlayBosses: due within the lead, alive, soonest first, non-favourites left out", () => {
+  const now = 1_000_000_000;
+  const t = (bossId: number, up: boolean, timeMs: number) => ({ mapId: 1110, bossId, name: `Boss ${bossId}`, up, timeMs, seenMs: now - 60_000 });
+  const bosses = [
+    t(1, false, now + 4 * 60_000),   // due in 4 min
+    t(2, false, now + 9 * 60_000),   // due in 9 min: outside a 5 min lead
+    t(3, true, now - 60_000),        // alive
+    t(4, false, now - 30_000),       // its time passed, no map read since: alive
+    t(5, false, now + 60_000),       // not a favourite
+    t(6, false, 0),                  // no time given
+  ];
+  const tiles = overlayBosses(bosses, ["1", "2", "3", "4", "6"], { "3": "Named" }, now, 5);
+  assert.deepEqual(tiles.map((x) => [x.bossId, x.up]), [[3, true], [4, true], [1, false]]);
+  assert.equal(tiles[0].name, "Named");
+  assert.deepEqual(overlayBosses(bosses, ["1", "2"], {}, now, 10).map((x) => x.bossId), [1, 2]);
+  assert.deepEqual(overlayBosses(bosses, [], {}, now, 15), []);
+});
+
+test("tilesChanged: a time a few ms off is the same, 2 min off is a change", () => {
+  const a = [{ bossId: 1, name: "A", up: false, timeMs: 5_000_000 }];
+  assert.equal(tilesChanged(a, [{ ...a[0], timeMs: 5_000_007 }]), false);
+  assert.equal(tilesChanged(a, [{ ...a[0], timeMs: 5_120_000 }]), true);
+  assert.equal(tilesChanged(a, [{ ...a[0], up: true }]), true);
+  assert.equal(tilesChanged(a, []), true);
+  assert.equal(tilesChanged(a, [{ ...a[0], name: "B" }]), true);
 });

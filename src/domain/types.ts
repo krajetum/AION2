@@ -60,6 +60,8 @@ export interface Settings {
   eventsOverlay: boolean;     // small always-on-top window with the event countdowns
   cubePopup: boolean;         // small always-on-top popup while a hidden cube is in view
   cubePopupSize: number;      // its scale, 1 = 260 × 96 px
+  bossOverlay: boolean;       // the favourite field bosses overlay (Settings › Overlays)
+  bossOverlayLead: number;    // minutes before a favourite's respawn it shows there: 5, 10 or 15 (BOSS_LEADS)
   netOverlay: boolean;        // small always-on-top window with the ping and packet loss
   skillOverlay: boolean;      // the picked skills' cooldowns, one small always-on-top square each (src/domain/skill-tracker.ts, src-tauri/src/skill_squares.rs)
   skillSquareSize: number;    // a square's side, logical px (SKILL_SQUARE_SIZES)

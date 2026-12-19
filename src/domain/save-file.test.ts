@@ -196,3 +196,12 @@ test("save file: normalize gives empty boss favourites and spots", () => {
   assert.deepEqual(kept.bossFavorites, ["101007"]);
   assert.deepEqual(kept.bossSpots, { "101007": { mapId: 1110, x: 1, y: 2, seenMs: 3 } });
 });
+
+test("save file: the boss overlay is off with a 5 min lead; bossOverlayLead other than 5/10/15 becomes 5", () => {
+  assert.equal(defaultData().settings.bossOverlay, false);
+  assert.equal(defaultData().settings.bossOverlayLead, 5);
+  const withLead = (v: unknown) => normalize({ ...defaultData(), settings: { ...defaultData().settings, bossOverlayLead: v } } as any).settings.bossOverlayLead;
+  assert.equal(withLead(15), 15);
+  assert.equal(withLead(7), 5);
+  assert.equal(withLead("10"), 5);
+});

@@ -1,5 +1,5 @@
 // Save-file rules: the default data and the migration of old or imported saves. Pure.
-import { cleanBossSpots, cleanFavorites } from "./bosses.ts";
+import { BOSS_LEADS, cleanBossSpots, cleanFavorites } from "./bosses.ts";
 import { cleanPresets, defaultPresets, PRESET_COUNT } from "./hud.ts";
 import { cleanBis } from "./bis.ts";
 import { cleanKept } from "./keep.ts";
@@ -78,6 +78,8 @@ export function defaultData(): AppData {
       eventsOverlay: false,
       cubePopup: false,
       cubePopupSize: 1,
+      bossOverlay: false,
+      bossOverlayLead: 5,
       netOverlay: false,
       skillOverlay: false,
       skillSquareSize: 44,
@@ -180,6 +182,7 @@ export function normalize(raw: any): AppData {
       mascotGender: rs.mascotGender === "f" ? "f" : "m",
       appTheme: rs.appTheme === "puurfect" ? "puurfect" : "default",
       skillOverlayMode: rs.skillOverlayMode === "always" ? "always" : "combat",
+      bossOverlayLead: (BOSS_LEADS as readonly unknown[]).includes(rs.bossOverlayLead) ? rs.bossOverlayLead : 5,
       followPlaying: rs.followPlaying === true,
       overlayPresets: cleanPresets(rs.overlayPresets),
       overlayPreset: Number.isInteger(rs.overlayPreset) && rs.overlayPreset >= 0 && rs.overlayPreset < PRESET_COUNT ? rs.overlayPreset : 0,
