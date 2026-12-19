@@ -1,6 +1,6 @@
 # Field bosses: favourites, your order, a Map button and a favourites overlay
 
-Status: ready for implementation · Type: feature · Planned: 2026-12-19
+Status: designed · Design: boss-favorites.design.md · Type: feature · Planned: 2026-12-19
 
 ## Problem
 On the Field bosses page the player wants a star on each boss. Starred bosses become favourites and go into a "Favourites"
@@ -40,7 +40,7 @@ Clarify pass (2026-12-19): a favourite stays "Alive" until a map read says other
 `up`); the overlay tiles are not clickable (the window is dragged only in Edit overlays, like the others); the drag reorder works
 with the mouse (press 300 ms, then drag), the star stays a plain click; F4 waits for the screenshots, the rest does not.
 
-- [ ] **F1. Favourites and their order** (M) — `AppData.bossFavorites: string[]` (boss keys `mapId:bossId`, in the player's order);
+- [ ] **F1. Favourites and their order** (M) — `AppData.bossFavorites: string[]` (boss ids, in the player's order);
   a star button on every boss row; Favourites Panel above the maps; press-and-hold drag to reorder inside it; the right column's
   list puts favourites first.
   - Acceptance (EARS):
@@ -54,7 +54,7 @@ with the mouse (press 300 ms, then drag), the star stays a plain click; F4 waits
   - Tests: `src/domain/bosses.test.ts` (toggle, move, split, board order), `save-file.test.ts`; browser pane (the demo's bosses)
   - Depends on: none
 - [ ] **F2. Boss positions** (S) — the meter keeps the `<x y z>` of an up boss (`BossOnMap.pos`), the update's `BossTimer.pos`;
-  the app saves each boss's last position (`AppData.bossSpots[mapId:bossId] = { x, y, z, seenMs }`).
+  the app saves each boss's last position (`AppData.bossSpots[bossId] = { mapId, x, y, seenMs }`).
   - Acceptance:
     - WHEN the map record holds an up boss THE meter SHALL send its position
     - WHEN a position comes THE app SHALL keep it as that boss's spot (a newer one replaces it: Kaira)
@@ -72,8 +72,8 @@ with the mouse (press 300 ms, then drag), the star stays a plain click; F4 waits
   - Tests: browser pane (a demo boss with a spot); `map.ts` reuse for game→pixel
   - Depends on: F2
 
-- [ ] **F4. Bundled spawn points** (S) — `src/assets/boss-spawns.json`: per boss key `mapId:bossId`, the spot on the app's map
-  picture (pixels, transcribed from the player's screenshots, dated); `spotOf(boss)` = the seen position (F2) else the bundled one.
+- [ ] **F4. Bundled spawn points** (S) — `src/assets/boss-spawns.json`: per boss id, the spot in game units (from the player's
+  screenshots through the bundled picture's fit, dated); `spotOf(boss)` = the seen position (F2) else the bundled one.
   - Acceptance: THE Map button SHALL work for every boss in the file · WHEN a sighting exists THE pin SHALL use it
   - Where: `src/assets/boss-spawns.json`, `domain/bosses.ts`, `ui/pages/Map.svelte` (a pixel spot needs no fit)
   - Tests: `bosses.test.ts` (`spotOf` order), a file shape test
