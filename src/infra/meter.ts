@@ -219,9 +219,9 @@ const DEMO_BUFF_NAMES = ["Demo buff A", "Demo buff B"];
 function demoBuffs(now: number): BuffTimer[] {
   const t = now - demo.start, out: BuffTimer[] = [];
   const a = t % 16_000;
-  if (a < 10_000) out.push({ abnormal: 1, name: "Demo buff A", icon: null, endMs: now + 10_000 - a, lengthMs: 10_000, stacks: 1 });
+  if (a < 10_000) out.push({ abnormal: 1, name: "Demo buff A", icon: null, endMs: now + 10_000 - a, lengthMs: 10_000, stacks: 1, kind: "class" });
   const b = t % 8_000;
-  if (b < 5_000) out.push({ abnormal: 2, name: "Demo buff B", icon: null, endMs: now + 5_000 - b, lengthMs: 5_000, stacks: 2 });
+  if (b < 5_000) out.push({ abnormal: 2, name: "Demo buff B", icon: null, endMs: now + 5_000 - b, lengthMs: 5_000, stacks: 2, kind: "scroll" });
   return out;
 }
 

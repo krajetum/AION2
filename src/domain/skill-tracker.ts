@@ -8,9 +8,24 @@ export interface Cooldown { skill: number; name: string; icon?: string | null; c
 export interface SeenSkill { name: string; icon?: string; cdMs: number; lastMs: number }
 /** A timed buff on you now as the meter sends it (`MeterUpdate.buffTimers`, `buff_timers.rs`): this machine's clock;
  *  `lengthMs` only when the meter saw it added; `stacks` from 1. */
-export interface BuffTimer { abnormal: number; name: string; icon?: string | null; endMs: number; lengthMs?: number | null; stacks: number }
+export interface BuffTimer { abnormal: number; name: string; icon?: string | null; endMs: number; lengthMs?: number | null; stacks: number; kind?: string }
 /** A buff the meter saw on a character: its full length (from the last fresh add) and when it last ended. */
-export interface SeenBuff { name: string; icon?: string; lengthMs: number; lastMs: number }
+export interface SeenBuff { name: string; icon?: string; lengthMs: number; lastMs: number; kind?: BuffGroup }
+
+/** The Buffs section's groups (2026-12-19): applied by a class skill, a scroll / food / potion, anything else (common
+ *  effects and debuffs: the game's table doesn't tell them apart). */
+export type BuffGroup = "class" | "consumable" | "other";
+/** The meter's `kind` (`buffs::timer_kind`) → its group; none (saves from before) = Other. */
+export function buffGroup(kind: string | undefined): BuffGroup {
+  if (kind === "class") return "class";
+  return kind === "scroll" || kind === "food" || kind === "potion" ? "consumable" : "other";
+}
+
+/** The Buffs section's search: names containing `text` (trimmed, any case), and every ticked one whatever it says. */
+export function filterBuffs<T extends { id: number; name: string }>(buffs: T[], text: string, picked: number[]): T[] {
+  const q = text.trim().toLowerCase();
+  return q ? buffs.filter((b) => b.name.toLowerCase().includes(q) || picked.includes(b.id)) : buffs;
+}
 /** One character's skills and buffs: seen skills (by skill id as text), seen buffs (by `buffKey` as text; absent in
  *  saves from before buffs) and the picks of both, in the order ticked. */
 export interface SkillList { seen: Record<string, SeenSkill>; buffs?: Record<string, SeenBuff>; picked: number[] }
@@ -58,8 +73,12 @@ export function takeBuffs(lists: Record<string, SkillList>, name: string, timers
     const lengthMs = lengths.length ? Math.max(...lengths) : was?.lengthMs ?? 0;
     const icon = was?.icon ?? ts.find((t) => t.icon)?.icon ?? undefined;
     const name = ts[0].name;
-    if (!was || was.lengthMs !== lengthMs || was.name !== name || was.icon !== icon) changed = true;
-    buffs[id] = { name, ...(icon ? { icon } : {}), lengthMs, lastMs: Math.max(...ts.map((t) => t.endMs), was?.lastMs ?? 0) };
+    // One name, several ids (58 names have class and other ids: Punishment, Slow…): Class if any id is, and a name
+    // once Class stays Class (else the group would flip as the ids come and go).
+    const groups = ts.filter((t) => t.kind).map((t) => buffGroup(t.kind));
+    const kind: BuffGroup | undefined = was?.kind === "class" || groups.includes("class") ? "class" : groups[0] ?? was?.kind;
+    if (!was || was.lengthMs !== lengthMs || was.name !== name || was.icon !== icon || was.kind !== kind) changed = true;
+    buffs[id] = { name, ...(icon ? { icon } : {}), lengthMs, lastMs: Math.max(...ts.map((t) => t.endMs), was?.lastMs ?? 0), ...(kind ? { kind } : {}) };
   }
   if (changed) trim(list);
   return changed;
@@ -190,7 +209,8 @@ export function cleanSkillTracker(v: unknown): Record<string, SkillList> {
       const buffs: Record<string, SeenBuff> = {};
       for (const [id, b] of Object.entries(raw.buffs as Record<string, any>)) {
         if (!/^\d+$/.test(id) || !isBuff(+id) || !b || typeof b.name !== "string" || !isNum(b.lengthMs) || !isNum(b.lastMs)) continue;
-        buffs[id] = { name: b.name, ...(typeof b.icon === "string" ? { icon: b.icon } : {}), lengthMs: b.lengthMs, lastMs: b.lastMs };
+        const kind = b.kind === "class" || b.kind === "consumable" || b.kind === "other" ? (b.kind as BuffGroup) : undefined;
+        buffs[id] = { name: b.name, ...(typeof b.icon === "string" ? { icon: b.icon } : {}), lengthMs: b.lengthMs, lastMs: b.lastMs, ...(kind ? { kind } : {}) };
       }
       list.buffs = buffs;
     }
