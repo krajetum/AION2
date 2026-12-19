@@ -501,6 +501,7 @@ impl Engine {
                     end_ms: b.end_ms,
                     length_ms: b.length_ms,
                     stacks: b.stacks,
+                    kind: crate::buffs::timer_kind(b.abnormal),
                 })
                 .collect(),
             souls: crate::souls::snapshot()
