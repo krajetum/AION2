@@ -132,7 +132,11 @@ export function loadSpawns(raw: unknown): Record<string, { map: MapKey; x: numbe
 
 **Tasks**
 - [ ] **T4.1** `loadSpawns` + an empty `boss-spawns.json` + tests — files: `domain/bosses.ts` (+ test), `src/assets/boss-spawns.json` — proves: tests
-- [ ] **T4.2** fill `boss-spawns.json` from the player's screenshots (one map at a time) — files: `src/assets/boss-spawns.json` — proves: the file test; browser pane on a few bosses. **Blocked until the screenshots arrive**
+- [ ] **T4.2** fill `boss-spawns.json` from the player's screenshots: the Asmodian world came 2026-12-20 (a composite of 7 game
+  map screenshots, `/mnt/user-data/uploads/896adf94-image.png`, skulls with the player's red labels): each screenshot registered to
+  `world-map.webp` (OpenCV features + RANSAC, a dev step, no app dependency), skull centres mapped through it, names matched to
+  the boss ids by the game's names (the engine's `FIELD_BOSSES` + npc names; a label that matches none is asked) — files:
+  `src/assets/boss-spawns.json` — proves: the file test; browser pane on a few bosses. Verteron / Abyss when those screenshots come
 
 ### F5. Favourites overlay
 **Interfaces**
@@ -146,13 +150,13 @@ export function overlayBosses(bosses: BossTimer[], favs: string[], names: Record
 export const bossOverlay: (show: boolean) => Promise<void>;
 export const sendBossTiles: (tiles: BossTile[]) => Promise<void>;
 export const onBossTiles: (fn: (t: BossTile[]) => void) => Promise<() => void>;   // state first, then events; browser: demo tiles
-// src/ui/BossOverlay.svelte (#bossfav): tiles side by side, semi-transparent; skull + short name + formatCountdown(timeMs − now),
-//   up = alive icon (skull with crossed swords) + "Alive"
+// src/ui/BossOverlay.svelte (#bossfav): 96 px tiles side by side, semi-transparent; grey skull + short name + formatCountdown(timeMs − now),
+//   up = red horned skull + "Alive" (as the game's map marks them: grey = dead, red with horns = up; our own drawing, ui/icons.ts)
 ```
 ```rust
 // src-tauri/src/meter.rs: const BOSSFAV: &str = "bossfav"; last in OVERLAYS; Auto.bossfav (switch), Auto.boss_tiles (Option<Value>),
 // Auto.bossfav_any; Visible.bossfav = bossfav && bossfav_any && front (edit: shown); commands boss_overlay(show), boss_tiles(tiles),
-// boss_tiles_state; "boss-overlay" emitted like "net-overlay"; sized by hand (Both), default 240 × 72; capabilities label
+// boss_tiles_state; "boss-overlay" emitted like "net-overlay"; sized by hand (Both), default 300 × 110 (three 96 px tiles); capabilities label
 ```
 main.ts: on the 1 s clock, `overlayBosses(...)`; `sendBossTiles` only when the list (ids + up) changed; startup switch;
 `onBossOverlay` saves the switch. Settings › Overlays: a switch + a NativeSelect 5 / 10 / 15 min.
@@ -175,4 +179,4 @@ order · `cargo test` in meter.rs "the boss overlay shows only with a tile" · b
 None.
 
 ## Open questions
-- The screenshots for T4.2 (one per zone with the boss icons visible).
+- The screenshots for Verteron (Elyos) and the Abyss (T4.2 covers the Asmodian world first).
