@@ -124,6 +124,8 @@ pub struct BossTimer {
     pub time_ms: i64,
     /// When the map was read.
     pub seen_ms: i64,
+    /// Where it stands (game units), only while it is up.
+    pub pos: Option<[f32; 3]>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -551,6 +553,7 @@ impl Engine {
                     up: x.up,
                     time_ms: x.time_ms,
                     seen_ms: m.seen_ms,
+                    pos: x.pos,
                 })
                 .collect());
         }

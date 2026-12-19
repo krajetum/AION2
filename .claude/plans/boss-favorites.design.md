@@ -98,7 +98,7 @@ never erase a spot.
 "takeBossSpots keeps the newest position, ignores timers without one".
 
 **Tasks**
-- [ ] **T2.1** Rust: position read, `BossTimer.pos` — files: `src-tauri/meter/src/capture/boss_map.rs`, `engine.rs`, `src-tauri/meter/NOTICE.md` — proves: `cargo test -p aion2-meter`
+- [x] **T2.1** Rust: position read, `BossTimer.pos` — files: `src-tauri/meter/src/capture/boss_map.rs`, `engine.rs`, `src-tauri/meter/NOTICE.md` — proves: `cargo test -p aion2-meter`
 - [ ] **T2.2** domain `takeBossSpots` + wiring in `app/arena.ts` (spots kept, `pos` stripped from the saved timers) + `BossTimer.pos` type — files: `domain/bosses.ts` (+ test), `domain/meter.ts`, `app/arena.ts` (+ test "takeMeterData keeps the spot and saves timers without pos") — proves: `npm test`
 
 ### F3. Map button with a temporary skull pin
