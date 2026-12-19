@@ -172,10 +172,11 @@
 /* ---------- Map page: the boss pin from Field bosses' "Map" (ui/pages/Map.svelte) ---------- */
 @layer components {
   .boss-pin { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); pointer-events: none; z-index: 3; }
-  .boss-pin svg { width: 30px; height: 30px; padding: 4px; border-radius: 50%; color: #fff; background: #dc2626;
-    box-shadow: 0 0 0 2px #fff, 0 0 14px 4px rgb(220 38 38 / .7); animation: boss-pin 1.2s ease-in-out infinite alternate; }
-  .boss-pin span { margin-top: 4px; padding: 1px 6px; border-radius: 4px; font-size: 12px; font-weight: 600; color: #fecaca; background: rgb(0 0 0 / .7); white-space: nowrap; }
-  @keyframes boss-pin { to { box-shadow: 0 0 0 2px #fff, 0 0 22px 8px rgb(220 38 38 / .45); } }
+  .boss-pin svg { width: 30px; height: 30px; padding: 4px; border-radius: 50%; color: var(--foreground); background: var(--destructive);
+    box-shadow: 0 0 0 2px var(--foreground), 0 0 14px 4px color-mix(in oklab, var(--destructive) 70%, transparent); animation: boss-pin 1.2s ease-in-out infinite alternate; }
+  .boss-pin span { margin-top: 4px; padding: 1px 6px; border-radius: 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--foreground);
+    background: color-mix(in oklab, var(--background) 80%, transparent); white-space: nowrap; }
+  @keyframes boss-pin { to { box-shadow: 0 0 0 2px var(--foreground), 0 0 22px 8px color-mix(in oklab, var(--destructive) 45%, transparent); } }
   @media (prefers-reduced-motion: reduce) { .boss-pin svg { animation: none; } }
 }
 

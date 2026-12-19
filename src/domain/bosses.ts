@@ -1,7 +1,7 @@
 // Field-boss respawn timers from the maps the player opened in game (the meter's "bosses"). Pure.
 import { dueLeads } from "./alerts.ts";
 import type { BossTimer } from "./meter.ts";
-import { mapOf, type MapKey } from "./map.ts";
+import { isMapKey, mapOf, type MapKey } from "./map.ts";
 import type { BossAlert } from "./types.ts";
 
 /** The saved timers with the maps read since: a map read again replaces its bosses.
@@ -101,6 +101,16 @@ export function spotOf(bossId: number, seen: BossSpots, bundled: Record<string, 
   const s = seen[String(bossId)], key = s ? mapOf(s.mapId) : null;
   if (s && key) return { key, x: s.x, y: s.y };
   return bundled[String(bossId)] ?? null;
+}
+
+/** The bundled spawn points (`src/assets/boss-spawns.json`), shape checked: entries on maps the app doesn't draw dropped. */
+export function loadSpawns(raw: unknown): Record<string, BossSpot> {
+  const spawns = (raw as { spawns?: unknown } | null)?.spawns;
+  if (!spawns || typeof spawns !== "object") return {};
+  const ok = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+  return Object.fromEntries(Object.entries(spawns as Record<string, any>)
+    .filter(([id, v]) => /^\d+$/.test(id) && v && isMapKey(v.map) && ok(v.x) && ok(v.y))
+    .map(([id, v]) => [id, { key: v.map as MapKey, x: v.x, y: v.y }]));
 }
 
 /** The timers without the meter's positions, as the save keeps them. */

@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bossBoard, bossesByMap, bossKey, bossLabel, bossState, cleanFavorites, dueBossAlerts, favoriteSplit, isUnnamed, mergeBosses, moveFavorite, nextBossWave, spotOf, takeBossSpots, toggleFavorite } from "./bosses.ts";
+import { bossBoard, bossesByMap, bossKey, bossLabel, bossState, cleanFavorites, dueBossAlerts, favoriteSplit, isUnnamed, loadSpawns, mergeBosses, moveFavorite, nextBossWave, spotOf, takeBossSpots, toggleFavorite } from "./bosses.ts";
 import type { BossAlert } from "./types.ts";
 
 const MIN = 60_000;
@@ -157,4 +157,20 @@ test("spotOf: seen first, else bundled, else null", () => {
   assert.deepEqual(spotOf(101007, seen, bundled), { key: "elyos", x: -34622, y: -36461 });
   assert.deepEqual(spotOf(111001, seen, bundled), { key: "asmodian", x: 1, y: 2 }, "a seen map no picture shows: the bundled one");
   assert.equal(spotOf(2001, seen, bundled), null);
+});
+
+test("loadSpawns keeps well-formed spots on known maps", () => {
+  const raw = { source: "x", date: "2026-12-20", spawns: {
+    "111001": { map: "asmodian", x: -1000, y: 2000.5 },
+    "111002": { map: "nowhere", x: 1, y: 1 },
+    "111003": { map: "asmodian", x: "1", y: 1 },
+    "abc": { map: "asmodian", x: 1, y: 1 },
+  } };
+  assert.deepEqual(loadSpawns(raw), { "111001": { key: "asmodian", x: -1000, y: 2000.5 } });
+  assert.deepEqual(loadSpawns(null), {});
+});
+
+test("the bundled spawn file loads with every entry kept", async () => {
+  const file = (await import("../assets/boss-spawns.json", { with: { type: "json" } })).default as { spawns: Record<string, unknown> };
+  assert.equal(Object.keys(loadSpawns(file)).length, Object.keys(file.spawns).length);
 });

@@ -134,7 +134,7 @@ export function loadSpawns(raw: unknown): Record<string, BossSpot>; // shape che
 **Tests:** `bosses.test.ts` "loadSpawns keeps well-formed spots on known maps" · a file test: the bundled file loads with every entry kept.
 
 **Tasks**
-- [ ] **T4.1** `loadSpawns` + an empty `boss-spawns.json` + tests — files: `domain/bosses.ts` (+ test), `src/assets/boss-spawns.json` — proves: tests
+- [x] **T4.1** `loadSpawns` + an empty `boss-spawns.json` + tests — files: `domain/bosses.ts` (+ test), `src/assets/boss-spawns.json` — proves: tests
 - [ ] **T4.2** fill `boss-spawns.json` from the player's screenshots: the Asmodian world came 2026-12-20 (a composite of 7 game
   map screenshots, `/mnt/user-data/uploads/896adf94-image.png`, skulls with the player's red labels): each screenshot registered to
   `world-map.webp` (OpenCV features + RANSAC, run once in the session: no script or dependency added to the repo), skull centres

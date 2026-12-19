@@ -11,7 +11,8 @@
   import Star from "@lucide/svelte/icons/star";
   import type { BossTimer } from "../../domain/meter.ts";
   import { channelVolume, themeFor } from "../../domain/alerts.ts";
-  import { bossLabel, bossState, favoriteSplit, needsName, spotOf, type BossSpot } from "../../domain/bosses.ts";
+  import { bossLabel, bossState, favoriteSplit, loadSpawns, needsName, spotOf } from "../../domain/bosses.ts";
+  import spawnFile from "../../assets/boss-spawns.json";
   import MapIcon from "@lucide/svelte/icons/map";
   import { formatCountdown } from "../../domain/time.ts";
   import { playSound } from "../../infra/notifier.ts";
@@ -25,7 +26,7 @@
   import { ui } from "../state.svelte.ts";
 
   const favs = $derived(ui.data.bossFavorites);
-  const SPAWNS: Record<string, BossSpot> = {};
+  const SPAWNS = loadSpawns(spawnFile);
   const spot = (b: BossTimer) => spotOf(b.bossId, ui.data.bossSpots, SPAWNS);
   function showOnMap(b: BossTimer) {
     const s = spot(b);
