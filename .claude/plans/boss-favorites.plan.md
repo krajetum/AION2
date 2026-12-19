@@ -36,6 +36,10 @@ it, and "Alive" with a changed icon once up.
 ## Features to implement
 Ordered: implement top to bottom.
 
+Clarify pass (2026-12-19): a favourite stays "Alive" until a map read says otherwise, even across an app restart (the save keeps
+`up`); the overlay tiles are not clickable (the window is dragged only in Edit overlays, like the others); the drag reorder works
+with the mouse (press 300 ms, then drag), the star stays a plain click; F4 waits for the screenshots, the rest does not.
+
 - [ ] **F1. Favourites and their order** (M) — `AppData.bossFavorites: string[]` (boss keys `mapId:bossId`, in the player's order);
   a star button on every boss row; Favourites Panel above the maps; press-and-hold drag to reorder inside it; the right column's
   list puts favourites first.
