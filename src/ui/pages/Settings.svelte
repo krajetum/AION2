@@ -21,7 +21,8 @@
   import { clearCubePicture, loadCubePicture, saveCubePicture, type Opener } from "../../infra/map-image.ts";
   import { isDesktop, MCP_URL, mcpServer, setAutostart } from "../../infra/system.ts";
   import { crashReports } from "../../infra/sentry.ts";
-  import { soulsPopup, cubePopup, eventsOverlay, meterIdle, meterOverlay, netOverlay, overlayStyle, radarOverlay } from "../../infra/meter.ts";
+  import { BOSS_LEADS } from "../../domain/bosses.ts";
+  import { bossOverlay, soulsPopup, cubePopup, eventsOverlay, meterIdle, meterOverlay, netOverlay, overlayStyle, radarOverlay } from "../../infra/meter.ts";
   import { act, commit } from "../actions.ts";
   import { loadPreset, openHud } from "../hud.ts";
   import { LABEL, pad, WEEKDAYS } from "../format.ts";
@@ -215,6 +216,10 @@
     <label class={ROW}><span>Soul points popup stays on screen <small class="text-xs text-muted-foreground">after the last gain</small></span><NativeSelect value={String(s.soulPopupSeconds ?? 3)} disabled={!isDesktop() || !s.soulPopup}
       onchange={(e) => act(() => { s.soulPopupSeconds = +e.currentTarget.value; })}>
       {#each SOUL_POPUP_SECONDS as sec}<NativeSelectOption value={String(sec)}>{sec} s</NativeSelectOption>{/each}</NativeSelect></label>
+    {@render toggle("Favourite field bosses overlay (Field bosses › star a boss)", s.bossOverlay, (on) => { s.bossOverlay = on; bossOverlay(on); }, !isDesktop())}
+    <label class={ROW}><span>Show a favourite boss <small class="text-xs text-muted-foreground">before it respawns; alive ones always</small></span><NativeSelect value={String(s.bossOverlayLead)} disabled={!isDesktop() || !s.bossOverlay}
+      onchange={(e) => act(() => { s.bossOverlayLead = +e.currentTarget.value; })}>
+      {#each BOSS_LEADS as m}<NativeSelectOption value={String(m)}>{m} min</NativeSelectOption>{/each}</NativeSelect></label>
     {@render toggle("DPS overlay during fights", s.dpsOverlay, (on) => { s.dpsOverlay = on; meterOverlay(s.dpsOverlay, false); }, !isDesktop())}
     {@render toggle("Hide when the game is not in front", s.overlayFollowGame, (on) => { s.overlayFollowGame = on; overlayStyle(s.overlayFollowGame, s.overlayOpacity); }, !isDesktop())}
     <label class={ROW}><span>Opacity</span><span class="flex items-center gap-2 text-muted-foreground tabular-nums">{@render range(s.overlayOpacity, "Overlay opacity", 20, 100,

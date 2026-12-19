@@ -1,6 +1,7 @@
 // DPS meter bridge to the Rust engine (src-tauri/src/meter.rs): start, controls, "meter-update" and
 // "meter-overlay" events. Outside Tauri (npm run dev in a browser) there is no capture, so a clearly
 // labelled demo fight stands in, only to preview the UI.
+import type { BossTile } from "../domain/bosses.ts";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { SoulPop } from "../domain/soul-pop.ts";
 import { buffKey, type BuffTimer, type Cooldown, type SeenPick } from "../domain/skill-tracker.ts";
@@ -50,6 +51,22 @@ export const meterOverlayHide = () => (isTauri() ? invoke<void>("meter_overlay_h
 export const meterIdle = (secs: number) => (isTauri() ? invoke<void>("meter_idle", { secs }) : Promise.resolve());
 /** The event countdown overlay on or off (desktop only). */
 export const netOverlay = (show: boolean) => (isTauri() ? invoke<void>("net_overlay", { show }) : Promise.resolve());
+/** The favourite field bosses overlay on or off (desktop only). */
+export const bossOverlay = (show: boolean) => (isTauri() ? invoke<void>("boss_overlay", { show }) : Promise.resolve());
+/** The overlay's tiles (domain/bosses.ts overlayBosses), sent when they change. */
+export const sendBossTiles = (tiles: BossTile[]) => (isTauri() ? invoke<void>("boss_tiles", { tiles }) : Promise.resolve());
+/** The overlay window: the tiles kept now (the window may be made after they were sent), then each change. Browser: two labelled demo tiles. */
+export async function onBossTiles(fn: (t: BossTile[]) => void): Promise<() => void> {
+  if (!isTauri()) {
+    fn([{ bossId: 1, name: "Demo boss: alive", up: true, timeMs: Date.now() - 120_000 }, { bossId: 2, name: "Demo boss: due", up: false, timeMs: Date.now() + 4 * 60_000 + 30_000 }]);
+    return () => {};
+  }
+  const now = await invoke<BossTile[] | null>("boss_tiles_state");
+  if (now) fn(now);
+  return listen<BossTile[]>("boss-tiles", (e) => fn(e.payload));
+}
+/** The switch turned from another window (the HUD panel): the main window saves it. */
+export const onBossOverlay = (fn: (on: boolean) => void) => (isTauri() ? listen<boolean>("boss-overlay", (e) => fn(e.payload)) : Promise.resolve(() => {}));
 /** The skill cooldowns overlay on or off (desktop only). */
 export const skillOverlay = (show: boolean) => (isTauri() ? invoke<void>("skill_overlay", { show }) : Promise.resolve());
 /** The skills the overlay shows (the picks of the character played, in order). */

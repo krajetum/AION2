@@ -2,7 +2,7 @@
 // answers the panel window (ui/HudPanel.svelte) by events. Opened from Settings › Overlays or the tray.
 import { applyLayout, cleanName, HUD_OVERLAYS, layoutOf, type HudLabel, type HudLayout } from "../domain/hud.ts";
 import {
-  cubePopup, eventsOverlay, hudCancel, hudEdit, meterOverlay, netOverlay, onHudCmd, skillOverlay, onHudOpen, overlayPlaces, radarOverlay,
+  bossOverlay, cubePopup, eventsOverlay, hudCancel, hudEdit, meterOverlay, netOverlay, onHudCmd, skillOverlay, onHudOpen, overlayPlaces, radarOverlay,
   sendHudState, setOverlayPlaces, soulsPopup, type HudCmd, type HudState,
 } from "../infra/meter.ts";
 import { isDesktop } from "../infra/system.ts";
@@ -23,6 +23,7 @@ export function applySwitch(label: HudLabel) {
     net: () => netOverlay(s.netOverlay),
     souls: () => soulsPopup(s.soulPopup, undefined, undefined, s.soulPopupSize),
     skills: () => skillOverlay(s.skillOverlay),
+    bossfav: () => bossOverlay(s.bossOverlay),
   };
   go[label]().catch((e) => console.warn(`Overlay ${label}`, e));
 }
