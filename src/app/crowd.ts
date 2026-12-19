@@ -1,6 +1,6 @@
 // Crowdsourcing use cases: share what the meter saw, take what other players saw (the Worker in server/).
 // Failures only log: the app works the same without the Worker.
-import { mergeBosses } from "../domain/bosses.ts";
+import { mergeBosses, withoutPos } from "../domain/bosses.ts";
 import { bossesToShare, cubesToShare, MIN_EVERY, parseBosses, parseCubes } from "../domain/crowd.ts";
 import type { MeterUpdate, OpenedCube } from "../domain/meter.ts";
 import type { AppData } from "../domain/types.ts";
@@ -31,7 +31,7 @@ export function shareFromMeter(data: AppData, u: MeterUpdate): boolean {
   const changed = !!serverId && serverId !== data.serverId;
   if (changed) data.serverId = serverId;
   if (!data.settings.crowdShare) return changed;
-  const maps = data.serverId ? bossesToShare(data.bosses, u.bosses ?? []) : [];
+  const maps = data.serverId ? bossesToShare(data.bosses, withoutPos(u.bosses ?? [])) : [];
   if (maps.length) crowd("/v1/bosses", { install: data.install, serverId: data.serverId, sentMs: Date.now(), maps }).catch(warn("boss upload"));
   if (u.cubes) {
     const news = cubesToShare(data.map, u.cubes.opened, u.cubes.codes);

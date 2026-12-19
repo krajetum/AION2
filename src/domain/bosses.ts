@@ -78,6 +78,23 @@ export function cleanBossSpots(v: unknown): BossSpots {
     .map(([id, s]) => [id, { mapId: s.mapId, x: s.x, y: s.y, seenMs: s.seenMs }]));
 }
 
+/** Keeps each up boss's position from the meter's timers (a newer read replaces). True if it changed. */
+export function takeBossSpots(spots: BossSpots, bosses: BossTimer[]): boolean {
+  let changed = false;
+  for (const b of bosses) {
+    const [x, y] = b.pos ?? [];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const id = String(b.bossId), old = spots[id];
+    if (old && old.seenMs >= b.seenMs) continue;
+    spots[id] = { mapId: b.mapId, x: x!, y: y!, seenMs: b.seenMs };
+    changed = true;
+  }
+  return changed;
+}
+
+/** The timers without the meter's positions, as the save keeps them. */
+export const withoutPos = (bosses: BossTimer[]): BossTimer[] => bosses.map(({ pos: _, ...b }) => b);
+
 const ORDER: Record<BossState, number> = { up: 0, due: 1, passed: 2, unknown: 3 };
 
 /** Every boss by map (map read most recently first): up, then next respawns, then the rest. */

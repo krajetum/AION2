@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bossBoard, bossesByMap, bossKey, bossLabel, bossState, cleanFavorites, dueBossAlerts, favoriteSplit, isUnnamed, mergeBosses, moveFavorite, nextBossWave, toggleFavorite } from "./bosses.ts";
+import { bossBoard, bossesByMap, bossKey, bossLabel, bossState, cleanFavorites, dueBossAlerts, favoriteSplit, isUnnamed, mergeBosses, moveFavorite, nextBossWave, takeBossSpots, toggleFavorite } from "./bosses.ts";
 import type { BossAlert } from "./types.ts";
 
 const MIN = 60_000;
@@ -136,4 +136,17 @@ test("favourites: bossBoard lists favourites first", () => {
 test("favourites: cleanFavorites keeps digit strings once", () => {
   assert.deepEqual(cleanFavorites(["1", 2, "x", "1", "3"]), ["1", "3"]);
   assert.deepEqual(cleanFavorites("no"), []);
+});
+
+test("takeBossSpots keeps the newest position, ignores timers without one", () => {
+  const t = (id: number, seenMs: number, pos?: [number, number, number]) =>
+    ({ mapId: 1010, bossId: id, name: "", up: !!pos, timeMs: 0, seenMs, ...(pos ? { pos } : {}) }) as BossTimer;
+  const spots = {};
+  assert.equal(takeBossSpots(spots, [t(101007, 10, [-34622, -36461, 5899]), t(101002, 10)]), true);
+  assert.deepEqual(spots, { "101007": { mapId: 1010, x: -34622, y: -36461, seenMs: 10 } });
+  assert.equal(takeBossSpots(spots, [t(101007, 10, [-34622, -36461, 5899])]), false, "the same read again");
+  assert.equal(takeBossSpots(spots, [t(101007, 5, [1, 2, 3])]), false, "an older read");
+  assert.equal(takeBossSpots(spots, [t(101007, 20)]), false, "down now: the spot stays");
+  assert.equal(takeBossSpots(spots, [t(101007, 30, [-34600, -36400, 5899])]), true);
+  assert.equal((spots as any)["101007"].x, -34600);
 });
