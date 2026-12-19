@@ -11,7 +11,8 @@
   import Star from "@lucide/svelte/icons/star";
   import type { BossTimer } from "../../domain/meter.ts";
   import { channelVolume, themeFor } from "../../domain/alerts.ts";
-  import { bossLabel, bossState, favoriteSplit, needsName } from "../../domain/bosses.ts";
+  import { bossLabel, bossState, favoriteSplit, needsName, spotOf, type BossSpot } from "../../domain/bosses.ts";
+  import MapIcon from "@lucide/svelte/icons/map";
   import { formatCountdown } from "../../domain/time.ts";
   import { playSound } from "../../infra/notifier.ts";
   import { act, commit } from "../actions.ts";
@@ -24,6 +25,15 @@
   import { ui } from "../state.svelte.ts";
 
   const favs = $derived(ui.data.bossFavorites);
+  const SPAWNS: Record<string, BossSpot> = {};
+  const spot = (b: BossTimer) => spotOf(b.bossId, ui.data.bossSpots, SPAWNS);
+  function showOnMap(b: BossTimer) {
+    const s = spot(b);
+    if (!s) return;
+    ui.mapPin = { spot: s, name: bossLabel(b, ui.data.bossNames) };
+    ui.tab = "map";
+    history.replaceState(null, "", "#map");
+  }
   const split = $derived(favoriteSplit(ui.data.bosses, favs, ui.now));
   const alerts = $derived(ui.data.bossAlerts);
   const channelOn = $derived(ui.data.settings.channels.boss?.on ?? false);
@@ -68,7 +78,7 @@
 
 {#snippet bossTable(list: BossTimer[], fav: boolean)}
   <Table.Root>
-    <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head class="w-9"><span class="sr-only">Favourite</span></Table.Head><Table.Head>Boss</Table.Head><Table.Head>Status</Table.Head><Table.Head class="text-right">Time</Table.Head><Table.Head class="w-12 text-right">Alert</Table.Head></Table.Row></Table.Header>
+    <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head class="w-9"><span class="sr-only">Favourite</span></Table.Head><Table.Head>Boss</Table.Head><Table.Head>Status</Table.Head><Table.Head class="text-right">Time</Table.Head><Table.Head class="w-12 text-right">Map</Table.Head><Table.Head class="w-12 text-right">Alert</Table.Head></Table.Row></Table.Header>
     <Table.Body>{#each list as b, i (b.bossId)}{@const st = bossState(b, ui.now)}{@const a = alerts[b.bossId]}<Table.Row class={[st === "unknown" && "text-muted-foreground", fav && dragFrom === i && "fav-lifted",
         fav && dragFrom != null && dragOver === i && (i < dragFrom ? "fav-over" : i > dragFrom && "fav-under")]} data-fav-row={fav ? i : undefined}
       onpointerdown={fav ? (e: PointerEvent) => press(e, i) : undefined}>
@@ -79,10 +89,13 @@
       <Table.Cell><Badge variant="secondary" class={st === "up" ? "text-hps" : st === "passed" ? "text-gold" : "text-muted-foreground"}>{st === "up" ? "Up" : st === "due" ? "Respawning" : st === "passed" ? "Should be up" : "No time given"}</Badge></Table.Cell>
       <Table.Cell class="text-right">{st === "up" ? (b.timeMs ? `since ${hm(b.timeMs)}` : "—") : st === "due" ? `${formatCountdown(b.timeMs - ui.now)} · ${hm(b.timeMs)}`
         : st === "passed" ? `since ${hm(b.timeMs)}` : "—"}</Table.Cell>
+      <Table.Cell class="text-right">{@const s = spot(b)}<Button variant="ghost" size="icon-sm" class="text-muted-foreground" disabled={!s}
+        aria-label="Show {bossLabel(b, ui.data.bossNames)} on the map" title={s ? "Where it spawns, on the Map page" : "Spawn point not known yet: open the map in game while it is up"}
+        onclick={() => showOnMap(b)}><MapIcon /></Button></Table.Cell>
       <Table.Cell class="text-right"><Button variant="ghost" size="icon-sm" class={a ? "text-gold" : "text-muted-foreground"} aria-pressed={!!a} aria-label="{a ? 'Remove' : 'Add'} alert for {bossLabel(b, ui.data.bossNames)}"
         title={a ? `Alert ${a.leads.join(", ")} min before · ${a.repeat ? "every respawn" : "once"}` : "Alert me before it respawns"}
         onclick={() => act(() => toggleBossAlert(ui.data, b.bossId))}><ICON.bell /></Button></Table.Cell></Table.Row>
-      {#if a}<Table.Row class="hover:bg-transparent"><Table.Cell colspan={5} class="bg-muted/40 p-3 whitespace-normal">
+      {#if a}<Table.Row class="hover:bg-transparent"><Table.Cell colspan={6} class="bg-muted/40 p-3 whitespace-normal">
         <LeadsRow label={bossLabel(b, ui.data.bossNames)} leads={a.leads} next={st === "due" ? b.timeMs : undefined}
           onadd={() => addBossLead(ui.data, b.bossId)} onremove={(i) => removeBossLead(ui.data, b.bossId, i)} onset={(i, v) => setBossLead(ui.data, b.bossId, i, v)} />
         <div class="mt-2 flex flex-wrap items-center gap-2">

@@ -158,6 +158,7 @@ const DEMO_BOSSES: BossTimer[] = [
   { mapId: 1, bossId: 101006, name: "Demo boss: Bodyguard Teegant", up: false, timeMs: DEMO_SEEN + 7 * 60_000, seenMs: DEMO_SEEN },
   { mapId: 1, bossId: 101001, name: "Demo boss: Neikel of the East", up: false, timeMs: DEMO_SEEN + 52 * 60_000, seenMs: DEMO_SEEN },
   { mapId: 1, bossId: 101003, name: "Demo boss: Kernon of the West", up: true, timeMs: DEMO_SEEN - 20 * 60_000, seenMs: DEMO_SEEN },
+  { mapId: 1110, bossId: 111001, name: "Demo boss: on the Asmodian map", up: true, timeMs: DEMO_SEEN - 5 * 60_000, seenMs: DEMO_SEEN, pos: [-120_000, -150_000, 0] }, // a spot for the Map button
   { mapId: 2, bossId: 2003, name: "Boss 2003", up: false, timeMs: DEMO_SEEN + 7 * 60_000, seenMs: DEMO_SEEN }, // a boss the game data doesn't name
 ];
 const demoPlayer = (id: number, name: string, side: "you" | "ally" | "opponent", job: string, dealt: number, taken: number, deaths: number, gs: number | null) =>

@@ -107,6 +107,7 @@
   let drawer = $state(false);
   function togglePanel() { if (narrow.current) drawer = !drawer; else toggleWide(); }
   $effect(() => { if (!narrow.current) drawer = false; });
+  $effect(() => { if (ui.tab !== "map") ui.mapPin = null; }); // the boss pin lasts while the Map page is open
   $effect(() => { void ui.tab; drawer = false; }); // any page change (nav, palette, links on pages, hash) closes it
   let palette = $state<Palette>();
   const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;

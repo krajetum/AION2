@@ -169,6 +169,16 @@
   .bar-row.taken { --cls: var(--taken); }
 }
 
+/* ---------- Map page: the boss pin from Field bosses' "Map" (ui/pages/Map.svelte) ---------- */
+@layer components {
+  .boss-pin { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); pointer-events: none; z-index: 3; }
+  .boss-pin svg { width: 30px; height: 30px; padding: 4px; border-radius: 50%; color: #fff; background: #dc2626;
+    box-shadow: 0 0 0 2px #fff, 0 0 14px 4px rgb(220 38 38 / .7); animation: boss-pin 1.2s ease-in-out infinite alternate; }
+  .boss-pin span { margin-top: 4px; padding: 1px 6px; border-radius: 4px; font-size: 12px; font-weight: 600; color: #fecaca; background: rgb(0 0 0 / .7); white-space: nowrap; }
+  @keyframes boss-pin { to { box-shadow: 0 0 0 2px #fff, 0 0 22px 8px rgb(220 38 38 / .45); } }
+  @media (prefers-reduced-motion: reduce) { .boss-pin svg { animation: none; } }
+}
+
 /* ---------- Field bosses › Favourites: press and hold to move (ui/pages/Bosses.svelte) ---------- */
 @layer components {
   [data-fav-row] { user-select: none; touch-action: none; }

@@ -122,7 +122,7 @@ going to Home and back → no skull.
 
 **Tasks**
 - [x] **T3.1** `spotOf` + tests — files: `domain/bosses.ts` (+ test) — proves: test
-- [ ] **T3.2** `ui.mapPin`, Map button, skull on the Map page (through the shown picture's fit), cleared on tab change, skull icon (`@lucide/svelte/icons/skull`), a demo boss on map 1110 with a `pos` — files: `ui/state.svelte.ts`, `ui/pages/Bosses.svelte`, `ui/pages/Map.svelte`, `ui/App.svelte`, `infra/meter.ts` — proves: browser pane
+- [x] **T3.2** `ui.mapPin`, Map button, skull on the Map page (through the shown picture's fit), cleared on tab change, skull icon (`@lucide/svelte/icons/skull`), a demo boss on map 1110 with a `pos` — files: `ui/state.svelte.ts`, `ui/pages/Bosses.svelte`, `ui/pages/Map.svelte`, `ui/App.svelte`, `infra/meter.ts` — proves: browser pane
 
 ### F4. Bundled spawn points
 **Interfaces**
