@@ -174,7 +174,7 @@ order · `cargo test` in meter.rs "the boss overlay shows only with a tile" · b
 
 **Tasks**
 - [x] **T5.1** `overlayBosses`, `tilesChanged` + settings fields + tests — files: `domain/bosses.ts` (+ test), `types.ts`, `save-file.ts` (+ test) — proves: tests
-- [ ] **T5.2** Rust window + commands + visibility test — files: `src-tauri/src/meter.rs` (`OVERLAYS` 7 → 8, `Visible` + both literals, `any()`, `Default` / test `auto()`, the show/hide loop list, `build()`, `sized_by_hand`), `lib.rs`, `capabilities/default.json` — proves: `cargo test`, `cargo build`
+- [x] **T5.2** Rust window + commands + visibility test — files: `src-tauri/src/meter.rs` (`OVERLAYS` 7 → 8, `Visible` + both literals, `any()`, `Default` / test `auto()`, the show/hide loop list, `build()`, `sized_by_hand`), `lib.rs`, `capabilities/default.json` — proves: `cargo test`, `cargo build`
 - [ ] **T5.3** infra + HUD entry + main.ts clock (+ the `page` map of overlay routes) + Settings switch and lead select + `BossOverlay.svelte` + skull icons — files: `infra/meter.ts`, `domain/hud.ts` (+ test), `ui/hud.ts`, `main.ts`, `ui/pages/Settings.svelte`, `ui/BossOverlay.svelte`, `ui/icons.ts` — proves: `npm test`, `npm run check`, browser pane
 
 ## Risks

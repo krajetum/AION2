@@ -12,6 +12,7 @@
     "souls",
     "skills",
     "skill-*",
+    "bossfav",
     "hud"
   ],
   "permissions": [
