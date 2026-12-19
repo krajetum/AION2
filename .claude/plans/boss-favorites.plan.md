@@ -1,11 +1,13 @@
-# Field bosses: favourites, your order, and a Map button
+# Field bosses: favourites, your order, a Map button and a favourites overlay
 
 Status: ready for implementation · Type: feature · Planned: 2026-12-19
 
 ## Problem
 On the Field bosses page the player wants a star on each boss. Starred bosses become favourites and go into a "Favourites"
 section above the map sections, in the order the player drags them to (press and hold). Each boss also gets a "Map" button:
-it opens the Map page with a temporary red skull pin on the boss's spawn point, gone when the map is left.
+it opens the Map page with a temporary red skull pin on the boss's spawn point, gone when the map is left. An overlay (switched on
+in Settings) shows the favourites a few minutes before they spawn, semi-transparent like the game's own, a skull with a timer under
+it, and "Alive" with a changed icon once up.
 
 ## Analysis
 - **Today:** `src/ui/pages/Bosses.svelte` = one Panel per map (`bossesByMap`, `domain/bosses.ts:40`), a table per map with the
@@ -23,8 +25,12 @@ it opens the Map page with a temporary red skull pin on the boss's spawn point, 
   - spawn points are fixed except Kaira in the Abyss (the player): the app keeps each boss's last position seen (the game sends
     it only while the boss is up and the map is opened); Kaira's moves with each sighting;
   - Map button → the Map page on the boss's map with a red skull pin on that spot; leaving the Map page removes it (memory only);
-  - a boss whose position was never seen: the button is greyed out, its tooltip says it shows once the boss was seen up with
-    the world map open (nothing guessed);
+  - spawn points bundled from the player's screenshots of the game's map (one per zone, boss icon visible): marked by hand on the
+    app's map pictures, so the Map button works for every boss marked; a sighting in game (F2) overrides it (Kaira);
+    a boss neither marked nor seen: the button is greyed out with a tooltip (nothing guessed);
+  - favourites overlay: off by default, Settings › Overlays; lead time a dropdown 5 / 10 / 15 minutes (default 5); each favourite
+    due within the lead shows as a skull with its name and countdown, side by side, soonest left; once up, "Alive" in place of the
+    timer and the icon changes (skull with crossed swords / flames), until a map read says it is dead;
   - release: PR to beta.
 
 ## Features to implement
@@ -62,9 +68,27 @@ Ordered: implement top to bottom.
   - Tests: browser pane (a demo boss with a spot); `map.ts` reuse for game→pixel
   - Depends on: F2
 
+- [ ] **F4. Bundled spawn points** (S) — `src/assets/boss-spawns.json`: per boss key `mapId:bossId`, the spot on the app's map
+  picture (pixels, transcribed from the player's screenshots, dated); `spotOf(boss)` = the seen position (F2) else the bundled one.
+  - Acceptance: THE Map button SHALL work for every boss in the file · WHEN a sighting exists THE pin SHALL use it
+  - Where: `src/assets/boss-spawns.json`, `domain/bosses.ts`, `ui/pages/Map.svelte` (a pixel spot needs no fit)
+  - Tests: `bosses.test.ts` (`spotOf` order), a file shape test
+  - Depends on: F2, F3; the screenshots
+- [ ] **F5. Favourites overlay** (M) — a new always-on-top window `#bossfav` (in Edit overlays, follows the game like the others):
+  semi-transparent, one tile per favourite due within `settings.bossOverlayLead` (5 / 10 / 15 min) or up: skull icon + short name +
+  `formatCountdown`; up = "Alive" and the alive icon (original shapes in `ui/icons.ts`); empty = the window hides.
+  - Acceptance:
+    - WHILE a favourite's respawn is within the lead THE overlay SHALL show its skull, name and countdown
+    - WHILE a favourite is up THE overlay SHALL show "Alive" with the alive icon, until a map read says it is dead
+    - WHEN no favourite is due or up THE window SHALL hide · THE lead SHALL be a dropdown 5 / 10 / 15 min, default 5
+  - Where: `domain/bosses.ts` (`overlayBosses(favorites, bosses, now, leadMs)`), `ui/BossOverlay.svelte`, `src-tauri/src/meter.rs`
+    (window `bossfav`, switch, sized by hand), `domain/hud.ts`, `ui/hud.ts`, `infra/meter.ts`, Settings › Overlays, `types.ts` /
+    `save-file.ts` (`bossOverlay`, `bossOverlayLead`)
+  - Tests: `bosses.test.ts` (`overlayBosses`: lead, alive, order), `hud.test.ts` (labels), `cargo test` (visibility), browser pane
+  - Depends on: F1
+
 ## Deferred
-- **D1. Bundled spawn points** — a table of every boss's spot so the Map button works before a sighting · Why later: no source
-  in hand · Revisit when: the player has positions (or other players' sightings could be shared).
+None.
 
 ## Open questions
 - Which map ids the Elyos side's bosses come on besides Verteron 1010: a boss on a map the Map page doesn't draw gets the
