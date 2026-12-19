@@ -7,9 +7,11 @@
   import Intro from "$lib/components/app/Intro.svelte";
   import Panel from "$lib/components/app/Panel.svelte";
   import Empty from "../parts/Empty.svelte";
-  import { addBossLead, removeBossLead, setBossLead, setBossName, setBossRepeat, toggleBossAlert } from "../../app/bosses.ts";
+  import { addBossLead, removeBossLead, setBossLead, setBossName, setBossRepeat, setFavorite, toggleBossAlert } from "../../app/bosses.ts";
+  import Star from "@lucide/svelte/icons/star";
+  import type { BossTimer } from "../../domain/meter.ts";
   import { channelVolume, themeFor } from "../../domain/alerts.ts";
-  import { bossesByMap, bossLabel, bossState, needsName } from "../../domain/bosses.ts";
+  import { bossLabel, bossState, favoriteSplit, needsName } from "../../domain/bosses.ts";
   import { formatCountdown } from "../../domain/time.ts";
   import { playSound } from "../../infra/notifier.ts";
   import { act, commit } from "../actions.ts";
@@ -21,7 +23,8 @@
   import LeadsRow from "../parts/LeadsRow.svelte";
   import { ui } from "../state.svelte.ts";
 
-  const maps = $derived(bossesByMap(ui.data.bosses, ui.now));
+  const favs = $derived(ui.data.bossFavorites);
+  const split = $derived(favoriteSplit(ui.data.bosses, favs, ui.now));
   const alerts = $derived(ui.data.bossAlerts);
   const channelOn = $derived(ui.data.settings.channels.boss?.on ?? false);
   const ago = (t: number) => { const m = Math.max(0, Math.round((ui.now - t) / 60_000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -33,14 +36,15 @@
   but which one is which isn't in the data, so match them by their respawn times in game.</p></Intro>
 {#if Object.keys(alerts).length && !channelOn}<p class="hint">Boss alerts are off in <a class="underline" href="#settings">Settings</a> (Notifications).</p>{/if}
 
-{#if !maps.length}<Empty>No map read yet. Open the world map in game with the companion running.</Empty>
-{:else}{#each maps as m (m.mapId)}<Panel>
-  {#snippet head()}<Input class="h-7 w-56 border-transparent bg-transparent px-1 text-sm font-semibold hover:border-input dark:bg-transparent" value={ui.data.arena.maps[m.mapId] ?? ""} placeholder={mapLabel(ui.data.arena.maps, m.mapId)} aria-label="Name for map {m.mapId}" autocomplete="off"
-    title="Name this map (map {m.mapId})" onchange={(e) => commit(e, (v) => labelMap(ui.data, m.mapId, v), () => ui.data.arena.maps[m.mapId] ?? "")} />{/snippet}
-  {#snippet actions()}<span class="text-xs text-muted-foreground">read {hm(m.seenMs)} · {ago(m.seenMs)} ago</span>{/snippet}
+{#snippet star(b: BossTimer)}{@const on = favs.includes(String(b.bossId))}<Button variant="ghost" size="icon-sm" class={on ? "text-star" : "text-muted-foreground"} aria-pressed={on}
+  aria-label="{on ? 'Remove' : 'Add'} {bossLabel(b, ui.data.bossNames)} {on ? 'from' : 'to'} favourites" title={on ? "Remove from favourites" : "Add to favourites"}
+  onclick={() => act(() => setFavorite(ui.data, b.bossId))}><Star class={on ? "fill-current" : ""} /></Button>{/snippet}
+
+{#snippet bossTable(list: BossTimer[], fav: boolean)}
   <Table.Root>
-    <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head>Boss</Table.Head><Table.Head>Status</Table.Head><Table.Head class="text-right">Time</Table.Head><Table.Head class="w-12 text-right">Alert</Table.Head></Table.Row></Table.Header>
-    <Table.Body>{#each m.bosses as b (b.bossId)}{@const st = bossState(b, ui.now)}{@const a = alerts[b.bossId]}<Table.Row class={st === "unknown" ? "text-muted-foreground" : ""}>
+    <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head class="w-9"><span class="sr-only">Favourite</span></Table.Head><Table.Head>Boss</Table.Head><Table.Head>Status</Table.Head><Table.Head class="text-right">Time</Table.Head><Table.Head class="w-12 text-right">Alert</Table.Head></Table.Row></Table.Header>
+    <Table.Body>{#each list as b, i (b.bossId)}{@const st = bossState(b, ui.now)}{@const a = alerts[b.bossId]}<Table.Row class={st === "unknown" ? "text-muted-foreground" : ""} data-fav-row={fav ? i : undefined}>
+      <Table.Cell class="pr-0">{@render star(b)}</Table.Cell>
       <Table.Cell>{#if needsName(b) || ui.data.bossNames[b.bossId]}<Input class="h-7 w-64" list="abyss-bosses" value={ui.data.bossNames[b.bossId] ?? ""} placeholder={needsName(b) ? `Unknown boss #${b.bossId}: name it` : bossLabel(b)}
           aria-label="Name for boss {b.bossId}" autocomplete="off" onchange={(e) => commit(e, (v) => setBossName(ui.data, b.bossId, v), () => ui.data.bossNames[b.bossId] ?? "")} />
         {:else}<span class="font-medium">{bossLabel(b, ui.data.bossNames)}</span>{/if}</Table.Cell>
@@ -50,7 +54,7 @@
       <Table.Cell class="text-right"><Button variant="ghost" size="icon-sm" class={a ? "text-gold" : "text-muted-foreground"} aria-pressed={!!a} aria-label="{a ? 'Remove' : 'Add'} alert for {bossLabel(b, ui.data.bossNames)}"
         title={a ? `Alert ${a.leads.join(", ")} min before · ${a.repeat ? "every respawn" : "once"}` : "Alert me before it respawns"}
         onclick={() => act(() => toggleBossAlert(ui.data, b.bossId))}><ICON.bell /></Button></Table.Cell></Table.Row>
-      {#if a}<Table.Row class="hover:bg-transparent"><Table.Cell colspan={4} class="bg-muted/40 p-3 whitespace-normal">
+      {#if a}<Table.Row class="hover:bg-transparent"><Table.Cell colspan={5} class="bg-muted/40 p-3 whitespace-normal">
         <LeadsRow label={bossLabel(b, ui.data.bossNames)} leads={a.leads} next={st === "due" ? b.timeMs : undefined}
           onadd={() => addBossLead(ui.data, b.bossId)} onremove={(i) => removeBossLead(ui.data, b.bossId, i)} onset={(i, v) => setBossLead(ui.data, b.bossId, i, v)} />
         <div class="mt-2 flex flex-wrap items-center gap-2">
@@ -61,5 +65,16 @@
           {#if st !== "due"}<span class="text-xs text-muted-foreground">{a.repeat ? "Fires each time the map shows a respawn time." : "Fires once, on the next respawn time the map shows."}</span>{/if}
         </div></Table.Cell></Table.Row>{/if}
     {/each}</Table.Body>
-  </Table.Root></Panel>{/each}{/if}
+  </Table.Root>
+{/snippet}
+
+{#if !split.maps.length && !split.favorites.length}<Empty>No map read yet. Open the world map in game with the companion running.</Empty>
+{:else}{#if split.favorites.length}<Panel title="Favourites" count={split.favorites.length}>
+  {#snippet actions()}<span class="text-xs text-muted-foreground">Press and hold a boss to move it</span>{/snippet}
+  {@render bossTable(split.favorites, true)}</Panel>{/if}
+{#each split.maps as m (m.mapId)}<Panel>
+  {#snippet head()}<Input class="h-7 w-56 border-transparent bg-transparent px-1 text-sm font-semibold hover:border-input dark:bg-transparent" value={ui.data.arena.maps[m.mapId] ?? ""} placeholder={mapLabel(ui.data.arena.maps, m.mapId)} aria-label="Name for map {m.mapId}" autocomplete="off"
+    title="Name this map (map {m.mapId})" onchange={(e) => commit(e, (v) => labelMap(ui.data, m.mapId, v), () => ui.data.arena.maps[m.mapId] ?? "")} />{/snippet}
+  {#snippet actions()}<span class="text-xs text-muted-foreground">read {hm(m.seenMs)} · {ago(m.seenMs)} ago</span>{/snippet}
+  {@render bossTable(m.bosses, false)}</Panel>{/each}{/if}
 <datalist id="abyss-bosses">{#each ABYSS_BOSS_NAMES as n}<option value={n}></option>{/each}</datalist>

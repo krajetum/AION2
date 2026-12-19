@@ -91,7 +91,7 @@
   const hour = $derived(Math.floor(ui.now / 3_600_000) * 3_600_000);
   const unread = $derived(ui.data.news.filter((n) => !n.read).length);
   const plan = $derived(activePlan(ui.data, ui.charId, ui.now));
-  const bosses = $derived(bossBoard(ui.data.bosses, ui.now));
+  const bosses = $derived(bossBoard(ui.data.bosses, ui.now, 6, ui.data.bossFavorites));
   const meter = $derived(ui.meter?.status);
   const METER_TEXT = { connected: "Aion 2 is running", searching: "Looking for the game", "waiting-game": "Waiting for the game", "no-capture": "Meter off: Npcap needed" } as const;
   // Sidebar groups: the open page's group is open; others only if the player opened them (remembered, this browser only).
@@ -312,7 +312,7 @@
       {#each EVENTS as ev}<div class="timer event"><small>{ev.name}</small><span>{formatCountdown(nextEvent(ev, ui.now, C.timeZone) - ui.now)}</span></div>{/each}
     </details>
     {#if bosses.length}<details open title="From the maps you opened in game: open the map again to refresh"><summary class="label"><ICON.chevron />Field bosses</summary>
-      {#each bosses as b (b.mapId + ":" + b.bossId)}<div class="timer event" class:up={b.up} class:soon={!b.up && b.timeMs - ui.now < 600_000}><small>{bossLabel(b, ui.data.bossNames)}</small>
+      {#each bosses as b (b.mapId + ":" + b.bossId)}<div class="timer event" class:up={b.up} class:soon={!b.up && b.timeMs - ui.now < 600_000}><small>{#if ui.data.bossFavorites.includes(String(b.bossId))}<span class="text-star" title="Favourite">★ </span>{/if}{bossLabel(b, ui.data.bossNames)}</small>
         <span>{b.up ? `Up · seen ${hm(b.seenMs)}` : formatCountdown(b.timeMs - ui.now)}</span></div>{/each}
     </details>{/if}
   {/snippet}

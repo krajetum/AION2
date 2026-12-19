@@ -1,6 +1,6 @@
 // Field-boss alert use cases (Field Bosses tab): arm, disarm, and change an armed boss's alert.
 import { BOSS_CHANNELS, cleanLeads } from "../domain/alerts.ts";
-import { bossLabel } from "../domain/bosses.ts";
+import { bossLabel, moveFavorite, toggleFavorite } from "../domain/bosses.ts";
 import type { AppData } from "../domain/types.ts";
 
 /** Names a boss the game data doesn't name; empty = back to "Unknown boss". */
@@ -43,3 +43,9 @@ export function armDefaultBosses(data: AppData): boolean {
   }
   return changed;
 }
+
+/** Stars or unstars a boss (Field bosses › Favourites). */
+export function setFavorite(data: AppData, bossId: number) { data.bossFavorites = toggleFavorite(data.bossFavorites, bossId); }
+
+/** Moves a favourite in the player's order. */
+export function reorderFavorite(data: AppData, from: number, to: number) { data.bossFavorites = moveFavorite(data.bossFavorites, from, to); }

@@ -77,7 +77,7 @@ and spots" · "favoriteSplit with no favourites gives none" (the panel hides) ·
 
 **Tasks**
 - [x] **T1.1** domain + save fields + tests — files: `domain/bosses.ts` (+ test), `types.ts`, `save-file.ts` (+ test) — proves: the tests above
-- [ ] **T1.2** app + Bosses page star and Favourites panel + right column — files: `app/bosses.ts`, `ui/pages/Bosses.svelte`, `ui/App.svelte` — proves: `npm run check`, browser pane
+- [x] **T1.2** app + Bosses page star and Favourites panel + right column — files: `app/bosses.ts`, `ui/pages/Bosses.svelte`, `ui/App.svelte` — proves: `npm run check`, browser pane
 - [ ] **T1.3** press-and-hold drag reorder — files: `ui/pages/Bosses.svelte` — proves: browser pane (Playwright: hold, move, release → new order saved)
 
 ### F2. Boss positions
