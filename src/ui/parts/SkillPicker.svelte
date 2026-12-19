@@ -5,13 +5,14 @@
   // character in game. In the browser preview the demo's skills, in memory only.
   import { Button } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
   import { NativeSelect, NativeSelectOption } from "$lib/components/ui/native-select/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
   import Panel from "$lib/components/app/Panel.svelte";
   import { setSkillPick } from "../../app/skill-tracker.ts";
   import { skillIconUrl } from "../../domain/meter.ts";
-  import { cdText, picksOf, SKILL_SQUARE_SIZES, togglePick, trackerKey } from "../../domain/skill-tracker.ts";
+  import { cdText, filterBuffs, picksOf, SKILL_SQUARE_SIZES, togglePick, trackerKey, type BuffGroup } from "../../domain/skill-tracker.ts";
   import { sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, unlinkAllSkillSquares } from "../../infra/meter.ts";
   import { isDesktop } from "../../infra/system.ts";
   import { act } from "../actions.ts";
@@ -30,6 +31,11 @@
   });
   const seen = $derived(list ? Object.entries(list.seen).map(([id, s]) => ({ id: +id, ...s })).sort((a, b) => a.name.localeCompare(b.name)) : []);
   const buffs = $derived(list?.buffs ? Object.entries(list.buffs).map(([id, b]) => ({ id: +id, ...b })).sort((a, b) => a.name.localeCompare(b.name)) : []);
+  // The Buffs section's search (2026-12-19, buff-groups.plan.md): by name, ticked ones always listed; then its groups.
+  let buffSearch = $state("");
+  const shownBuffs = $derived(filterBuffs(buffs, buffSearch, list?.picked ?? []));
+  const GROUPS: [BuffGroup, string][] = [["class", "Class"], ["consumable", "Consumables"], ["other", "Other (common buffs and debuffs)"]];
+  const grouped = $derived(GROUPS.map(([g, title]) => ({ g, title, items: shownBuffs.filter((b) => (b.kind ?? "other") === g) })).filter((x) => x.items.length));
 
   function pick(skill: number) {
     if (!name) return;
@@ -82,9 +88,15 @@
     {#if !buffs.length}
       <p class="hint">No timed buff seen on {name} yet: once a buff is on you, it shows up here. Its square shows how long it still lasts, dimmed while it is off.</p>
     {:else}
-      <ul class="grid gap-1 sm:grid-cols-2">
-        {#each buffs as b (b.id)}{@render row(b.id, b.name, b.icon, b.lengthMs)}{/each}
-      </ul>
+      <Input class="mt-1 max-w-xs" type="search" placeholder="Search buffs" aria-label="Search buffs" bind:value={buffSearch} />
+      {#each grouped as grp (grp.g)}
+        <h4 class="mt-2 text-xs font-medium text-muted-foreground">{grp.title} · {grp.items.length}</h4>
+        <ul class="grid gap-1 sm:grid-cols-2">
+          {#each grp.items as b (b.id)}{@render row(b.id, b.name, b.icon, b.lengthMs)}{/each}
+        </ul>
+      {:else}
+        <p class="hint">No buff named like "{buffSearch.trim()}".</p>
+      {/each}
       <p class="hint">A buff's square shows how long it still lasts, dimmed while it is off, with its stacks from 2.</p>
     {/if}
     <p class="hint">Drag the squares where you want them, over the game or in Edit overlays.</p>
