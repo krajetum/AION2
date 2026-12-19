@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUFF_ID, buffKey, buffOf, isBuff, takeBuffs, type BuffTimer, castOf, cdText, cleanSkillTracker, skillBase, picksOf, FLASH_MS, justReady, MAX_SEEN, takeCasts, timeLeft, togglePick, trackerKey, type Cooldown, type SkillList } from "./skill-tracker.ts";
+import { BUFF_ID, buffGroup, buffKey, buffOf, filterBuffs, isBuff, takeBuffs, type BuffTimer, castOf, cdText, cleanSkillTracker, skillBase, picksOf, FLASH_MS, justReady, MAX_SEEN, takeCasts, timeLeft, togglePick, trackerKey, type Cooldown, type SkillList } from "./skill-tracker.ts";
 
 const banner: Cooldown = { skill: 12450040, name: "Battlefield Banner", icon: "ICON_TE_SKILL_14", castMs: 10_000, cdMs: 52_250 };
 
@@ -163,4 +163,29 @@ test("skill tracker: two timers of one name in one update are one entry (longest
   assert.deepEqual(lists.a.buffs![String(buffKey("Frenzy"))], { name: "Frenzy", icon: "I1", lengthMs: 10_000, lastMs: 20_000 });
   assert.equal(takeBuffs(lists, "A", [a, b]), false, "the same update again saves nothing");
   assert.equal(takeBuffs(lists, "A", [b, a]), false, "nor in the other order");
+});
+
+// 2026-12-19: the Buffs section's groups and search (buff-groups.plan.md).
+test("skill tracker: a buff's group from the meter's kind; older saves and unknown kinds are Other", () => {
+  assert.equal(buffGroup("class"), "class");
+  for (const k of ["scroll", "food", "potion"]) assert.equal(buffGroup(k), "consumable");
+  for (const k of ["buff", undefined, "weird"]) assert.equal(buffGroup(k), "other");
+  const lists: Record<string, SkillList> = {};
+  takeBuffs(lists, "A", [{ ...frenzy, name: "Executor", kind: "class" }]);
+  assert.equal(lists.a.buffs![String(buffKey("Executor"))].kind, "class");
+  assert.equal(takeBuffs(lists, "A", [{ ...frenzy, name: "Executor", kind: "class" }]), false, "same kind: no save");
+  // A buff seen before kinds (no kind kept) takes one when seen again: saved once.
+  delete lists.a.buffs![String(buffKey("Executor"))].kind;
+  assert.equal(takeBuffs(lists, "A", [{ ...frenzy, name: "Executor", kind: "class" }]), true);
+  const back = cleanSkillTracker(JSON.parse(JSON.stringify(lists)));
+  assert.equal(back.a.buffs![String(buffKey("Executor"))].kind, "class");
+  const bad = cleanSkillTracker({ a: { seen: {}, buffs: { [String(buffKey("X"))]: { name: "X", lengthMs: 1, lastMs: 1, kind: 5 } }, picked: [] } });
+  assert.equal(bad.a.buffs![String(buffKey("X"))].kind, undefined);
+});
+
+test("skill tracker: filterBuffs keeps names containing the text (any case) and every ticked one", () => {
+  const all = [{ id: 1, name: "Executor" }, { id: 2, name: "Frenzy" }, { id: 3, name: "Food: Steak" }];
+  assert.deepEqual(filterBuffs(all, "", []).map((b) => b.id), [1, 2, 3]);
+  assert.deepEqual(filterBuffs(all, " exec ", []).map((b) => b.id), [1]);
+  assert.deepEqual(filterBuffs(all, "FRE", [3]).map((b) => b.id), [2, 3], "ticked ones stay");
 });
