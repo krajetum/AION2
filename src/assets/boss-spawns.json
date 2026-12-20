@@ -1,5 +1,5 @@
 {
-  "source": "The player's in-game world map screenshots with the bosses labelled (Asmodian world, 2026-12-20); each skull mapped onto the bundled world map by image registration (SIFT + RANSAC on a window around it, 68-852 matches each), then to game units through BUNDLED_FIT. Verteron and the Abyss not yet. Kaira (Abyss) moves: never bundled.",
+  "source": "The player's in-game world map screenshots with the bosses labelled (Asmodian world, 2026-12-20); each skull mapped onto the bundled world map by image registration (SIFT + RANSAC on a window around it, 68-852 matches each), then to game units through BUNDLED_FIT. All 24 Asmodian bosses (Drakan Battalion Weapon Guruta = the one unlabelled skull, confirmed by the player). Verteron and the Abyss not yet. Kaira (Abyss) moves: never bundled.",
   "date": "2026-12-20",
   "spawns": {
     "111001": {
@@ -76,6 +76,11 @@
       "map": "asmodian",
       "x": 124432,
       "y": 95505
+    },
+    "111016": {
+      "map": "asmodian",
+      "x": 182343,
+      "y": 115627
     },
     "111017": {
       "map": "asmodian",
