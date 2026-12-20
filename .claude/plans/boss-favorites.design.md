@@ -198,5 +198,5 @@ the cause), `tilesChanged`'s 60 s slack ("Alive" up to 59 s early: 5 s now), dup
 changing the Map page's remembered map, a raw radius. Fixed in `review:` commits. The alive skull keeps the same shape, red and glowing.
 
 ## Open questions
-- T4.2 (2026-12-20): 23 of the 24 Asmodian bosses placed; one unlabelled skull in the screenshots (east of the Asmodian map's south-east land, map picture ≈ (2488, 2310)) is probably Drakan Battalion Weapon Guruta (111016), the only boss without a label: left out until the player confirms. Verteron and the Abyss: waiting for screenshots.
+- T4.2 (2026-12-20): all 24 Asmodian bosses placed; the unlabelled skull is Drakan Battalion Weapon Guruta (111016), confirmed by the player. Verteron and the Abyss: waiting for screenshots.
 - The screenshots for Verteron (Elyos) and the Abyss (T4.2 covers the Asmodian world first).
