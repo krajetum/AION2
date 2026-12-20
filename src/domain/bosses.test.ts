@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bossBoard, bossesByMap, bossKey, bossLabel, bossState, cleanFavorites, dueBossAlerts, favoriteSplit, isUnnamed, loadSpawns, overlayBosses, tilesChanged, mergeBosses, moveFavorite, nextBossWave, spotOf, takeBossSpots, toggleFavorite } from "./bosses.ts";
+import { bossBoard, bossesByMap, bossKey, bossLabel, bossState, cleanFavorites, dueBossAlerts, favoriteSplit, isUnnamed, loadSpawns, notRead, overlayBosses, tilesChanged, mergeBosses, moveFavorite, nextBossWave, spotOf, takeBossSpots, toggleFavorite } from "./bosses.ts";
 import type { BossAlert } from "./types.ts";
 
 const MIN = 60_000;
@@ -119,7 +119,9 @@ test("favourites: moveFavorite moves an id", () => {
 test("favourites: favoriteSplit takes favourites out of their maps, in order; none = none", () => {
   const all = [b(1, 10, false, 5 * MIN, 1), b(1, 11, false, 6 * MIN, 1), b(2, 20, true, 0, 2)];
   const s = favoriteSplit(all, ["20", "11", "99"], 0);
-  assert.deepEqual(s.favorites.map((x) => x.bossId), [20, 11]);
+  assert.deepEqual(s.favorites.map((x) => x.bossId), [20, 11, 99], "one row per favourite, in order: the drag's indexes are the save's");
+  assert.equal(notRead(s.favorites[2]), true, "a favourite with no timer now: not read yet, still listed");
+  assert.equal(notRead(s.favorites[0]), false);
   assert.deepEqual(s.maps.map((m) => [m.mapId, m.bosses.map((x) => x.bossId)]), [[1, [10]]]);
   const none = favoriteSplit(all, [], 0);
   assert.deepEqual(none.favorites, []);
@@ -131,6 +133,10 @@ test("favourites: bossBoard lists favourites first", () => {
   assert.deepEqual(bossBoard(all, 0).map((x) => x.bossId), [10, 11, 20]);
   assert.deepEqual(bossBoard(all, 0, 6, ["11"]).map((x) => x.bossId), [11, 10, 20]);
   assert.deepEqual(bossBoard(all, 0, 2, ["20", "11"]).map((x) => x.bossId), [20, 11]);
+  assert.deepEqual(bossBoard(all, 0, 6, ["99", "11"]).map((x) => x.bossId), [11, 10, 20], "a favourite with no timer isn't in the column");
+  const twice = [...all, b(3, 11, false, 7 * MIN, 3)];
+  assert.deepEqual(favoriteSplit(twice, ["11"], 0).favorites.map((x) => x.bossId), [11], "one row per favourite even if two maps carry its id");
+  assert.deepEqual(bossBoard(twice, 0, 6, ["11"]).filter((x) => x.bossId === 11).length, 1);
 });
 
 test("favourites: cleanFavorites keeps digit strings once", () => {
@@ -197,6 +203,7 @@ test("tilesChanged: a time a few ms off is the same, 2 min off is a change", () 
   const a = [{ bossId: 1, name: "A", up: false, timeMs: 5_000_000 }];
   assert.equal(tilesChanged(a, [{ ...a[0], timeMs: 5_000_007 }]), false);
   assert.equal(tilesChanged(a, [{ ...a[0], timeMs: 5_120_000 }]), true);
+  assert.equal(tilesChanged(a, [{ ...a[0], timeMs: 5_050_000 }]), true, "50 s later: the window would say Alive too early");
   assert.equal(tilesChanged(a, [{ ...a[0], up: true }]), true);
   assert.equal(tilesChanged(a, []), true);
   assert.equal(tilesChanged(a, [{ ...a[0], name: "B" }]), true);

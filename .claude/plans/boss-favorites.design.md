@@ -1,6 +1,6 @@
 # Field bosses: favourites, your order, a Map button and a favourites overlay: design
 
-Status: building · Plan: boss-favorites.plan.md · Designed: 2026-12-19
+Status: built · Plan: boss-favorites.plan.md · Designed: 2026-12-19
 
 ## Overview
 Favourites are a saved, ordered list of boss ids. The Field bosses page splits off a Favourites panel at the top, reordered by
@@ -190,6 +190,12 @@ A subagent found: `Eq` on the boss map structs (f32), NOTICE.md's companion list
 units), the plan's key, stale countdowns (`tilesChanged` with a 60 s tolerance), no demo boss on a drawn map, `spotOf` via `mapOf`,
 icons from Lucide, the full list of Rust places an overlay touches, the fixture that already has positions, `pos` stripped from the
 saved timers, two missing tests. All fixed above.
+
+## Build review (2026-12-20)
+A subagent review of the branch found: a favourite with no timer hidden and shifting the drag's indexes (now a "Not read yet" row),
+the right column's 00:00:00 for a boss past its time ("Should be up" / "—"), the disabled Map button's tooltip (on a span now, with
+the cause), `tilesChanged`'s 60 s slack ("Alive" up to 59 s early: 5 s now), duplicate ids across maps (newest read only), the pin
+changing the Map page's remembered map, a raw radius. Fixed in `review:` commits. The alive skull keeps the same shape, red and glowing.
 
 ## Open questions
 - T4.2 (2026-12-20): 23 of the 24 Asmodian bosses placed; one unlabelled skull in the screenshots (east of the Asmodian map's south-east land, map picture ≈ (2488, 2310)) is probably Drakan Battalion Weapon Guruta (111016), the only boss without a label: left out until the player confirms. Verteron and the Abyss: waiting for screenshots.

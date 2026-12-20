@@ -1,6 +1,6 @@
 # Field bosses: favourites, your order, a Map button and a favourites overlay
 
-Status: designed · Design: boss-favorites.design.md · Type: feature · Planned: 2026-12-19
+Status: built · Design: boss-favorites.design.md · Type: feature · Planned: 2026-12-19
 
 ## Problem
 On the Field bosses page the player wants a star on each boss. Starred bosses become favourites and go into a "Favourites"

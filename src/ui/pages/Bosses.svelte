@@ -11,7 +11,8 @@
   import Star from "@lucide/svelte/icons/star";
   import type { BossTimer } from "../../domain/meter.ts";
   import { channelVolume, themeFor } from "../../domain/alerts.ts";
-  import { bossLabel, bossState, favoriteSplit, loadSpawns, needsName, spotOf } from "../../domain/bosses.ts";
+  import { bossLabel, bossState, favoriteSplit, loadSpawns, needsName, notRead, spotOf } from "../../domain/bosses.ts";
+  import { mapOf } from "../../domain/map.ts";
   import spawnFile from "../../assets/boss-spawns.json";
   import MapIcon from "@lucide/svelte/icons/map";
   import { formatCountdown } from "../../domain/time.ts";
@@ -84,15 +85,16 @@
         fav && dragFrom != null && dragOver === i && (i < dragFrom ? "fav-over" : i > dragFrom && "fav-under")]} data-fav-row={fav ? i : undefined}
       onpointerdown={fav ? (e: PointerEvent) => press(e, i) : undefined}>
       <Table.Cell class="pr-0">{@render star(b)}</Table.Cell>
-      <Table.Cell>{#if needsName(b) || ui.data.bossNames[b.bossId]}<Input class="h-7 w-64" list="abyss-bosses" value={ui.data.bossNames[b.bossId] ?? ""} placeholder={needsName(b) ? `Unknown boss #${b.bossId}: name it` : bossLabel(b)}
+      <Table.Cell>{#if !notRead(b) && (needsName(b) || ui.data.bossNames[b.bossId])}<Input class="h-7 w-64" list="abyss-bosses" value={ui.data.bossNames[b.bossId] ?? ""} placeholder={needsName(b) ? `Unknown boss #${b.bossId}: name it` : bossLabel(b)}
           aria-label="Name for boss {b.bossId}" autocomplete="off" onchange={(e) => commit(e, (v) => setBossName(ui.data, b.bossId, v), () => ui.data.bossNames[b.bossId] ?? "")} />
         {:else}<span class="font-medium">{bossLabel(b, ui.data.bossNames)}</span>{/if}</Table.Cell>
-      <Table.Cell><Badge variant="secondary" class={st === "up" ? "text-hps" : st === "passed" ? "text-gold" : "text-muted-foreground"}>{st === "up" ? "Up" : st === "due" ? "Respawning" : st === "passed" ? "Should be up" : "No time given"}</Badge></Table.Cell>
+      <Table.Cell><Badge variant="secondary" class={st === "up" ? "text-hps" : st === "passed" ? "text-gold" : "text-muted-foreground"}>{notRead(b) ? "Not read yet" : st === "up" ? "Up" : st === "due" ? "Respawning" : st === "passed" ? "Should be up" : "No time given"}</Badge></Table.Cell>
       <Table.Cell class="text-right">{st === "up" ? (b.timeMs ? `since ${hm(b.timeMs)}` : "—") : st === "due" ? `${formatCountdown(b.timeMs - ui.now)} · ${hm(b.timeMs)}`
         : st === "passed" ? `since ${hm(b.timeMs)}` : "—"}</Table.Cell>
-      <Table.Cell class="text-right">{@const s = spot(b)}<Button variant="ghost" size="icon-sm" class="text-muted-foreground" disabled={!s}
-        aria-label="Show {bossLabel(b, ui.data.bossNames)} on the map" title={s ? "Where it spawns, on the Map page" : "Spawn point not known yet: open the map in game while it is up"}
-        onclick={() => showOnMap(b)}><MapIcon /></Button></Table.Cell>
+      <Table.Cell class="text-right">{@const s = spot(b)}{@const seen = ui.data.bossSpots[b.bossId]}<span class="inline-block"
+        title={s ? "Where it spawns, on the Map page" : seen && !mapOf(seen.mapId) ? "Its map isn't drawn in the app yet" : "Spawn point not known yet: open the map in game while it is up"}>
+        <Button variant="ghost" size="icon-sm" class="text-muted-foreground" disabled={!s} aria-label="Show {bossLabel(b, ui.data.bossNames)} on the map"
+        onclick={() => showOnMap(b)}><MapIcon /></Button></span></Table.Cell>
       <Table.Cell class="text-right"><Button variant="ghost" size="icon-sm" class={a ? "text-gold" : "text-muted-foreground"} aria-pressed={!!a} aria-label="{a ? 'Remove' : 'Add'} alert for {bossLabel(b, ui.data.bossNames)}"
         title={a ? `Alert ${a.leads.join(", ")} min before · ${a.repeat ? "every respawn" : "once"}` : "Alert me before it respawns"}
         onclick={() => act(() => toggleBossAlert(ui.data, b.bossId))}><ICON.bell /></Button></Table.Cell></Table.Row>

@@ -50,7 +50,7 @@
   let current = $state<MapKey>(isMapKey(remembered("map")) ? (remembered("map") as MapKey) : "asmodian");
   let layer = $state<Layer>(remembered("layer") === "pets" ? "pets" : remembered("layer") === "gather" ? "gather" : "cubes");
   let menuOpen = $state(remembered("menu") !== "closed");
-  $effect(() => { remember("map", current); remember("layer", layer); remember("menu", menuOpen ? "open" : "closed"); });
+  $effect(() => { if (!ui.mapPin) remember("map", current); remember("layer", layer); remember("menu", menuOpen ? "open" : "closed"); });
   // The Dungeons tab opens the dungeon looked at last (else the first); the dungeon list under it picks another.
   const DUNGEONS = MAPS.filter((m) => m.dungeon);
   let lastDungeon = $state<MapKey>(isMapKey(remembered("dungeon")) && worldMap(remembered("dungeon") as MapKey).dungeon ? (remembered("dungeon") as MapKey) : DUNGEONS[0].key);

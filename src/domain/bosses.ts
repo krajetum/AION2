@@ -31,7 +31,7 @@ export function bossState(b: BossTimer, now: number): BossState {
 /** The bosses worth a timer: the favourites first (in the player's order), then next respawns, then the ones up. */
 export function bossBoard(bosses: BossTimer[], now: number, max = 6, favs: string[] = []): BossTimer[] {
   const fav = new Set(favs);
-  const first = favs.flatMap((id) => bosses.filter((b) => String(b.bossId) === id));
+  const first = favs.flatMap((id) => timerOf(bosses, id) ?? []);
   const rest = bosses.filter((b) => !fav.has(String(b.bossId)));
   const due = rest.filter((b) => bossState(b, now) === "due").sort((a, b) => a.timeMs - b.timeMs);
   const up = rest.filter((b) => b.up).sort((a, b) => b.seenMs - a.seenMs);
@@ -55,10 +55,19 @@ export function moveFavorite(favs: string[], from: number, to: number): string[]
 }
 
 /** The favourites in the player's order (those with a timer), and every other boss by map. */
+/** A favourite's timer: the newest read of that boss id (two maps could carry it), else none. */
+const timerOf = (bosses: BossTimer[], id: string) =>
+  bosses.filter((b) => String(b.bossId) === id).sort((a, b) => b.seenMs - a.seenMs)[0] as BossTimer | undefined;
+
+/** A favourite with no timer now (its map not read since, or read on another server): a row "not read yet". */
+export const notRead = (b: BossTimer) => b.seenMs === 0;
+
+/** The Favourites panel: one row per favourite in the player's order (so a row's index is its place in `favs`), a
+ *  favourite with no timer as `notRead`; the map panels without them. */
 export function favoriteSplit(bosses: BossTimer[], favs: string[], now: number) {
   const fav = new Set(favs);
   return {
-    favorites: favs.flatMap((id) => bosses.filter((b) => String(b.bossId) === id)),
+    favorites: favs.map((id) => timerOf(bosses, id) ?? { mapId: 0, bossId: Number(id), name: "", up: false, timeMs: 0, seenMs: 0 }),
     maps: bossesByMap(bosses.filter((b) => !fav.has(String(b.bossId))), now),
   };
 }
@@ -209,9 +218,11 @@ export function overlayBosses(bosses: BossTimer[], favs: string[], names: Record
     .sort((a, b) => Number(b.up) - Number(a.up) || a.timeMs - b.timeMs);
 }
 
-/** Whether the overlay needs new tiles: other bosses, names or states, or a time moved a minute or more (times from the
- *  meter or the Worker shift a little on each read: never compared with ===). */
+/** Times from the meter or the Worker shift by the latency on each read: a move smaller than this is the same time. */
+const TILE_SLACK_MS = 5_000;
+/** Whether the overlay needs new tiles: other bosses, names or states, or a time moved more than the latency's jitter
+ *  (never compared with ===; a bigger slack let the window say "Alive" before a respawn pushed back). */
 export function tilesChanged(a: BossTile[], b: BossTile[]): boolean {
   return a.length !== b.length || a.some((t, i) => t.bossId !== b[i].bossId || t.up !== b[i].up || t.name !== b[i].name
-    || Math.abs(t.timeMs - b[i].timeMs) >= 60_000);
+    || Math.abs(t.timeMs - b[i].timeMs) >= TILE_SLACK_MS);
 }
