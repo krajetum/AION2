@@ -1,6 +1,6 @@
 // Arena log and field-boss use cases: what the meter sends, merged into the save file.
 import { logKills, logMatch } from "../domain/arena.ts";
-import { mergeBosses } from "../domain/bosses.ts";
+import { mergeBosses, takeBossSpots, withoutPos } from "../domain/bosses.ts";
 import { mobKind, takeCubes, takeLoots, takeSouls } from "../domain/map.ts";
 import { addSoulPoints, finishFromSilentKills, takeCollection } from "../domain/pets.ts";
 import { takeGenus } from "../domain/genus.ts";
@@ -24,7 +24,8 @@ export const seenLoots = new Set<string>();
 /** Takes a meter update's boss timers, last arena match, hidden cubes (codes learned, cubes opened) and soul kills.
  *  Returns true if it changed data (needs saving). */
 export function takeMeterData(data: AppData, u: MeterUpdate): boolean {
-  const bosses = mergeBosses(data.bosses, u.bosses ?? []);
+  const spots = takeBossSpots(data.bossSpots, u.bosses ?? []);
+  const bosses = mergeBosses(data.bosses, withoutPos(u.bosses ?? []));
   if (bosses) data.bosses = bosses;
   const match = !!u.arena && logMatch(data.arena, u.arena);
   const cubes = !!u.cubes && takeCubes(data.map, u.cubes.codes, u.cubes.opened, u.position?.mapId ?? null);
@@ -51,7 +52,7 @@ export function takeMeterData(data: AppData, u: MeterUpdate): boolean {
   const wallet = takeWallet(data.wallets, u.wallet);
   const ap = takeApGains(data.wallets, u.wallet, u.kills ?? [], u.loots ?? [], Date.now(), u.pvpDeaths ?? []);
   const odyle = takeOdyle(data.wallets, u.odyle, Date.now());
-  return !!bosses || match || cubes || kills || souls || loots || read || genus || gathered || gained || finished || wallet || odyle || ap || missed;
+  return !!bosses || spots || match || cubes || kills || souls || loots || read || genus || gathered || gained || finished || wallet || odyle || ap || missed;
 }
 
 /** Names an arena map ("Arena of Solitude"); empty = unnamed. */
