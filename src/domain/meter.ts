@@ -42,7 +42,11 @@ export interface Target { name: string; isBoss: boolean; maxHp: number; currentH
 export interface Fight { target: Target | null; targetMode: string; battleTimeMs: number; rows: PlayerRow[] }
 export type MeterStatus = "no-capture" | "waiting-game" | "searching" | "connected";
 /** A field boss from a map the player opened in game. timeMs (unix ms): up since, or respawns at; 0 = not given. */
-export interface BossTimer { mapId: number; bossId: number; name: string; up: boolean; timeMs: number; seenMs: number }
+export interface BossTimer {
+  mapId: number; bossId: number; name: string; up: boolean; timeMs: number; seenMs: number;
+  /** Where it stands (game units x, y, z), only from the meter and only while up; never saved on the timers (`AppData.bossSpots`). */
+  pos?: [number, number, number] | null;
+}
 export interface Odyle { basic: number; charged: number; owner: string | null }
 /** Who you are playing, as the game said. */
 export interface Profile { name: string; serverId: number; job: string; level: number | null; gearScore: number | null; combatPower: number | null }

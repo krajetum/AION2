@@ -20,16 +20,18 @@
 //! from the map's menu, sends nothing.
 
 /// A boss on the map.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BossOnMap {
     /// The game's WorldMapFieldNamed id.
     pub id: u32,
     pub up: bool,
     /// Unix ms: since when it is up, or when it returns; 0 when not given.
     pub time_ms: i64,
+    /// Where it stands (game units), only while it is up.
+    pub pos: Option<[f32; 3]>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BossMap {
     pub map_id: u32,
     /// The two bytes before the map id: 0 so far, perhaps the server when an
@@ -65,6 +67,15 @@ fn varint(b: &[u8], mut i: usize) -> Option<(u64, usize)> {
 fn u64_at(b: &[u8], i: usize) -> Option<i64> {
     let bytes: [u8; 8] = b.get(i..i + 8)?.try_into().ok()?;
     i64::try_from(u64::from_le_bytes(bytes)).ok()
+}
+
+/// The `<x y z f32>` an up boss carries at `i`; None when a value isn't a place.
+fn position(b: &[u8], i: usize) -> Option<[f32; 3]> {
+    let f = |k: usize| -> Option<f32> {
+        let v = f32::from_le_bytes(b.get(i + 4 * k..i + 4 * k + 4)?.try_into().ok()?);
+        (v.is_finite() && v.abs() <= 1e6).then_some(v)
+    };
+    Some([f(0)?, f(1)?, f(2)?])
 }
 
 /// Whether an entry could start at `i` (or the list ends there).
@@ -109,7 +120,8 @@ pub fn parse(packet: &[u8], now_ms: i64) -> Option<BossMap> {
             let end = base + extra + 8;
             (plausible(t) && entry_starts(packet, end, last)).then_some((t, end))
         })?;
-        bosses.push(BossOnMap { id: u32::try_from(id).ok()?, up, time_ms });
+        let pos = if up { position(packet, after_id) } else { None };
+        bosses.push(BossOnMap { id: u32::try_from(id).ok()?, up, time_ms, pos });
         i = end;
     }
     Some(BossMap { map_id, header, bosses, seen_ms: now_ms })
@@ -139,6 +151,15 @@ mod tests {
         let kutar = by_id(101_002);
         assert!(!kutar.up && ((kutar.time_ms - now) / 1000 - 104).abs() <= 2);
         assert_eq!(map.bosses.iter().filter(|b| b.up).count(), 4);
+    }
+
+    #[test]
+    fn reads_an_up_bosss_position() {
+        let map = parse(&hex(include_str!("testdata/boss_map_v1.hex")), 1_791_992_733_074).unwrap();
+        let korin = map.bosses.iter().find(|b| b.id == 101_007).unwrap();
+        let [x, y, z] = korin.pos.expect("an up boss has a position");
+        assert!((x + 34_622.0).abs() < 2.0 && (y + 36_461.0).abs() < 2.0 && (z - 5_899.0).abs() < 2.0, "{x} {y} {z}");
+        assert!(map.bosses.iter().all(|b| b.up == b.pos.is_some()));
     }
 
     #[test]

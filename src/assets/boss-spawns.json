@@ -1,0 +1,121 @@
+{
+  "source": "The player's in-game world map screenshots with the bosses labelled (Asmodian world, 2026-12-20); each skull mapped onto the bundled world map by image registration (SIFT + RANSAC on a window around it, 68-852 matches each), then to game units through BUNDLED_FIT. Verteron and the Abyss not yet. Kaira (Abyss) moves: never bundled.",
+  "date": "2026-12-20",
+  "spawns": {
+    "111001": {
+      "map": "asmodian",
+      "x": -81217,
+      "y": -72956
+    },
+    "111002": {
+      "map": "asmodian",
+      "x": -155679,
+      "y": -109968
+    },
+    "111003": {
+      "map": "asmodian",
+      "x": -174110,
+      "y": -15164
+    },
+    "111004": {
+      "map": "asmodian",
+      "x": -184071,
+      "y": -2080
+    },
+    "111005": {
+      "map": "asmodian",
+      "x": -4754,
+      "y": 41645
+    },
+    "111006": {
+      "map": "asmodian",
+      "x": -35650,
+      "y": 41908
+    },
+    "111007": {
+      "map": "asmodian",
+      "x": 18905,
+      "y": -32353
+    },
+    "111008": {
+      "map": "asmodian",
+      "x": 22806,
+      "y": -69682
+    },
+    "111009": {
+      "map": "asmodian",
+      "x": 64372,
+      "y": -142868
+    },
+    "111010": {
+      "map": "asmodian",
+      "x": 67064,
+      "y": -178771
+    },
+    "111011": {
+      "map": "asmodian",
+      "x": 145852,
+      "y": -110630
+    },
+    "111012": {
+      "map": "asmodian",
+      "x": 203115,
+      "y": -117518
+    },
+    "111013": {
+      "map": "asmodian",
+      "x": 167719,
+      "y": -63921
+    },
+    "111014": {
+      "map": "asmodian",
+      "x": 128569,
+      "y": 31671
+    },
+    "111015": {
+      "map": "asmodian",
+      "x": 124432,
+      "y": 95505
+    },
+    "111017": {
+      "map": "asmodian",
+      "x": 108629,
+      "y": 159786
+    },
+    "111018": {
+      "map": "asmodian",
+      "x": 69356,
+      "y": 156024
+    },
+    "111019": {
+      "map": "asmodian",
+      "x": -7144,
+      "y": 157413
+    },
+    "111020": {
+      "map": "asmodian",
+      "x": 149337,
+      "y": 175785
+    },
+    "111021": {
+      "map": "asmodian",
+      "x": -205658,
+      "y": 227992
+    },
+    "111022": {
+      "map": "asmodian",
+      "x": -26854,
+      "y": 155962
+    },
+    "111023": {
+      "map": "asmodian",
+      "x": 149390,
+      "y": 71466
+    },
+    "111024": {
+      "map": "asmodian",
+      "x": 122148,
+      "y": -107839
+    }
+  }
+}

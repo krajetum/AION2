@@ -6,6 +6,7 @@
   import Plus from "@lucide/svelte/icons/plus";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import X from "@lucide/svelte/icons/x";
+  import Skull from "@lucide/svelte/icons/skull";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
@@ -49,7 +50,7 @@
   let current = $state<MapKey>(isMapKey(remembered("map")) ? (remembered("map") as MapKey) : "asmodian");
   let layer = $state<Layer>(remembered("layer") === "pets" ? "pets" : remembered("layer") === "gather" ? "gather" : "cubes");
   let menuOpen = $state(remembered("menu") !== "closed");
-  $effect(() => { remember("map", current); remember("layer", layer); remember("menu", menuOpen ? "open" : "closed"); });
+  $effect(() => { if (!ui.mapPin) remember("map", current); remember("layer", layer); remember("menu", menuOpen ? "open" : "closed"); });
   // The Dungeons tab opens the dungeon looked at last (else the first); the dungeon list under it picks another.
   const DUNGEONS = MAPS.filter((m) => m.dungeon);
   let lastDungeon = $state<MapKey>(isMapKey(remembered("dungeon")) && worldMap(remembered("dungeon") as MapKey).dungeon ? (remembered("dungeon") as MapKey) : DUNGEONS[0].key);
@@ -86,6 +87,7 @@
     const id = pos?.mapId ?? null;
     if (id === lastMapId) return;
     lastMapId = id;
+    if (untrack(() => ui.mapPin)) return; // a boss pin keeps its map
     const to = MAPS.find((m) => onMap(id, m.key) && (id == null || m.gameIds.includes(id)));
     if (id != null && to && to.key !== untrack(() => current)) current = to.key;
   });
@@ -238,6 +240,24 @@
       view = { scale, x: free / 2 - cx * scale, y: vh / 2 - cy * scale };
     });
   });
+  // Field bosses' "Map": its map, the view centred on the spawn point (once the image and its fit are there), a skull while this page stays open.
+  let focusPin = $state(false);
+  $effect(() => {
+    const p = ui.mapPin;
+    if (!p) return;
+    untrack(() => { current = p.spot.key; follow = false; focusPin = true; });
+  });
+  $effect(() => {
+    if (!focusPin || !ui.mapPin || imageOf !== current || current !== ui.mapPin.spot.key || !size.w || !vw || !fit) return;
+    const px = applyAffine(fit, ui.mapPin.spot.x, ui.mapPin.spot.y);
+    untrack(() => {
+      focusPin = false;
+      const free = vw - (menuOpen && vw > 640 ? 320 : 0);
+      const scale = Math.min(1.5, Math.max(minScale, view.scale, 0.5)); // close enough to see the place around it
+      view = { scale, x: free / 2 - px.x * scale, y: vh / 2 - px.y * scale };
+    });
+  });
+  const pinAt = $derived(ui.mapPin && ui.mapPin.spot.key === current && size.w ? shown(ui.mapPin.spot.x, ui.mapPin.spot.y) : null);
   const me = () => ui.meter?.profile?.name ?? "";
   function dropHere() {
     if (!pos || !petName) return;
@@ -441,6 +461,8 @@
       title="{material(m.item)}{m.mine ? ` · you gathered here ${m.mine.count}×` : ''}{m.players ? ` · ${m.players} players` : ''}"
       onpointerdown={(e) => e.stopPropagation()} onclick={() => { selectedGather = m; selected = ""; selectedDrop = ""; }}>
       {#if itemIcons[String(m.item)]}<img src={ICON_BASE + itemIcons[String(m.item)]} alt="" width="20" height="20" loading="lazy" onerror={(e) => e.currentTarget.remove()}>{/if}</button>{/each}</div>{/if}
+    {#if pinAt && ui.mapPin}<div class="boss-pin" style:left="{pinAt.x}px" style:top="{pinAt.y}px" role="img" aria-label="{ui.mapPin.name} spawns here"
+      title="{ui.mapPin.name} spawns here"><Skull /><span>{ui.mapPin.name}</span></div>{/if}
     {#if you}{@const mode = travelIcon(ui.meter?.travel)}<div class="me" class:stale={age > 30} class:travel={mode} style:left="{you.x}px" style:top="{you.y}px"
       title="You · {ago(age)}{mode === 'wings' ? ' · gliding' : mode === 'mount' ? ' · on a mount' : ''}">{#if mode}{@html TRAVEL_ICON[mode]}{/if}</div>{/if}
 

@@ -74,6 +74,7 @@ teleports and your own buffs), `src/cubes.rs` (hidden cubes in view and opened),
 `src/souls.rs` (your mob kills that gave soul points, and where the mob died),
 `src/abyss_bosses.rs` (the Abyss's open-world bosses, for the Others row),
 `src/pets.rs` (your pet collection, sent on entering the world), `src/genus.rs` (your Genus Insight lines, at the end of the same record), `src/gather.rs` (your gathering), `src/currencies.rs` (your currencies from the inventory), `src/roster.rs` (the arena's line-up), `src/cooldowns.rs` (your skills' cooldowns from your casts), `src/buff_timers.rs` (your timed buffs on now, from the abnormal records), `src/combat_activity.rs` (when you last dealt or took damage),
+`src/capture/boss_map.rs` (the field bosses on a map you open: up, respawn time, an up boss's position), `src/capture/field_bosses.rs` (the field bosses by NPC code and world-map id),
 `src/tap.rs` (all of them on A2Tools' frame tap), `src/capture/tcp_order.rs` (TCP segments in stream order), `src/netstats.rs` (packet loss),
 `src/lib.rs`, `examples/smoke.rs`. Same license (GPL-3.0).
 

@@ -31,6 +31,7 @@ import Overlay from "./ui/Overlay.svelte";
 import EventsOverlay from "./ui/EventsOverlay.svelte";
 import SoulsOverlay from "./ui/SoulsOverlay.svelte";
 import NetOverlay from "./ui/NetOverlay.svelte";
+import BossOverlay from "./ui/BossOverlay.svelte";
 import SkillSquare from "./ui/SkillSquare.svelte";
 import CubeOverlay from "./ui/CubeOverlay.svelte";
 import RadarOverlay from "./ui/RadarOverlay.svelte";
@@ -43,7 +44,8 @@ import { uploadFight } from "./app/guild.ts";
 import { crashReports } from "./infra/sentry.ts";
 import { soulsPopup } from "./infra/meter.ts";
 import { freshGains, popGains, popRows, popShowMs, progressText, soulPopupMs, type SoulPop } from "./domain/soul-pop.ts";
-import { cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, onSkillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
+import { overlayBosses, tilesChanged, type BossTile } from "./domain/bosses.ts";
+import { bossOverlay, onBossOverlay, sendBossTiles, cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, onSkillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
 import { showStatus } from "./ui/overlays.ts";
 import { fightsSnapshot, live, ui } from "./ui/state.svelte.ts";
 
@@ -86,6 +88,8 @@ async function main() {
     if (data.settings.eventsOverlay) await eventsOverlay(true).catch(() => {});
     await onNetOverlay((on) => { if (ui.data.settings.netOverlay !== on) act(() => { ui.data.settings.netOverlay = on; }); });
     if (data.settings.netOverlay) await netOverlay(true).catch(() => {});
+    await onBossOverlay((on) => { if (ui.data.settings.bossOverlay !== on) act(() => { ui.data.settings.bossOverlay = on; }); });
+    if (data.settings.bossOverlay) await bossOverlay(true).catch(() => {});
     await onSkillOverlay((on) => { if (ui.data.settings.skillOverlay !== on) act(() => { ui.data.settings.skillOverlay = on; }); });
     await skillSquareSize(data.settings.skillSquareSize).catch(() => {});
     await skillOverlayMode(data.settings.skillOverlayMode === "combat").catch(() => {});
@@ -189,6 +193,7 @@ async function main() {
   let ticks = 0;
   setInterval(async () => {
     ui.now = Date.now();
+    sendTiles(ui.now);
     if (++ticks % 1800 === 0) { refreshNews(); refreshCodes(); refreshDrops(); } // every 30 min
     if (ticks % 21600 === 0 && isDesktop()) checkUpdate(); // every 6 h: the app can stay in the tray for days
     // Other players' boss timers every 2 min and cube spots every hour, only while you play.
@@ -210,6 +215,17 @@ async function main() {
     for (const [name, w] of Object.entries(ui.data.wallets)) kina = recordKina(ui.data.history, name, w.values, now) || kina;
     if (checkNotifications(ui.data, now, alert, ui.guild?.callups) || reset || kina) await save();
   }, 1000);
+}
+
+// The favourite bosses overlay's tiles, worked out on the main window's clock and sent only when they change
+// (the window counts down by itself): favourites alive or due within the lead from Settings.
+let tilesSent: BossTile[] | null = null;
+function sendTiles(now: number) {
+  const s = ui.data.settings;
+  const tiles = s.bossOverlay ? overlayBosses(ui.data.bosses, ui.data.bossFavorites, ui.data.bossNames, now, s.bossOverlayLead) : [];
+  if (tilesSent && !tilesChanged(tilesSent, tiles)) return;
+  tilesSent = tiles;
+  sendBossTiles(tiles).catch(() => {});
 }
 
 // Auto-tracked tasks: the events tick the played character's tasks; they stay a few minutes as trigger suggestions.
@@ -344,5 +360,5 @@ function hudPanel() {
   mount(HudPanel, { target: app });
 }
 
-const page = { "#overlay": Overlay, "#events": EventsOverlay, "#cube": CubeOverlay, "#radar": RadarOverlay, "#net": NetOverlay, "#souls": SoulsOverlay }[location.hash];
+const page = { "#overlay": Overlay, "#events": EventsOverlay, "#cube": CubeOverlay, "#radar": RadarOverlay, "#net": NetOverlay, "#souls": SoulsOverlay, "#bossfav": BossOverlay }[location.hash];
 (location.hash === "#hud" ? Promise.resolve(hudPanel()) : /^#skill-\d+$/.test(location.hash) ? Promise.resolve(skillSquare()) : page ? Promise.resolve(overlay(page)) : main()).catch((e) => { app.textContent = "Startup error: " + e; console.error(e); });

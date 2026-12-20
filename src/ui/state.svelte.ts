@@ -35,6 +35,7 @@ export const ui = $state({
   chaotic: null as { name: string; since: number } | null, // in Chaotic Outer Reshanta since (main.ts): its time left counts down (memory only)
   recentFights: [] as RecentFight[], // the DPS page's last targets, newest first (memory only: src/domain/fights.ts addRecent)
   fights: [] as FightRecord[], // the Fight Log, newest first (its own file: src/infra/fights.ts)
+  mapPin: null as { spot: import("../domain/bosses.ts").BossSpot; name: string } | null, // Field bosses' "Map": a skull on the Map page until another page opens
   lookup: null as { name: string; serverId: number } | null, // a player card's "Full profile": the Players page searches it
   mascotCues: [] as Cue[], // what the mascot reacts to (main.ts alerts, actions.ts `cue`), latest last
   party: 0, // when the last celebration started (actions.ts `celebrate`): parts/Confetti.svelte fires on each change

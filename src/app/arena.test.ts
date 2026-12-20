@@ -30,3 +30,12 @@ test("soul points before a character change are not the new character's", () => 
   takeMeterData(data, u("Kiizu", { soulGains: [{ kind: 1016, points: 1, atMs: now - 5_000 }, { kind: 1016, points: 1, atMs: Date.now() + 10 }] }));
   assert.equal(data.pets.Kiizu.pets[0].points, 4, "Kiizu's own kill counts");
 });
+
+test("takeMeterData keeps the spot and saves timers without pos", () => {
+  const data = defaultData();
+  const boss = { mapId: 1010, bossId: 101007, name: "Blooming Korin", up: true, timeMs: 1, seenMs: 50, pos: [-34622, -36461, 5899] };
+  assert.equal(takeMeterData(data, { bosses: [boss] } as unknown as MeterUpdate), true);
+  assert.deepEqual(data.bossSpots["101007"], { mapId: 1010, x: -34622, y: -36461, seenMs: 50 });
+  assert.equal(data.bosses.length, 1);
+  assert.ok(!("pos" in data.bosses[0]), "the save keeps no position on the timers");
+});

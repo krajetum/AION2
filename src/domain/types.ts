@@ -60,6 +60,8 @@ export interface Settings {
   eventsOverlay: boolean;     // small always-on-top window with the event countdowns
   cubePopup: boolean;         // small always-on-top popup while a hidden cube is in view
   cubePopupSize: number;      // its scale, 1 = 260 × 96 px
+  bossOverlay: boolean;       // the favourite field bosses overlay (Settings › Overlays)
+  bossOverlayLead: number;    // minutes before a favourite's respawn it shows there: 5, 10 or 15 (BOSS_LEADS)
   netOverlay: boolean;        // small always-on-top window with the ping and packet loss
   skillOverlay: boolean;      // the picked skills' cooldowns, one small always-on-top square each (src/domain/skill-tracker.ts, src-tauri/src/skill_squares.rs)
   skillSquareSize: number;    // a square's side, logical px (SKILL_SQUARE_SIZES)
@@ -121,6 +123,8 @@ export interface AppData {
   keptLines: import("./keep.ts").KeptLines; // Players › Upgrades: lines the player keeps, per character and slot (src/domain/keep.ts)
   bossDefaulted: number[];               // bosses already armed once by default (BOSS_CHANNELS `armed`): not again after the player turns one off
   bossNames: Record<string, string>;     // world-map boss id → the player's name for a boss the game data doesn't name
+  bossFavorites: string[];               // starred boss ids, in the player's order (Field bosses › Favourites, src/domain/bosses.ts)
+  bossSpots: import("./bosses.ts").BossSpots; // boss id → its last position seen in game (the Map button)
   arena: ArenaLog;                    // arena matchup log (src/domain/arena.ts)
   map: MapData;                       // points on the player's own map image (src/domain/map.ts); the image stays out
   pets: Record<string, PetCollection>; // character name → its pet collection as last read (src/domain/pets.ts)

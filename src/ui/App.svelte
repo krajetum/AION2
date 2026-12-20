@@ -10,7 +10,7 @@
   import { triggerLabel, type Trigger } from "../domain/triggers.ts";
   import { unmute } from "../app/settings.ts";
   import { gameActive } from "../app/crowd.ts";
-  import { bossBoard, bossLabel } from "../domain/bosses.ts";
+  import { bossBoard, bossLabel, bossState } from "../domain/bosses.ts";
   import { classColor, sameName } from "../domain/meter.ts";
   import { apByDay, apSince, pickWallet, walletRows } from "../domain/wallet.ts";
   import { isImportant } from "../domain/news.ts";
@@ -91,7 +91,7 @@
   const hour = $derived(Math.floor(ui.now / 3_600_000) * 3_600_000);
   const unread = $derived(ui.data.news.filter((n) => !n.read).length);
   const plan = $derived(activePlan(ui.data, ui.charId, ui.now));
-  const bosses = $derived(bossBoard(ui.data.bosses, ui.now));
+  const bosses = $derived(bossBoard(ui.data.bosses, ui.now, 6, ui.data.bossFavorites));
   const meter = $derived(ui.meter?.status);
   const METER_TEXT = { connected: "Aion 2 is running", searching: "Looking for the game", "waiting-game": "Waiting for the game", "no-capture": "Meter off: Npcap needed" } as const;
   // Sidebar groups: the open page's group is open; others only if the player opened them (remembered, this browser only).
@@ -107,6 +107,7 @@
   let drawer = $state(false);
   function togglePanel() { if (narrow.current) drawer = !drawer; else toggleWide(); }
   $effect(() => { if (!narrow.current) drawer = false; });
+  $effect(() => { if (ui.tab !== "map") ui.mapPin = null; }); // the boss pin lasts while the Map page is open
   $effect(() => { void ui.tab; drawer = false; }); // any page change (nav, palette, links on pages, hash) closes it
   let palette = $state<Palette>();
   const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -312,8 +313,8 @@
       {#each EVENTS as ev}<div class="timer event"><small>{ev.name}</small><span>{formatCountdown(nextEvent(ev, ui.now, C.timeZone) - ui.now)}</span></div>{/each}
     </details>
     {#if bosses.length}<details open title="From the maps you opened in game: open the map again to refresh"><summary class="label"><ICON.chevron />Field bosses</summary>
-      {#each bosses as b (b.mapId + ":" + b.bossId)}<div class="timer event" class:up={b.up} class:soon={!b.up && b.timeMs - ui.now < 600_000}><small>{bossLabel(b, ui.data.bossNames)}</small>
-        <span>{b.up ? `Up · seen ${hm(b.seenMs)}` : formatCountdown(b.timeMs - ui.now)}</span></div>{/each}
+      {#each bosses as b (b.mapId + ":" + b.bossId)}<div class="timer event" class:up={b.up} class:soon={bossState(b, ui.now) === "due" && b.timeMs - ui.now < 600_000}><small>{#if ui.data.bossFavorites.includes(String(b.bossId))}<span class="text-star" title="Favourite">★ </span>{/if}{bossLabel(b, ui.data.bossNames)}</small>
+        <span>{b.up ? `Up · seen ${hm(b.seenMs)}` : bossState(b, ui.now) === "due" ? formatCountdown(b.timeMs - ui.now) : b.timeMs ? "Should be up" : "—"}</span></div>{/each}
     </details>{/if}
   {/snippet}
 </div>

@@ -19,12 +19,14 @@ const RADAR: &str = "radar";
 const NET: &str = "net";
 const SKILLS: &str = "skills";
 const SOULS: &str = "souls";
+/// The favourite field bosses overlay (`ui/BossOverlay.svelte`).
+const BOSSFAV: &str = "bossfav";
 /// The "Edit overlays" panel (like the game's Edit HUD): every overlay that is on shows with a frame to drag and resize.
 const HUD: &str = "hud";
 /// Updates between two checks of the windows against what should show (5 × 200 ms).
 const RECHECK_EVERY: u32 = 5;
 /// The overlay windows, in the panel's order.
-pub const OVERLAYS: [&str; 7] = [OVERLAY, EVENTS, CUBE, RADAR, NET, SOULS, SKILLS];
+pub const OVERLAYS: [&str; 8] = [OVERLAY, EVENTS, CUBE, RADAR, NET, SOULS, SKILLS, BOSSFAV];
 
 /// Seconds without damage, healing or damage taken before the fight resets (and the overlay hides).
 const DEFAULT_IDLE_SECS: u32 = 15;
@@ -71,6 +73,11 @@ struct Auto {
     souls_pop: Option<serde_json::Value>,
     /// The popup's size: 1 = SOULS_SIZE (Settings: XS 0.7 … XL 1.6).
     souls_scale: f64,
+    /// The favourite field bosses overlay is on, the tiles it shows (the app's `BossTile[]`, for a window just made),
+    /// and whether there is a tile: it shows only then (no favourite due soon or alive: nothing over the game).
+    bossfav: bool,
+    boss_tiles: Option<serde_json::Value>,
+    bossfav_any: bool,
     /// Hide the overlays while another window than the game is in front (alt-tab).
     follow_game: bool,
     /// The game window was in front at the last check.
@@ -93,7 +100,7 @@ impl Auto {
     fn visible(&self) -> Visible {
         let front = self.front || !self.follow_game;
         if self.edit {
-            return Visible { dps: self.overlay, events: self.events, cube: self.cube, radar: self.radar, net: self.net, souls: self.souls, skills: self.skills };
+            return Visible { dps: self.overlay, events: self.events, cube: self.cube, radar: self.radar, net: self.net, souls: self.souls, skills: self.skills, bossfav: self.bossfav };
         }
         Visible {
             dps: self.overlay && self.wanted && front,
@@ -103,10 +110,11 @@ impl Auto {
             net: self.net && front,
             souls: self.souls && self.souls_near && front,
             skills: self.skills && self.skills_picked && front && (!self.skills_combat || self.fighting),
+            bossfav: self.bossfav && self.bossfav_any && front,
         }
     }
     fn any(&self) -> bool {
-        self.overlay || self.events || self.cube || self.radar || self.net || self.souls || self.skills
+        self.overlay || self.events || self.cube || self.radar || self.net || self.souls || self.skills || self.bossfav
     }
 }
 
@@ -119,6 +127,7 @@ struct Visible {
     net: bool,
     souls: bool,
     skills: bool,
+    bossfav: bool,
 }
 
 impl Default for MeterState {
@@ -145,6 +154,9 @@ impl Default for MeterState {
                 souls_near: false,
                 souls_pop: None,
                 souls_scale: 1.0,
+                bossfav: false,
+                boss_tiles: None,
+                bossfav_any: false,
                 follow_game: true,
                 front: true,
                 opacity: 90,
@@ -302,7 +314,7 @@ fn start(app: AppHandle) -> Update {
                 checks = (checks + 1) % RECHECK_EVERY;
                 if Some(want) != shown || checks == 0 {
                     let check = Some(want) == shown;
-                    for (label, on) in [(OVERLAY, want.dps), (EVENTS, want.events), (CUBE, want.cube), (RADAR, want.radar), (NET, want.net), (SOULS, want.souls)] {
+                    for (label, on) in [(OVERLAY, want.dps), (EVENTS, want.events), (CUBE, want.cube), (RADAR, want.radar), (NET, want.net), (SOULS, want.souls), (BOSSFAV, want.bossfav)] {
                         if !check {
                             set_visible(&app, label, on);
                         } else if let Some(w) = app.get_webview_window(label) {
@@ -533,6 +545,36 @@ pub async fn net_overlay(app: AppHandle, show: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// The favourite field bosses overlay on or off (it hides with the others while another window is in front).
+#[tauri::command]
+pub async fn boss_overlay(app: AppHandle, show: bool) -> Result<(), String> {
+    if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
+        a.bossfav = show;
+    }
+    // The main window saves the switch, also when it is turned off from the HUD panel.
+    let _ = app.emit("boss-overlay", show);
+    if !show {
+        close(&app, BOSSFAV);
+    }
+    Ok(())
+}
+
+/// The overlay's tiles (the app's `BossTile[]`, computed on its clock): kept for a window made later
+/// (`boss_tiles_state`), sent to an open one as `boss-tiles`.
+#[tauri::command]
+pub fn boss_tiles(app: AppHandle, tiles: serde_json::Value) {
+    if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
+        a.bossfav_any = tiles.as_array().is_some_and(|t| !t.is_empty());
+        a.boss_tiles = Some(tiles.clone());
+    }
+    let _ = app.emit("boss-tiles", tiles);
+}
+
+#[tauri::command]
+pub fn boss_tiles_state(app: AppHandle) -> Option<serde_json::Value> {
+    app.state::<MeterState>().auto.lock().ok()?.boss_tiles.clone()
+}
+
 /// The skill cooldowns overlay on or off (it hides with the others while another window is in front).
 #[tauri::command]
 pub async fn skill_overlay(app: AppHandle, show: bool) -> Result<(), String> {
@@ -755,7 +797,7 @@ pub(crate) fn hide_quiet(w: &tauri::WebviewWindow) {
 pub fn sized_by_hand(label: &str) -> crate::places::Sizing {
     use crate::places::Sizing;
     match label {
-        OVERLAY | RADAR | NET | SKILLS => Sizing::Both,
+        OVERLAY | RADAR | NET | SKILLS | BOSSFAV => Sizing::Both,
         EVENTS => Sizing::Width,
         _ => Sizing::None,
     }
@@ -789,6 +831,8 @@ fn build(app: &AppHandle, label: &str) -> Result<(), String> {
         ("AION 2 Companion – Events", 300.0, 230.0, 200.0, 80.0)
     } else if label == NET {
         ("AION 2 Companion – Network", 150.0, 34.0, 110.0, 28.0)
+    } else if label == BOSSFAV {
+        ("AION 2 Companion – Favourite bosses", 300.0, 110.0, 96.0, 60.0)
     } else if label == SKILLS {
         ("AION 2 Companion – Skill cooldowns", 260.0, 56.0, 60.0, 32.0)
     } else if label == RADAR {
@@ -852,6 +896,9 @@ mod tests {
             souls_near: false,
             souls_pop: None,
             souls_scale: 1.0,
+            bossfav: false,
+            boss_tiles: None,
+            bossfav_any: false,
             follow_game: true,
             front: true,
             opacity: 90,
@@ -861,6 +908,20 @@ mod tests {
             edit: false,
             edit_from: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_boss_overlay_shows_only_with_a_tile() {
+        let mut a = auto(15);
+        a.overlay = false;
+        a.bossfav = true;
+        assert!(!a.visible().bossfav && a.any(), "no favourite due or alive: no window over the game");
+        a.bossfav_any = true;
+        assert!(a.visible().bossfav);
+        a.front = false;
+        assert!(!a.visible().bossfav, "hidden while another window is in front");
+        a.edit = true;
+        assert!(a.visible().bossfav, "shown while editing the overlays");
     }
 
     #[test]
@@ -883,7 +944,7 @@ mod tests {
         let mut a = auto(15);
         a.wanted = true;
         a.events = true;
-        let v = |dps, events, cube, radar| Visible { dps, events, cube, radar, net: false, souls: false, skills: false };
+        let v = |dps, events, cube, radar| Visible { dps, events, cube, radar, net: false, souls: false, skills: false, bossfav: false };
         a.cube = true;
         a.radar = true;
         assert_eq!(a.visible(), v(true, true, false, false), "the cube popup and the radar wait for a cube");
