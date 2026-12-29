@@ -1,6 +1,6 @@
 # Raid plan reset week + Judgment Damage Stacks: design
 
-Status: building · Plan: reset-week-judgment-stacks.plan.md · Designed: 2026-12-29
+Status: built · Plan: reset-week-judgment-stacks.plan.md · Designed: 2026-12-29
 
 ## Overview
 The Raid plan's page week becomes a **reset week**: Wednesday 00:00 to the following Tuesday 24:00 in the plan's zone, keyed by its
@@ -201,6 +201,18 @@ pub fn our_stack_limit(id: u32) -> Option<u32>;
 - 2026-12-29, T3.1: traced on the whole recording: `buff_timers` counts 1→2→3→4 and ends them together 3 s after the last hit; the ×2 in `replay` is the recording's: it began before the meter knew your id, so the first adds weren't yours (`mine`). The live app knows your id; no fix needed. The fixture test feeds the recording's ten frames with your id.
 - 2026-12-29, T2.2: the CLAUDE.md part moves to the final gate's docs commit (one update for the whole build).
 - 2026-12-29, T0.1/T0.2: built on `feat/worker-wednesday-weeks` off `main` (PR #256, merged with the player's yes; the `server` job deployed the Worker, no release).
+
+## Build review (2026-12-29)
+The subagent's code review found no bugs, only nits. Fixed:
+- `resetLines` now places a reset by its instant in the plan's zone (a test with 23:30 UTC);
+- a guest's save looks the guest up by the name saved, so typing an existing guest clears their own week on a repeat save;
+- stale comments.
+
+Accepted as they are:
+- while an old Monday entry still differs, a repeat save keeps the reset week's own entry (at most 4 weeks);
+- the Worker takes only Monday or Wednesday keys, so moving the weekly reset day in `config.ts` needs a Worker change too;
+- the tooltip sits on the hour cell, not on the line;
+- the old Monday helpers stay for their tests.
 
 ## Design review (2026-12-29)
 The subagent found that the first draft's ADR-1 (a view over Monday keys) leaked "only this week" hours into the next week, wiped the neighbouring week's own hours on a repeat save, and was refused on Tuesdays. It also found the missed Worker-first approach, now chosen. Other fixes folded in:

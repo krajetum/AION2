@@ -1,6 +1,7 @@
-// Guild > Raid plan: each member marks the hours they are free in a week (Monday 00:00 to Sunday 24:00, RAID_PLAN.timeZone,
-// one grid for the whole guild), every week or only for one week; officers see who is free when.
-// A week = 168 hourly slots (day * 24 + hour, Monday = day 0), sent to the Worker as 42 hex digits (4 slots per digit, first slot = highest bit).
+// Guild > Raid plan: each member marks the hours they are free in a week (the page shows the reset week, Wednesday 00:00 to
+// Tuesday 24:00, RAID_PLAN.timeZone, one grid for the whole guild: see "the reset week" below), every week or only for one week;
+// officers see who is free when. A stored week = 168 hourly slots (day * 24 + hour; every week's hours Monday = day 0, a
+// Wednesday-keyed week Wednesday = day 0), sent to the Worker as 42 hex digits (4 slots per digit, first slot = highest bit).
 import { RAID_PLAN, RESET_CONFIG, type ResetConfig } from "../config.ts";
 import { zonedParts, zonedToUtc } from "./time.ts";
 
@@ -53,7 +54,7 @@ export function weekOf(now: number, tz = RAID_PLAN.timeZone): string {
   return new Date(Date.UTC(p.y, p.m0, p.d - back)).toISOString().slice(0, 10);
 }
 export const addWeeks = (week: string, n: number) => new Date(Date.parse(week + "T00:00:00Z") + n * 7 * 86_400_000).toISOString().slice(0, 10);
-/** Weeks the Raid plan's calendar offers: this week + 3, = the Worker's MAX_WEEKS (weeks with hours of their own). */
+/** Weeks the Raid plan's calendar offers: this reset week + 3 (the Worker keeps up to MAX_WEEKS own entries, Monday and Wednesday keys). */
 export const PLAN_WEEKS = 4;
 /** The Monday of a calendar date "YYYY-MM-DD" (the date as shown, no zone). */
 export function weekOfDate(date: string): string {
@@ -282,14 +283,19 @@ export function viewPost(a: Pick<Availability, "slots" | "weeks"> | null | undef
 
 /** Where a reset falls on a view day, in the plan's zone: the hour boundary (hour + minute / 60) and whether it is the weekly one. */
 export interface ResetLine { day: number; at: number; weekly: boolean }
-/** The resets of the reset week starting `wed`, one per day: the weekly one on its day, the daily one on the others (RESET_CONFIG, TO VERIFY). */
+/** The resets of the reset week starting `wed`, one per day: the weekly one on its day, the daily one on the others (RESET_CONFIG, TO VERIFY).
+ *  Each reset is placed by its instant in the plan's zone, so a reset near midnight lands on the day it really falls on. */
 export function resetLines(wed: string, tz = RAID_PLAN.timeZone, cfg: ResetConfig = RESET_CONFIG): ResetLine[] {
   const start = Date.parse(wed + "T00:00:00Z");
-  return [0, 1, 2, 3, 4, 5, 6].map((day) => {
-    const d = new Date(start + day * DAY);
+  const byDay = new Map<number, ResetLine>();
+  for (let i = -1; i <= 7; i++) {
+    const d = new Date(start + i * DAY);
     const weekly = d.getUTCDay() === cfg.weekly.weekday;
     const { hour, minute } = weekly ? cfg.weekly : cfg.daily;
     const p = zonedParts(zonedToUtc(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), hour, minute, cfg.timeZone), tz);
-    return { day, at: p.h + p.min / 60, weekly };
-  });
+    const day = Math.round((Date.UTC(p.y, p.m0, p.d) - start) / DAY);
+    if (day < 0 || day > 6 || (byDay.get(day)?.weekly && !weekly)) continue;
+    byDay.set(day, { day, at: p.h + p.min / 60, weekly });
+  }
+  return [...byDay.values()].sort((a, b) => a.day - b.day);
 }

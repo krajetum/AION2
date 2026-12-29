@@ -1,6 +1,6 @@
 # Raid plan reset week + Judgment Damage Stacks
 
-Status: designed · Design: reset-week-judgment-stacks.design.md · Type: feature | analysis · Planned: 2026-12-29
+Status: built · Design: reset-week-judgment-stacks.design.md · Type: feature | analysis · Planned: 2026-12-29
 
 ## Problem
 Two requests from the player. (1) Static › Raid plan: the week should read like the game's week, Wednesday (the weekly reset)

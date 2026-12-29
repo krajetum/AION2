@@ -204,8 +204,9 @@
     const w = guestWeek();
     void run(async () => {
       if (editing && editing !== name) await saveGuest(ui.data, { name: editing, remove: true });
-      const guest = everyone?.find((m) => m.guest && m.name === (editing ?? name));
-      await saveGuest(ui.data, { name, className: gClass, ...viewPost(editing === name ? guest : null, week, w, gRepeat) });
+      // The guest's hours as stored, under the name saved now (a rename starts a new guest: nothing of theirs to keep or clear).
+      const guest = guests.find((m) => m.name === name) ?? null;
+      await saveGuest(ui.data, { name, className: gClass, ...viewPost(guest, week, w, gRepeat) });
       await load();
       clearGuest();
     }, gRepeat ? `${name} added for every week` : `${name} added for the week of ${weekLabel(week)}`);

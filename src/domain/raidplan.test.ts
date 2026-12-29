@@ -277,3 +277,10 @@ test("resetLines: 09:00 in a summer week; a reset at :30 sits inside its hour", 
   const cfg = { timeZone: "UTC", daily: { hour: 7, minute: 30 }, weekly: { weekday: 3, hour: 7, minute: 30 }, monthly: { day: 1, hour: 7, minute: 0 }, cloudMerchantMinute: 0 };
   assert.equal(resetLines("2026-12-30", "Europe/Paris", cfg)[0].at, 8.5);
 });
+
+test("resetLines: the day comes from the reset instant in the plan's zone (23:30 UTC on Wednesday = Thursday 00:30 in Paris)", () => {
+  const cfg = { timeZone: "UTC", daily: { hour: 23, minute: 30 }, weekly: { weekday: 3, hour: 23, minute: 30 }, monthly: { day: 1, hour: 7, minute: 0 }, cloudMerchantMinute: 0 };
+  const lines = resetLines("2026-12-30", "Europe/Paris", cfg);
+  assert.deepEqual(lines.find((l) => l.weekly), { day: 1, at: 0.5, weekly: true });
+  assert.equal(lines.length, 7);
+});
