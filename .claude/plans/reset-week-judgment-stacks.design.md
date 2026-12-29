@@ -163,7 +163,7 @@ The UI puts a `.reset-line` at `top: at / 24` of each day column in both grids: 
 
 **Tasks**
 - [x] **T2.1** `resetLines` + tests. Files: `raidplan.ts`, `raidplan.test.ts`.
-- [ ] **T2.2** Lines and caption in both grids; `CLAUDE.md` for F1 + F2 (raidplan.ts, RaidPlan.svelte, the Worker's Wednesday keys). Files: `RaidPlan.svelte` (+ `app.css` token), `CLAUDE.md`. Proves: browser pane, `design.test.ts` (tokens only).
+- [x] **T2.2** Lines and caption in both grids; `CLAUDE.md` for F1 + F2 (raidplan.ts, RaidPlan.svelte, the Worker's Wednesday keys). Files: `RaidPlan.svelte` (+ `app.css` token), `CLAUDE.md`. Proves: browser pane, `design.test.ts` (tokens only).
 
 ### F3. Judgment Damage Stacks
 **Interfaces** (`src-tauri/meter/src/buffs.rs`)
@@ -198,6 +198,7 @@ pub fn our_stack_limit(id: u32) -> Option<u32>;
 - F0 added: the Worker takes Wednesday week keys and keeps 8 entries (ADR-1, the player's choice, 2026-12-29). The calendar keeps 4 weeks.
 
 ## Build changes
+- 2026-12-29, T2.2: the CLAUDE.md part moves to the final gate's docs commit (one update for the whole build).
 - 2026-12-29, T0.1/T0.2: built on `feat/worker-wednesday-weeks` off `main` (PR #256, merged with the player's yes; the `server` job deployed the Worker, no release).
 
 ## Design review (2026-12-29)

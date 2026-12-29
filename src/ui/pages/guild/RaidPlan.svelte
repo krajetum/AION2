@@ -19,7 +19,7 @@
   import {
     bestDays, blockOf, callupFor, dayWindow, DEFAULT_WINDOW, hourKind, classesOf, emptyWeek, freeBySlot, hourLabel, setDay, setRange,
     slotOf, slotStart, withClasses, weekTag, addWeeks, PLAN_WEEKS, NO_CLASS, type Availability, type MemberAvailability, type Week,
-    VIEW_BLOCKED, VIEW_DAYS as DAYS, VIEW_DAY_NAMES as DAY_NAMES, RESET_DAY, isPickableReset, ownView, resetWeekOf, resetWeekOfDate, viewHours, viewPost, viewSlotNow, viewUsual,
+    VIEW_BLOCKED, VIEW_DAYS as DAYS, VIEW_DAY_NAMES as DAY_NAMES, RESET_DAY, isPickableReset, ownView, resetLines, resetWeekOf, resetWeekOfDate, viewHours, viewPost, viewSlotNow, viewUsual,
   } from "../../../domain/raidplan.ts";
   import { RAID_PLAN } from "../../../config.ts";
   import { officialProfile } from "../../../infra/armory.ts";
@@ -60,6 +60,9 @@
   const shortDate = (d: Date) => d.toLocaleDateString([], { day: "numeric", month: "short", timeZone: "UTC" });
   const weekLabel = (w: string) => `${shortDate(new Date(Date.parse(w + "T12:00:00Z")))} – ${shortDate(new Date(Date.parse(w + "T12:00:00Z") + 6 * 86_400_000))}`;
   const nowSlot = $derived(viewSlotNow(week, ui.now));
+  // The resets on each day of the week shown: a red line at the weekly one (Wednesday), a thin amber one at the daily ones.
+  const lines = $derived(resetLines(week));
+  const lineIn = (day: number, h: number) => { const l = lines[day]; return l && l.at >= h && l.at < h + 1 ? l : null; };
   /** The plan's zone in the reader's words, e.g. "CET" (the grid is the same for the whole guild). */
   const zoneName = $derived(new Intl.DateTimeFormat([], { timeZone: RAID_PLAN.timeZone, timeZoneName: "short" }).formatToParts(slotStart(week, 84)).find((p) => p.type === "timeZoneName")?.value ?? RAID_PLAN.timeZone);
   /** Thursday 12:00 server time isn't 12:00 on this PC: say so. */
@@ -284,15 +287,16 @@
   <div class="grid" role="group" aria-label="My free hours" onpointerup={() => (painting = null)} onpointerleave={() => (painting = null)}>
     <div class="corner"></div>
     {#each DAYS as d, day}<div class="day">
-      <b>{d}</b> <span class="dim">{dateOf(day).getUTCDate()}</span>
+      {#if lines[day]?.weekly}<span class="reset-cap">Weekly reset</span>{/if}<b>{d}</b> <span class="dim">{dateOf(day).getUTCDate()}</span>
       <Button variant="ghost" size="xs" class="h-5 px-1.5 text-xs" title={dayFull(day) ? `Clear ${DAY_NAMES[day]}` : `Free all ${DAY_NAMES[day]}`} onclick={() => change(setDay(draft, day, !dayFull(day)))}>{dayFull(day) ? "Clear" : "All day"}</Button>
     </div>{/each}
     {#each Array(24) as _, h}
       <div class="hour">{hourLabel(h)}</div>
       {#each DAYS as _, day}{@const s = slotOf(day, h)}{@const b = blockOf(s, VIEW_BLOCKED)}
-        <button type="button" class="cell {b ? '' : kind(s)}" class:blocked={b} class:now={s === nowSlot} disabled={!!b}
+        {@const l = lineIn(day, h)}<button type="button" class="cell {b ? '' : kind(s)}" class:blocked={b} class:now={s === nowSlot} disabled={!!b}
+          class:reset-weekly={l?.weekly} class:reset-daily={l && !l.weekly} style:--at={l ? l.at - h : null}
           aria-label="{DAY_NAMES[day]} {hourLabel(h)}: {b ?? (draft[s] ? 'free' : 'not free')}" aria-pressed={draft[s]}
-          title={b ? `${b}: blocked` : `${DAY_NAMES[day]} ${hourLabel(h)}–${hourLabel(h + 1)}`}
+          title={(l ? `${l.weekly ? "Weekly" : "Daily"} reset · ` : "") + (b ? `${b}: blocked` : `${DAY_NAMES[day]} ${hourLabel(h)}–${hourLabel(h + 1)}`)}
           onpointerdown={(e) => paintStart(s, e)} onpointerenter={() => paint(s)} onkeydown={(e) => toggleKey(s, e)}></button>
       {/each}
     {/each}
@@ -327,13 +331,14 @@
 
   <div class="grid heat" role="group" aria-label="Members free per hour">
     <div class="corner"></div>
-    {#each DAYS as d, day}<div class="day"><b>{d}</b> <span class="dim">{dateOf(day).getUTCDate()}</span></div>{/each}
+    {#each DAYS as d, day}<div class="day">{#if lines[day]?.weekly}<span class="reset-cap">Weekly reset</span>{/if}<b>{d}</b> <span class="dim">{dateOf(day).getUTCDate()}</span></div>{/each}
     {#each Array(24) as _, h}
       <div class="hour">{hourLabel(h)}</div>
       {#each DAYS as _, day}{@const s = slotOf(day, h)}{@const b = blockOf(s, VIEW_BLOCKED)}{@const n = bySlot[s]?.length ?? 0}
-        <button class="cell" class:blocked={b} class:now={s === nowSlot} class:picked={picked === s} disabled={!!b}
+        {@const l = lineIn(day, h)}<button class="cell" class:blocked={b} class:now={s === nowSlot} class:picked={picked === s} disabled={!!b}
+          class:reset-weekly={l?.weekly} class:reset-daily={l && !l.weekly} style:--at={l ? l.at - h : null}
           style:--level={n / most} aria-label="{DAY_NAMES[day]} {hourLabel(h)}: {b ?? `${n} free`}"
-          title={b ? `${b}: blocked` : `${DAY_NAMES[day]} ${hourLabel(h)}: ${n} free`} onclick={() => (picked = picked === s ? null : s)}>{n || ""}</button>
+          title={(l ? `${l.weekly ? "Weekly" : "Daily"} reset · ` : "") + (b ? `${b}: blocked` : `${DAY_NAMES[day]} ${hourLabel(h)}: ${n} free`)} onclick={() => (picked = picked === s ? null : s)}>{n || ""}</button>
       {/each}
     {/each}
   </div>
@@ -394,6 +399,13 @@
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
   .legend i { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
   .cell.now { border-color: var(--gold-ink); }
+  /* The resets (domain resetLines): a line where the reset falls, inside the cell of its hour; the caption over Wednesday. */
+  .cell.reset-weekly, .cell.reset-daily { position: relative; }
+  .cell.reset-weekly::before, .cell.reset-daily::before { content: ""; position: absolute; left: -2px; right: -2px; top: calc(var(--at, 0) * 100% - 2px);
+    pointer-events: none; z-index: 1; }
+  .cell.reset-weekly::before { height: 3px; background: var(--destructive); }
+  .cell.reset-daily::before { height: 2px; background: color-mix(in srgb, var(--gold) 85%, transparent); }
+  .reset-cap { font-size: var(--fs-xs); font-weight: 600; line-height: 1; color: var(--destructive); white-space: nowrap; }
   .cell.blocked { cursor: not-allowed; background: repeating-linear-gradient(135deg, var(--raised) 0 4px, var(--ground) 4px 8px); }
   .heat .cell { font-size: var(--fs-xs); color: var(--text); font-variant-numeric: tabular-nums;
     background: color-mix(in srgb, var(--primary) calc(var(--level, 0) * 85%), var(--ground)); }
