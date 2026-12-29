@@ -68,8 +68,8 @@ const isWeek = (v: unknown, now: number): v is string; // Monday or Wednesday, n
 - "mergeWeeks keeps Monday and Wednesday entries side by side, the latest MAX_WEEKS"
 
 **Tasks**
-- [ ] **T0.1** `isWeek` + `MAX_WEEKS` + tests. Files: `server/src/validate.ts`, `validate.test.ts`, the `MAX_WEEKS` comment. Proves: the tests above.
-- [ ] **T0.2** Its own branch and PR to `main` (server only). Merged on the player's yes, before the app part reaches beta users. Files: none more.
+- [x] **T0.1** `isWeek` + `MAX_WEEKS` + tests. Files: `server/src/validate.ts`, `validate.test.ts`, the `MAX_WEEKS` comment. Proves: the tests above.
+- [x] **T0.2** Its own branch and PR to `main` (server only). Merged on the player's yes, before the app part reaches beta users. Files: none more.
 
 ### F1. Raid plan reset week
 **Interfaces** (`src/domain/raidplan.ts`)
@@ -196,6 +196,9 @@ pub fn our_stack_limit(id: u32) -> Option<u32>;
 
 ## Plan changes
 - F0 added: the Worker takes Wednesday week keys and keeps 8 entries (ADR-1, the player's choice, 2026-12-29). The calendar keeps 4 weeks.
+
+## Build changes
+- 2026-12-29, T0.1/T0.2: built on `feat/worker-wednesday-weeks` off `main` (PR #256, merged with the player's yes; the `server` job deployed the Worker, no release).
 
 ## Design review (2026-12-29)
 The subagent found that the first draft's ADR-1 (a view over Monday keys) leaked "only this week" hours into the next week, wiped the neighbouring week's own hours on a repeat save, and was refused on Tuesdays. It also found the missed Worker-first approach, now chosen. Other fixes folded in:
