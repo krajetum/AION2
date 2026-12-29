@@ -215,6 +215,8 @@ mod tests {
     fn unnamed_buffs_take_their_skill_or_family_name_hidden_ones_are_left_out() {
         // From the player's screenshot of 2026-11-21: buffs shown as "Buff #id".
         assert_eq!(buff_name(122400071, 0), "Judgment"); // nine digits: its skill 12240007's family, as A2Tools names it
+        assert_eq!(buff_name(122400301, 12243450), "Judgment Damage Stacks"); // ours (OUR_BUFFS): the DPS Log and the timers alike
+        assert_eq!(buff_name(122400501, 12243450), "Judgment");
         assert_eq!(buff_name(16069604, 0), "Buff #16069604"); // no name, no skill: nothing to go on
         assert!(!buff_name(171600092, 0).starts_with("Buff #"));
         assert!(hidden(3015), "Dodge's hidden abnormal");

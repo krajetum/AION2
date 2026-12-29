@@ -187,7 +187,7 @@ pub fn our_stack_limit(id: u32) -> Option<u32>;
 
 **Tasks**
 - [x] **T3.1** The per-update stack print on the recording, then the fixture and test (red), then `OUR_BUFFS`, `our_stack_limit` and the `stack_limits` fallback (green). Files: `src-tauri/meter/src/buffs.rs`, `buff_timers.rs`, `src-tauri/meter/src/testdata/` if hex. Proves: the test above.
-- [ ] **T3.2** The skill-tracker and `by_player` tests; `replay` on the recording prints "Judgment Damage Stacks … ×4"; `CLAUDE.md` notes the table. Files: `src/domain/skill-tracker.test.ts`, `buffs.rs`, `CLAUDE.md`.
+- [x] **T3.2** The skill-tracker and `by_player` tests; `replay` on the recording prints "Judgment Damage Stacks … ×4"; `CLAUDE.md` notes the table. Files: `src/domain/skill-tracker.test.ts`, `buffs.rs`, `CLAUDE.md`.
 
 ## Risks
 - The app part reaching players before the Worker change → Wednesday posts refused (400, shown, nothing half-saved). Mitigation: T0.2 merges first; the build checks the live Worker accepts a Wednesday key before the beta PR.
