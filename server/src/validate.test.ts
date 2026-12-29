@@ -252,7 +252,7 @@ test("availability weeks: set, cleared, past ones and extras dropped, junk ignor
   assert.deepEqual(mergeWeeks(stored, { start: "2027-01-18", slots: b }, NOW), { "2027-01-11": a, "2027-01-18": b });
   assert.deepEqual(mergeWeeks(stored, { start: "2027-01-11", slots: null }, NOW), {});
   assert.deepEqual(mergeWeeks("not json", null, NOW), {});
-  const many = Object.fromEntries(["2027-01-11", "2027-01-18", "2027-01-25", "2027-02-01"].map((k) => [k, a]));
+  const many = Object.fromEntries(Array.from({ length: MAX_WEEKS + 1 }, (_, i) => [new Date(Date.UTC(2027, 0, 11 + 7 * i)).toISOString().slice(0, 10), a]));
   assert.equal(Object.keys(mergeWeeks(JSON.stringify(many), null, NOW)).length, MAX_WEEKS);
 });
 
@@ -334,10 +334,20 @@ test("twitch drops: a title, an end within 60 days, only twitch.tv links; one ke
   assert.equal(dropKey("A  b C"), dropKey("a b c"));
 });
 
-test("mergeWeeks keeps the latest 4 of 5 weeks", () => {
+test("mergeWeeks keeps the latest MAX_WEEKS (8): Monday and Wednesday keys side by side", () => {
   const a = "a".repeat(SLOTS_HEX);
-  const five = Object.fromEntries(["2027-01-11", "2027-01-18", "2027-01-25", "2027-02-01", "2027-02-08"].map((k) => [k, a]));
-  assert.deepEqual(Object.keys(mergeWeeks(JSON.stringify(five), null, NOW)), ["2027-01-18", "2027-01-25", "2027-02-01", "2027-02-08"]);
+  const keys = ["2027-01-11", "2027-01-13", "2027-01-18", "2027-01-20", "2027-01-25", "2027-01-27", "2027-02-01", "2027-02-03", "2027-02-08"];
+  assert.equal(MAX_WEEKS, 8);
+  assert.deepEqual(Object.keys(mergeWeeks(JSON.stringify(Object.fromEntries(keys.map((k) => [k, a]))), null, NOW)), keys.slice(1));
+});
+
+test("availability: a reset week's Wednesday is a week too, a Thursday isn't; guests the same", () => {
+  const z = "0".repeat(SLOTS_HEX);
+  assert.deepEqual(parseAvailability({ install: ID, week: { start: "2027-01-20", slots: z } }, NOW)?.week, { start: "2027-01-20", slots: z });
+  assert.deepEqual(parseAvailability({ install: ID, week: { start: "2027-01-13", slots: null } }, NOW)?.week, { start: "2027-01-13", slots: null }, "this reset week, 2 days back");
+  assert.deepEqual(parseAvailability({ install: ID, week: { start: "2027-02-03", slots: z } }, NOW)?.week, { start: "2027-02-03", slots: z }, "3 reset weeks ahead");
+  assert.equal(parseAvailability({ install: ID, week: { start: "2027-01-21", slots: z } }, NOW), null, "a Thursday");
+  assert.equal(parseGuest({ install: ID, name: "X", week: { start: "2027-01-20", slots: z } }, NOW)?.week?.start, "2027-01-20");
 });
 
 test("roles: every member sees the Raid plan's summary by default", () => {
