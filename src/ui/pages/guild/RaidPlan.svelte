@@ -17,8 +17,9 @@
   import { refreshGuild } from "../../actions.ts";
   import { can, type GuildLink, type GuildView } from "../../../domain/guild.ts";
   import {
-    bestDays, blockOf, callupFor, dayWindow, DEFAULT_WINDOW, decodeWeek, hourKind, unblocked, classesOf, DAY_NAMES, DAYS, emptyWeek, freeBySlot, hourLabel, hoursFor, ownWeek, setDay, setRange,
-    slotNow, slotOf, slotStart, weekOf, withClasses, isPickable, weekOfDate, weekTag, addWeeks, PLAN_WEEKS, NO_CLASS, type Availability, type MemberAvailability, type Week,
+    bestDays, blockOf, callupFor, dayWindow, DEFAULT_WINDOW, hourKind, classesOf, emptyWeek, freeBySlot, hourLabel, setDay, setRange,
+    slotOf, slotStart, withClasses, weekTag, addWeeks, PLAN_WEEKS, NO_CLASS, type Availability, type MemberAvailability, type Week,
+    VIEW_BLOCKED, VIEW_DAYS as DAYS, VIEW_DAY_NAMES as DAY_NAMES, RESET_DAY, isPickableReset, ownView, resetWeekOf, resetWeekOfDate, viewHours, viewPost, viewSlotNow, viewUsual,
   } from "../../../domain/raidplan.ts";
   import { RAID_PLAN } from "../../../config.ts";
   import { officialProfile } from "../../../infra/armory.ts";
@@ -43,14 +44,14 @@
   $effect(() => { void load(); });
 
   // ---- The week shown: picked in the calendar, this one to 3 weeks ahead (server time; issue #234) ----
-  const thisWeek = $derived(weekOf(ui.now));
-  let week = $state(weekOf(ui.now));
+  const thisWeek = $derived(resetWeekOf(ui.now));
+  let week = $state(resetWeekOf(ui.now));
   let picking = $state(false);
   // The week rolled over while the page was open: the week shown can't be a past one.
   $effect(() => { if (week < thisWeek) week = thisWeek; });
   /** A day picked: its week. Unsaved hours of the week shown would be dropped (the draft resets): asked first. */
   const pickDay = (d: string) => {
-    const w = weekOfDate(d);
+    const w = resetWeekOfDate(d);
     picking = false;
     if (w === week || (dirty && !confirm(`Your hours for ${weekLabel(week)} aren't saved. Show ${weekLabel(w)} and drop them?`))) return;
     week = w; picked = null;
@@ -58,7 +59,7 @@
   const dateOf = (day: number) => new Date(Date.parse(week + "T12:00:00Z") + day * 86_400_000);
   const shortDate = (d: Date) => d.toLocaleDateString([], { day: "numeric", month: "short", timeZone: "UTC" });
   const weekLabel = (w: string) => `${shortDate(new Date(Date.parse(w + "T12:00:00Z")))} – ${shortDate(new Date(Date.parse(w + "T12:00:00Z") + 6 * 86_400_000))}`;
-  const nowSlot = $derived(slotNow(week, ui.now));
+  const nowSlot = $derived(viewSlotNow(week, ui.now));
   /** The plan's zone in the reader's words, e.g. "CET" (the grid is the same for the whole guild). */
   const zoneName = $derived(new Intl.DateTimeFormat([], { timeZone: RAID_PLAN.timeZone, timeZoneName: "short" }).formatToParts(slotStart(week, 84)).find((p) => p.type === "timeZoneName")?.value ?? RAID_PLAN.timeZone);
   /** Thursday 12:00 server time isn't 12:00 on this PC: say so. */
@@ -69,11 +70,11 @@
   let repeat = $state(true);
   let draft = $state<Week>(emptyWeek());
   let dirty = $state(false);
-  const own = $derived(ownWeek(mine, week));
+  const own = $derived(ownView(mine, week));
   /** Start from what counts for the week shown; "Repeat every week" starts off when it has its own hours. */
   function reset() {
     repeat = !own;
-    draft = hoursFor(mine, week);
+    draft = viewHours(mine, week);
     dirty = false;
   }
   $effect(() => { void week; void mine; reset(); });
@@ -82,39 +83,38 @@
   // Painting: press on an hour, drag over others: they all take the first one's new value.
   let painting = $state<boolean | null>(null);
   function paintStart(slot: number, e: PointerEvent) {
-    if (blockOf(slot) || e.button !== 0) return;
+    if (blockOf(slot, VIEW_BLOCKED) || e.button !== 0) return;
     painting = !draft[slot];
     paint(slot);
   }
   function paint(slot: number) {
-    if (painting === null || blockOf(slot) || draft[slot] === painting) return;
+    if (painting === null || blockOf(slot, VIEW_BLOCKED) || draft[slot] === painting) return;
     const w = [...draft]; w[slot] = painting; change(w);
   }
 
   /** Keyboard: Enter or Space flips the hour (the pointer paints instead). */
   function toggleKey(slot: number, e: KeyboardEvent) {
-    if ((e.key !== "Enter" && e.key !== " ") || blockOf(slot)) return;
+    if ((e.key !== "Enter" && e.key !== " ") || blockOf(slot, VIEW_BLOCKED)) return;
     e.preventDefault();
     const w = [...draft]; w[slot] = !w[slot]; change(w);
   }
 
   // A range typed in: "Friday from 18 to 23, free".
   let rDay = $state(0), rFrom = $state(18), rTo = $state(23), rFree = $state(true);
-  const applyRange = () => change(setRange(draft, rDay, rFrom, rTo, rFree));
-  const dayFull = (day: number) => [...Array(24).keys()].every((h) => draft[slotOf(day, h)] || blockOf(slotOf(day, h)));
+  const applyRange = () => change(setRange(draft, rDay, rFrom, rTo, rFree, VIEW_BLOCKED));
+  const dayFull = (day: number) => [...Array(24).keys()].every((h) => draft[slotOf(day, h)] || blockOf(slotOf(day, h), VIEW_BLOCKED));
 
   const save = () => run(async () => {
-    if (repeat) await saveAvailability(ui.data, { slots: draft, ...(own ? { week: { start: week, slots: null } } : {}) });
-    else await saveAvailability(ui.data, { week: { start: week, slots: draft } });
+    await saveAvailability(ui.data, viewPost(mine, week, draft, repeat));
     await load();
   }, repeat ? "Saved for every week" : `Saved for the week of ${weekLabel(week)}`);
   const backToEvery = () => run(async () => {
-    await saveAvailability(ui.data, { week: { start: week, slots: null } });
+    await saveAvailability(ui.data, viewPost(mine, week, viewUsual(mine), true));
     await load();
   }, `The week of ${weekLabel(week)} follows your usual hours again`);
   const hoursCount = $derived(draft.filter(Boolean).length);
   /** Every week's hours, to colour what "only this week" changes. */
-  const usual = $derived(mine ? unblocked(decodeWeek(mine.slots)) : emptyWeek());
+  const usual = $derived(viewUsual(mine));
   const kind = (s: number) => hourKind(draft[s], usual[s], !repeat);
 
   // ---- Everyone ----
@@ -131,9 +131,9 @@
     }
   });
   const everyone = $derived(members ? [...withClasses(members, found), ...guests] : null);
-  const bySlot = $derived(everyone ? freeBySlot(everyone, week) : []);
+  const bySlot = $derived(everyone ? freeBySlot(everyone, week, viewHours) : []);
   const most = $derived(Math.max(1, ...bySlot.map((w) => w.length)));
-  const days = $derived(everyone ? bestDays(everyone, week) : []);
+  const days = $derived(everyone ? bestDays(everyone, week, viewHours) : []);
   let picked = $state<number | null>(null);
   const pickedWho = $derived(picked === null ? [] : bySlot[picked] ?? []);
   const notMarked = $derived(Math.max(0, view.memberCount - (members?.length ?? 0)));
@@ -158,7 +158,7 @@
   const setWindow = (day: number, from: number, to: number) => { picks[`${week}:${day}`] = { from, to: Math.max(from + 1, to) }; };
   const dayRows = $derived([0, 1, 2, 3, 4, 5, 6].map((day) => { const w = windowOf(day); return dayWindow(bySlot, day, w.from, w.to); }));
   const makeCallup = (d: (typeof dayRows)[number]) => {
-    const c = callupFor(d, week, Date.now());
+    const c = callupFor(d, week, Date.now(), undefined, DAY_NAMES);
     if (!c) return;
     if (!confirm(`Call the raid for ${range(d)} with @everyone?\nPosted to Discord now, then 3 h and 1 h before.\n\n${c.message}`)) return;
     void run(() => createCallup(ui.data, c).then(() => refreshGuild(false)), "Call-up made: posted to Discord within a minute");
@@ -173,7 +173,7 @@
     }, view.hasWebhook ? "Raid cancelled: posted to Discord" : "Raid cancelled (no Discord webhook: nothing posted)");
   };
   const testIt = (d: (typeof dayRows)[number]) => {
-    const c = callupFor(d, week, Date.now());
+    const c = callupFor(d, week, Date.now(), undefined, DAY_NAMES);
     if (!c || !confirm(`Post a TEST of this call-up to Discord now, with @everyone?\nIt pings everyone in the channel; nothing is planned.`)) return;
     void run(() => testCallup(ui.data, c), "Test posted to Discord with @everyone (nothing planned)");
   };
@@ -183,17 +183,17 @@
   let gName = $state(""), gClass = $state(""), gDays = $state<boolean[]>(Array(7).fill(false)), gFrom = $state(20), gTo = $state(23);
   let gRepeat = $state(false);
   let editing = $state<string | null>(null);
-  const guestDays = (m: MemberAvailability) => DAYS.filter((_, day) => hoursFor(m, week).slice(day * 24, day * 24 + 24).some(Boolean));
+  const guestDays = (m: MemberAvailability) => DAYS.filter((_, day) => viewHours(m, week).slice(day * 24, day * 24 + 24).some(Boolean));
   function editGuest(m: MemberAvailability) {
     editing = m.name; gName = m.name; gClass = m.className;
-    const h = hoursFor(m, week);
+    const h = viewHours(m, week);
     gDays = DAYS.map((_, day) => h.slice(day * 24, day * 24 + 24).some(Boolean));
     const any = h.findIndex(Boolean);
     if (any >= 0) { const day = Math.floor(any / 24); gFrom = any % 24; let t = gFrom; while (t < 24 && h[slotOf(day, t)]) t++; gTo = t; }
-    gRepeat = !ownWeek(m, week);
+    gRepeat = !ownView(m, week);
   }
   function clearGuest() { editing = null; gName = ""; gClass = ""; gDays = Array(7).fill(false); gFrom = 20; gTo = 23; }
-  const guestWeek = () => gDays.reduce((w, on, day) => (on ? setRange(w, day, gFrom, gTo, true) : w), emptyWeek());
+  const guestWeek = () => gDays.reduce((w, on, day) => (on ? setRange(w, day, gFrom, gTo, true, VIEW_BLOCKED) : w), emptyWeek());
   const saveGuestNow = () => {
     const name = gName.trim();
     if (!name) return;
@@ -201,7 +201,8 @@
     const w = guestWeek();
     void run(async () => {
       if (editing && editing !== name) await saveGuest(ui.data, { name: editing, remove: true });
-      await saveGuest(ui.data, { name, className: gClass, ...(gRepeat ? { slots: w } : { week: { start: week, slots: w } }) });
+      const guest = everyone?.find((m) => m.guest && m.name === (editing ?? name));
+      await saveGuest(ui.data, { name, className: gClass, ...viewPost(editing === name ? guest : null, week, w, gRepeat) });
       await load();
       clearGuest();
     }, gRepeat ? `${name} added for every week` : `${name} added for the week of ${weekLabel(week)}`);
@@ -219,12 +220,12 @@
     <Popover.Trigger class={buttonVariants({ variant: "outline", size: full ? "default" : "sm", class: full ? "w-full justify-between" : "" })} aria-label="Week shown">
       <span class="flex items-center gap-2"><CalendarDays />{weekLabel(week)}</span> <span class="text-xs text-muted-foreground">{weekTag(week, thisWeek)}</span></Popover.Trigger>
     <Popover.Content class="w-auto p-0" align={full ? "start" : "end"}>
-      <Calendar.Calendar type="single" weekStartsOn={1} preventDeselect value={parseDate(week)} placeholder={parseDate(week)}
+      <Calendar.Calendar type="single" weekStartsOn={((RESET_DAY + 1) % 7) as 0 | 1 | 2 | 3 | 4 | 5 | 6} preventDeselect value={parseDate(week)} placeholder={parseDate(week)}
         minValue={parseDate(thisWeek)} maxValue={parseDate(addWeeks(thisWeek, PLAN_WEEKS)).subtract({ days: 1 })}
-        isDateDisabled={(d) => !isPickable(d.toString(), thisWeek)} onValueChange={(v) => { if (v) pickDay(v.toString()); }}>
-        {#snippet day({ day: d })}<Calendar.Day class={weekOfDate(d.toString()) === week ? "bg-primary/20" : ""} />{/snippet}
+        isDateDisabled={(d) => !isPickableReset(d.toString(), thisWeek)} onValueChange={(v) => { if (v) pickDay(v.toString()); }}>
+        {#snippet day({ day: d })}<Calendar.Day class={resetWeekOfDate(d.toString()) === week ? "bg-primary/20" : ""} />{/snippet}
       </Calendar.Calendar>
-      <p class="px-3 pb-3 text-xs text-muted-foreground">Pick a day: its week (Monday–Sunday) is shown. This week to 3 weeks ahead.</p>
+      <p class="px-3 pb-3 text-xs text-muted-foreground">Pick a day: its reset week (Wednesday–Tuesday) is shown. This week to 3 weeks ahead.</p>
     </Popover.Content>
   </Popover.Root>
 {/snippet}
@@ -236,7 +237,7 @@
       <ToggleGroup.Item value="mine">My hours</ToggleGroup.Item><ToggleGroup.Item value="guild">Everyone (summary)</ToggleGroup.Item>
     </ToggleGroup.Root>{/if}{/snippet}
   <p class="hint">Times are server time ({zoneName}){localDiffers ? ", which may differ from your clock" : ""}. Hatched hours are
-    blocked for everyone: {RAID_PLAN.blocked.map((b) => `${DAYS[b.day]} ${hourLabel(b.from)}–${hourLabel(b.to)} ${b.label.toLowerCase()}`).join(", ")}.</p>
+    blocked for everyone: {VIEW_BLOCKED.map((b) => `${DAYS[b.day]} ${hourLabel(b.from)}–${hourLabel(b.to)} ${b.label.toLowerCase()}`).join(", ")}.</p>
   {#if loadError}<p class="hint error">{loadError} <Button variant="ghost" size="sm" onclick={() => { loaded = false; void load(); }}>Try again</Button></p>{/if}
 </Panel>
 
@@ -288,7 +289,7 @@
     </div>{/each}
     {#each Array(24) as _, h}
       <div class="hour">{hourLabel(h)}</div>
-      {#each DAYS as _, day}{@const s = slotOf(day, h)}{@const b = blockOf(s)}
+      {#each DAYS as _, day}{@const s = slotOf(day, h)}{@const b = blockOf(s, VIEW_BLOCKED)}
         <button type="button" class="cell {b ? '' : kind(s)}" class:blocked={b} class:now={s === nowSlot} disabled={!!b}
           aria-label="{DAY_NAMES[day]} {hourLabel(h)}: {b ?? (draft[s] ? 'free' : 'not free')}" aria-pressed={draft[s]}
           title={b ? `${b}: blocked` : `${DAY_NAMES[day]} ${hourLabel(h)}–${hourLabel(h + 1)}`}
@@ -329,7 +330,7 @@
     {#each DAYS as d, day}<div class="day"><b>{d}</b> <span class="dim">{dateOf(day).getUTCDate()}</span></div>{/each}
     {#each Array(24) as _, h}
       <div class="hour">{hourLabel(h)}</div>
-      {#each DAYS as _, day}{@const s = slotOf(day, h)}{@const b = blockOf(s)}{@const n = bySlot[s]?.length ?? 0}
+      {#each DAYS as _, day}{@const s = slotOf(day, h)}{@const b = blockOf(s, VIEW_BLOCKED)}{@const n = bySlot[s]?.length ?? 0}
         <button class="cell" class:blocked={b} class:now={s === nowSlot} class:picked={picked === s} disabled={!!b}
           style:--level={n / most} aria-label="{DAY_NAMES[day]} {hourLabel(h)}: {b ?? `${n} free`}"
           title={b ? `${b}: blocked` : `${DAY_NAMES[day]} ${hourLabel(h)}: ${n} free`} onclick={() => (picked = picked === s ? null : s)}>{n || ""}</button>
@@ -349,7 +350,7 @@
     like a member's, without inviting them to the static.{plans ? "" : " Officers add them."}</p>
   {#if guests.length}<ul class="mb-3 space-y-1">{#each guests as m (m.name)}
     <li class="flex flex-wrap items-center gap-2 text-sm"><b>{m.name}</b> <span class="dim">{m.className || NO_CLASS}</span>
-      <span class="dim">· {guestDays(m).join(", ") || `no hours ${weekTag(week, thisWeek)}`}{ownWeek(m, week) ? ` (only ${weekLabel(week)})` : ""}</span>
+      <span class="dim">· {guestDays(m).join(", ") || `no hours ${weekTag(week, thisWeek)}`}{ownView(m, week) ? ` (only ${weekLabel(week)})` : ""}</span>
       {#if plans}<span class="grow"></span><Button variant="ghost" size="sm" disabled={gs.busy} onclick={() => editGuest(m)}>Edit</Button>
         <Button variant="ghost" size="sm" disabled={gs.busy} onclick={() => removeGuest(m.name)}>Remove</Button>{/if}</li>{/each}</ul>{/if}
   {#if plans}<form class="space-y-2" onsubmit={(e) => { e.preventDefault(); saveGuestNow(); }}>
