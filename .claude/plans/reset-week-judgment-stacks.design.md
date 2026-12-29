@@ -142,7 +142,7 @@ export function callupFor(d: DayPeak, week: string, now: number, tz?: string, na
 
 **Tasks**
 - [x] **T1.1** `Block` export, `RESET_DAY`, `VIEW_*`, `toView`/`fromView`, `VIEW_BLOCKED`, `rotateToView`/`rotateFromView`, `resetWeekOf(Date)`, `isPickableReset`, `viewSlotNow` + tests. Files: `src/domain/raidplan.ts`, `raidplan.test.ts`.
-- [ ] **T1.2** `viewHours`, `viewUsual`, `ownView`, `viewPost`, `read` on `freeBySlot` / `bestDays`, `names` on `callupFor` + tests. Files: same.
+- [x] **T1.2** `viewHours`, `viewUsual`, `ownView`, `viewPost`, `read` on `freeBySlot` / `bestDays`, `names` on `callupFor` + tests. Files: same.
 - [ ] **T1.3** `RaidPlan.svelte` on the view: every call site above. Files: `src/ui/pages/guild/RaidPlan.svelte`. Proves: `npm run check` + browser pane.
 
 ### F2. Reset lines on the grid

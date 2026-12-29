@@ -121,10 +121,10 @@ export function parseAvailability(j: any): { mine: Availability | null; members:
 
 export interface Who { name: string; className: string; guest?: boolean }
 /** Who is free at each hour of `week`. */
-export function freeBySlot(members: MemberAvailability[], week: string): Who[][] {
+export function freeBySlot(members: MemberAvailability[], week: string, read: (m: MemberAvailability, week: string) => Week = hoursFor): Who[][] {
   const out: Who[][] = Array.from({ length: WEEK_HOURS }, () => []);
   for (const m of members) {
-    const h = hoursFor(m, week);
+    const h = read(m, week);
     h.forEach((free, i) => { if (free) out[i].push({ name: m.name, className: m.className, ...(m.guest && { guest: true }) }); });
   }
   return out;
@@ -132,8 +132,8 @@ export function freeBySlot(members: MemberAvailability[], week: string): Who[][]
 
 /** A day's best stretch: the most people free at once, the longest run of hours with all of the same people, who and which classes. */
 export interface DayPeak { day: number; count: number; from: number; to: number; who: Who[]; classes: [string, number][] }
-export function bestDays(members: MemberAvailability[], week: string): DayPeak[] {
-  const bySlot = freeBySlot(members, week);
+export function bestDays(members: MemberAvailability[], week: string, read: (m: MemberAvailability, week: string) => Week = hoursFor): DayPeak[] {
+  const bySlot = freeBySlot(members, week, read);
   const days: DayPeak[] = [];
   for (let day = 0; day < 7; day++) {
     let best: DayPeak | null = null;
@@ -183,12 +183,12 @@ const MAX_MESSAGE = 500; // the Worker's call-up message limit (server/src/valid
  * The call-up for a day's best stretch: at its first hour, @everyone, the names of those free and "Your spot is not
  * guaranteed", posted now, 3 h and 1 h before. Null once that hour has begun.
  */
-export function callupFor(d: DayPeak, week: string, now: number, tz = RAID_PLAN.timeZone): { atMs: number; message: string; ping: "everyone"; leads: number[] } | null {
+export function callupFor(d: DayPeak, week: string, now: number, tz = RAID_PLAN.timeZone, dayNames: readonly string[] = DAY_NAMES): { atMs: number; message: string; ping: "everyone"; leads: number[] } | null {
   const atMs = slotStart(week, slotOf(d.day, d.from), tz);
   const wait = Math.floor((atMs - now) / 60_000);
   if (wait < 1) return null;
   const tail = "\nYour spot is not guaranteed.";
-  if (!d.who.length) return { atMs, message: `Raid: ${DAY_NAMES[d.day]} ${hourLabel(d.from)}–${hourLabel(d.to)} (server time).${tail}`, ping: "everyone", leads: [...new Set([wait, ...CALLUP_LEADS])].sort((a, b) => b - a) };
+  if (!d.who.length) return { atMs, message: `Raid: ${dayNames[d.day]} ${hourLabel(d.from)}–${hourLabel(d.to)} (server time).${tail}`, ping: "everyone", leads: [...new Set([wait, ...CALLUP_LEADS])].sort((a, b) => b - a) };
   const head = `Raid: ${d.count} ${d.count === 1 ? "player is" : "players are"} free ${hourLabel(d.from)}–${hourLabel(d.to)} (server time).\n`;
   const names = d.who.map((w) => (w.guest ? `${w.name} (guest)` : w.name));
   let list = names.join(", ");
@@ -247,4 +247,35 @@ export function viewSlotNow(wed: string, now: number, tz = RAID_PLAN.timeZone): 
   if (resetWeekOf(now, tz) !== wed) return -1;
   const p = zonedParts(now, tz);
   return slotOf(toView((p.weekday + 6) % 7), p.h);
+}
+
+/** The view hours of the reset week starting `wed`, blocked hours out: its own entry (view order), else old Monday-keyed entries'
+ *  parts (the reset day to Sunday from the Monday before it, Monday-Tuesday from the Monday after), else every week's. */
+export function viewHours(a: Pick<Availability, "slots" | "weeks"> | null | undefined, wed: string): Week {
+  if (!a) return emptyWeek();
+  if (a.weeks[wed]) return unblocked(decodeWeek(a.weeks[wed]), VIEW_BLOCKED);
+  const mon = isoDay(Date.parse(wed + "T00:00:00Z") - RESET_DAY * DAY), next = addWeeks(mon, 1);
+  const first = rotateToView(decodeWeek(a.weeks[mon] ?? a.slots)), second = rotateToView(decodeWeek(a.weeks[next] ?? a.slots));
+  const out = emptyWeek();
+  for (let v = 0; v < 7; v++) for (let h = 0; h < 24; h++) out[slotOf(v, h)] = (fromView(v) >= RESET_DAY ? first : second)[slotOf(v, h)];
+  return unblocked(out, VIEW_BLOCKED);
+}
+/** Every week's hours in view order, blocked hours out (the grid's "usual" colours). */
+export const viewUsual = (a: Pick<Availability, "slots"> | null | undefined): Week =>
+  a ? unblocked(rotateToView(decodeWeek(a.slots)), VIEW_BLOCKED) : emptyWeek();
+const sameWeek = (x: Week, y: Week) => x.every((v, i) => v === y[i]);
+/** Whether the reset week's hours differ from every week's. */
+export const ownView = (a: Pick<Availability, "slots" | "weeks"> | null | undefined, wed: string): boolean =>
+  !!a && !sameWeek(viewHours(a, wed), viewUsual(a));
+
+/** A post to the Worker: every week's hours (Monday-first) and/or one week's own (its key, view order; null = back to every week's). */
+export type AvailPost = { slots?: Week; week?: { start: string; slots: Week | null } };
+/** The one post that saves `hours` (view order) for the reset week `wed`: only this week = its Wednesday entry; every week = the
+ *  hours rotated back to Monday-first, its own entry cleared, or kept as these hours while old Monday entries still differ. */
+export function viewPost(a: Pick<Availability, "slots" | "weeks"> | null | undefined, wed: string, hours: Week, repeat: boolean): AvailPost {
+  if (!repeat) return { week: { start: wed, slots: hours } };
+  const slots = rotateFromView(hours);
+  const after = { slots: encodeWeek(slots), weeks: Object.fromEntries(Object.entries(a?.weeks ?? {}).filter(([k]) => k !== wed)) };
+  if (ownView(after, wed)) return { slots, week: { start: wed, slots: hours } };
+  return a?.weeks[wed] ? { slots, week: { start: wed, slots: null } } : { slots };
 }
