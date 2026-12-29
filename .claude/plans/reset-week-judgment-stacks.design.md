@@ -186,7 +186,7 @@ pub fn our_stack_limit(id: u32) -> Option<u32>;
 - `replay` prints the name → a check by hand on the recording
 
 **Tasks**
-- [ ] **T3.1** The per-update stack print on the recording, then the fixture and test (red), then `OUR_BUFFS`, `our_stack_limit` and the `stack_limits` fallback (green). Files: `src-tauri/meter/src/buffs.rs`, `buff_timers.rs`, `src-tauri/meter/src/testdata/` if hex. Proves: the test above.
+- [x] **T3.1** The per-update stack print on the recording, then the fixture and test (red), then `OUR_BUFFS`, `our_stack_limit` and the `stack_limits` fallback (green). Files: `src-tauri/meter/src/buffs.rs`, `buff_timers.rs`, `src-tauri/meter/src/testdata/` if hex. Proves: the test above.
 - [ ] **T3.2** The skill-tracker and `by_player` tests; `replay` on the recording prints "Judgment Damage Stacks … ×4"; `CLAUDE.md` notes the table. Files: `src/domain/skill-tracker.test.ts`, `buffs.rs`, `CLAUDE.md`.
 
 ## Risks
@@ -198,6 +198,7 @@ pub fn our_stack_limit(id: u32) -> Option<u32>;
 - F0 added: the Worker takes Wednesday week keys and keeps 8 entries (ADR-1, the player's choice, 2026-12-29). The calendar keeps 4 weeks.
 
 ## Build changes
+- 2026-12-29, T3.1: traced on the whole recording: `buff_timers` counts 1→2→3→4 and ends them together 3 s after the last hit; the ×2 in `replay` is the recording's: it began before the meter knew your id, so the first adds weren't yours (`mine`). The live app knows your id; no fix needed. The fixture test feeds the recording's ten frames with your id.
 - 2026-12-29, T2.2: the CLAUDE.md part moves to the final gate's docs commit (one update for the whole build).
 - 2026-12-29, T0.1/T0.2: built on `feat/worker-wednesday-weeks` off `main` (PR #256, merged with the player's yes; the `server` job deployed the Worker, no release).
 
