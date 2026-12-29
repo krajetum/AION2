@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addWeeks, isPickable, PLAN_WEEKS, weekOfDate, weekTag, bestDays, callupFor, dayWindow, parseAvailability, CALLUP_LEADS, hourKind, NO_CLASS, withClasses, blockOf, classesOf, decodeWeek, emptyWeek, encodeWeek, freeBySlot, hoursFor, setDay, setRange, slotNow, slotOf, slotStart, unblocked, weekOf, WEEK_HOURS, type MemberAvailability } from "./raidplan.ts";
+import { RESET_DAY, VIEW_DAYS, VIEW_DAY_NAMES, VIEW_BLOCKED, toView, fromView, rotateToView, rotateFromView, resetWeekOf, resetWeekOfDate, isPickableReset, viewSlotNow, addWeeks, isPickable, PLAN_WEEKS, weekOfDate, weekTag, bestDays, callupFor, dayWindow, parseAvailability, CALLUP_LEADS, hourKind, NO_CLASS, withClasses, blockOf, classesOf, decodeWeek, emptyWeek, encodeWeek, freeBySlot, hoursFor, setDay, setRange, slotNow, slotOf, slotStart, unblocked, weekOf, WEEK_HOURS, type MemberAvailability } from "./raidplan.ts";
 
 const B = [
   { day: 2, from: 9, to: 15, label: "Maintenance" },
@@ -159,4 +159,54 @@ test("isPickable: thisWeek's Monday and the Sunday 3 weeks on are pickable; the 
 test("weekTag: this week / next week / in 2 weeks / in 3 weeks", () => {
   const w = "2026-12-07";
   assert.deepEqual([0, 1, 2, 3].map((n) => weekTag(addWeeks(w, n), w)), ["this week", "next week", "in 2 weeks", "in 3 weeks"]);
+});
+
+// ---------- the reset week: Wednesday first (2026-12-29) ----------
+
+test("view days start on the reset day: Wednesday … Tuesday", () => {
+  assert.equal(RESET_DAY, 2);
+  assert.deepEqual([...VIEW_DAYS], ["Wed", "Thu", "Fri", "Sat", "Sun", "Mon", "Tue"]);
+  assert.deepEqual([...VIEW_DAY_NAMES], ["Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday"]);
+  assert.deepEqual([0, 1, 2, 6].map(toView), [5, 6, 0, 4]);
+  assert.deepEqual([0, 5, 6].map(fromView), [2, 0, 1]);
+});
+
+test("VIEW_BLOCKED: Wednesday maintenance on view day 0, the sieges on Thursday and Saturday", () => {
+  assert.deepEqual(VIEW_BLOCKED.map((b) => [b.day, b.from, b.label]), [[0, 9, "Maintenance"], [1, 21, "Siege"], [3, 21, "Siege"]]);
+  assert.equal(blockOf(slotOf(0, 10), VIEW_BLOCKED), "Maintenance");
+});
+
+test("rotateToView: Monday-first every-week hours land on their weekday's view column, and back", () => {
+  const w = emptyWeek();
+  w[slotOf(0, 20)] = true; // Monday 20:00
+  w[slotOf(2, 8)] = true;  // Wednesday 08:00
+  const v = rotateToView(w);
+  assert.equal(v[slotOf(5, 20)], true, "Monday = view day 5");
+  assert.equal(v[slotOf(0, 8)], true, "Wednesday = view day 0");
+  assert.equal(v.filter(Boolean).length, 2);
+  assert.deepEqual(rotateFromView(v), w);
+});
+
+test("resetWeekOfDate / resetWeekOf: Monday and Tuesday belong to the Wednesday before", () => {
+  assert.equal(resetWeekOfDate("2026-12-30"), "2026-12-30"); // Wednesday
+  assert.equal(resetWeekOfDate("2027-01-03"), "2026-12-30"); // Sunday
+  assert.equal(resetWeekOfDate("2027-01-04"), "2026-12-30"); // Monday
+  assert.equal(resetWeekOfDate("2027-01-05"), "2026-12-30"); // Tuesday
+  assert.equal(resetWeekOfDate("2027-01-06"), "2027-01-06");
+  assert.equal(resetWeekOf(Date.UTC(2027, 0, 5, 22, 30)), "2026-12-30", "Tuesday 23:30 in Paris");
+  assert.equal(resetWeekOf(Date.UTC(2027, 0, 5, 23, 30)), "2027-01-06", "Wednesday 00:30 in Paris");
+});
+
+test("isPickableReset offers this reset week + 3", () => {
+  const w = "2026-12-30";
+  assert.equal(isPickableReset("2026-12-30", w), true);
+  assert.equal(isPickableReset("2027-01-26", w), true, "Tuesday of the 4th");
+  assert.equal(isPickableReset("2027-01-27", w), false, "the 5th");
+  assert.equal(isPickableReset("2026-12-29", w), false, "last week's Tuesday");
+  assert.equal(weekTag("2027-01-13", w), "in 2 weeks");
+});
+
+test("viewSlotNow: the hour now within the reset week, Monday on view day 5", () => {
+  assert.equal(viewSlotNow("2026-12-30", Date.UTC(2027, 0, 4, 19, 30)), slotOf(5, 20), "Monday 20:30 in Paris");
+  assert.equal(viewSlotNow("2026-12-30", Date.UTC(2026, 11, 29, 19)), -1, "the Tuesday before");
 });

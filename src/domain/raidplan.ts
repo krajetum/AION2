@@ -1,7 +1,7 @@
 // Guild > Raid plan: each member marks the hours they are free in a week (Monday 00:00 to Sunday 24:00, RAID_PLAN.timeZone,
 // one grid for the whole guild), every week or only for one week; officers see who is free when.
 // A week = 168 hourly slots (day * 24 + hour, Monday = day 0), sent to the Worker as 42 hex digits (4 slots per digit, first slot = highest bit).
-import { RAID_PLAN } from "../config.ts";
+import { RAID_PLAN, RESET_CONFIG } from "../config.ts";
 import { zonedParts, zonedToUtc } from "./time.ts";
 
 export const WEEK_HOURS = 168;
@@ -28,7 +28,7 @@ export function decodeWeek(hex: unknown): Week {
   return w;
 }
 
-type Block = { day: number; from: number; to: number; label: string };
+export type Block = { day: number; from: number; to: number; label: string };
 /** What blocks an hour (maintenance, siege …), or null. */
 export function blockOf(slot: number, blocked: Block[] = RAID_PLAN.blocked): string | null {
   const day = Math.floor(slot / 24), hour = slot % 24;
@@ -196,4 +196,55 @@ export function callupFor(d: DayPeak, week: string, now: number, tz = RAID_PLAN.
     list = `${names.slice(0, n - 1).join(", ")} and ${names.length - n + 1} more`;
   }
   return { atMs, message: `${head}Signed up: ${list}${tail}`, ping: "everyone", leads: [...new Set([wait, ...CALLUP_LEADS])].sort((a, b) => b - a) };
+}
+
+// ---------- the reset week (2026-12-29): the page's week runs from the weekly reset's day (Wednesday) to the day before ----------
+// Every week's hours stay Monday-first on the Worker (older apps read them); a reset week's own hours are kept under its
+// Wednesday in view order (slot 0 = Wednesday 00:00). Old Monday-keyed entries are read as a fallback until they expire.
+
+/** Monday-based index (0 = Monday) of the weekly reset's day in the plan's zone (worked out from a reset instant, not the UTC weekday). */
+export const RESET_DAY = (() => {
+  const { weekday, hour, minute } = RESET_CONFIG.weekly;
+  const at = zonedToUtc(2027, 0, 3 + weekday, hour, minute, RESET_CONFIG.timeZone); // 3 January 2027 is a Sunday
+  return (zonedParts(at, RAID_PLAN.timeZone).weekday + 6) % 7;
+})();
+/** Monday-based day → view day (0 = the reset day), and back. */
+export const toView = (day: number) => (day - RESET_DAY + 7) % 7;
+export const fromView = (day: number) => (day + RESET_DAY) % 7;
+export const VIEW_DAYS = [...DAYS.slice(RESET_DAY), ...DAYS.slice(0, RESET_DAY)] as readonly string[];
+export const VIEW_DAY_NAMES = [...DAY_NAMES.slice(RESET_DAY), ...DAY_NAMES.slice(0, RESET_DAY)] as readonly string[];
+/** The blocked hours on view days. */
+export const VIEW_BLOCKED: Block[] = RAID_PLAN.blocked.map((b) => ({ ...b, day: toView(b.day) }));
+
+/** A Monday-first week in view order, and back. */
+export function rotateToView(w: Week): Week {
+  const out = emptyWeek();
+  for (let d = 0; d < 7; d++) for (let h = 0; h < 24; h++) out[slotOf(toView(d), h)] = !!w[slotOf(d, h)];
+  return out;
+}
+export function rotateFromView(w: Week): Week {
+  const out = emptyWeek();
+  for (let v = 0; v < 7; v++) for (let h = 0; h < 24; h++) out[slotOf(fromView(v), h)] = !!w[slotOf(v, h)];
+  return out;
+}
+
+const DAY = 86_400_000;
+const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
+/** The reset day on or before a calendar date "YYYY-MM-DD" (the date as shown, no zone). */
+export function resetWeekOfDate(date: string): string {
+  const d = new Date(date + "T00:00:00Z");
+  return isoDay(d.getTime() - toView((d.getUTCDay() + 6) % 7) * DAY);
+}
+/** The reset day on or before the day holding `now`, in the plan's zone, "YYYY-MM-DD" (the page's week and its Worker key). */
+export function resetWeekOf(now: number, tz = RAID_PLAN.timeZone): string {
+  const p = zonedParts(now, tz);
+  return isoDay(Date.UTC(p.y, p.m0, p.d) - toView((p.weekday + 6) % 7) * DAY);
+}
+/** A date the picker offers: its reset week is thisWeek or one of the next PLAN_WEEKS - 1. */
+export const isPickableReset = (date: string, thisWeek: string) => { const w = resetWeekOfDate(date); return w >= thisWeek && w < addWeeks(thisWeek, PLAN_WEEKS); };
+/** The hour `now` is in within the reset week starting `wed`, or -1. */
+export function viewSlotNow(wed: string, now: number, tz = RAID_PLAN.timeZone): number {
+  if (resetWeekOf(now, tz) !== wed) return -1;
+  const p = zonedParts(now, tz);
+  return slotOf(toView((p.weekday + 6) % 7), p.h);
 }
