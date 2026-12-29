@@ -126,11 +126,24 @@ pub fn buff_name(id: u32, skill: u32) -> String {
     if let Some(n) = name_of(id).filter(|n| !n.trim().is_empty()) {
         return n.to_string();
     }
+    if let Some(&(_, n, _)) = OUR_BUFFS.iter().find(|b| b.0 == id) {
+        return n.to_string();
+    }
     if let Some(n) = skill_or_family(skill as i64) {
         return n.to_string();
     }
     let guess = if (100_000_000..1_000_000_000).contains(&id) { id as i64 / 10 } else { 0 };
     skill_or_family(guess).map(str::to_string).unwrap_or_else(|| format!("Buff #{id}"))
+}
+
+/// Buffs the game's table doesn't name, named by us: (abnormal id, name, stack limit). The game's own name wins if it gets one.
+/// 122400301: each Judgment hit adds a stack of 3 s and renews the others to 3 s after it, 4 at most; the game shows no time or
+/// count (the player's recording of 2026-12-29; "Judgment Damage Stacks" is the player's name for it).
+const OUR_BUFFS: &[(u32, &str, u32)] = &[(122_400_301, "Judgment Damage Stacks", 4)];
+
+/// The stack limit of a buff we name (`OUR_BUFFS`), for one the game's table gives none.
+pub fn our_stack_limit(id: u32) -> Option<u32> {
+    OUR_BUFFS.iter().find(|b| b.0 == id).map(|b| b.2)
 }
 
 /// The buff's icon file: its own (`abnormals.json`), else the applying skill's, else its guessed skill's.
@@ -202,6 +215,8 @@ mod tests {
     fn unnamed_buffs_take_their_skill_or_family_name_hidden_ones_are_left_out() {
         // From the player's screenshot of 2026-11-21: buffs shown as "Buff #id".
         assert_eq!(buff_name(122400071, 0), "Judgment"); // nine digits: its skill 12240007's family, as A2Tools names it
+        assert_eq!(buff_name(122400301, 12243450), "Judgment Damage Stacks"); // ours (OUR_BUFFS): the DPS Log and the timers alike
+        assert_eq!(buff_name(122400501, 12243450), "Judgment");
         assert_eq!(buff_name(16069604, 0), "Buff #16069604"); // no name, no skill: nothing to go on
         assert!(!buff_name(171600092, 0).starts_with("Buff #"));
         assert!(hidden(3015), "Dodge's hidden abnormal");

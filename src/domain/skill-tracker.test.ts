@@ -200,3 +200,15 @@ test("skill tracker: a name with class and other ids is Class, and stays Class (
   assert.equal(takeBuffs(lists, "A", [other]), false, "only the other id later: still Class, no save");
   assert.equal(lists.a.buffs![key].kind, "class");
 });
+
+test("takeBuffs keeps Judgment Damage Stacks apart from Judgment, both Class", () => {
+  const lists: Record<string, SkillList> = {};
+  const stacks: BuffTimer = { abnormal: 122400301, name: "Judgment Damage Stacks", icon: null, endMs: 9_690, lengthMs: 3_000, stacks: 4, kind: "class" };
+  const other: BuffTimer = { abnormal: 122400501, name: "Judgment", icon: null, endMs: 9_690, lengthMs: 3_000, stacks: 1, kind: "class" };
+  takeBuffs(lists, "A", [stacks, other]);
+  const seen = lists.a.buffs!;
+  assert.notEqual(buffKey("Judgment Damage Stacks"), buffKey("Judgment"));
+  assert.equal(seen[buffKey("Judgment Damage Stacks")].name, "Judgment Damage Stacks");
+  assert.equal(seen[buffKey("Judgment")].name, "Judgment");
+  assert.deepEqual([seen[buffKey("Judgment Damage Stacks")].kind, seen[buffKey("Judgment")].kind], ["class", "class"]);
+});
