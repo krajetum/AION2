@@ -162,7 +162,7 @@ The UI puts a `.reset-line` at `top: at / 24` of each day column in both grids: 
 - browser pane: the caption and lines
 
 **Tasks**
-- [ ] **T2.1** `resetLines` + tests. Files: `raidplan.ts`, `raidplan.test.ts`.
+- [x] **T2.1** `resetLines` + tests. Files: `raidplan.ts`, `raidplan.test.ts`.
 - [ ] **T2.2** Lines and caption in both grids; `CLAUDE.md` for F1 + F2 (raidplan.ts, RaidPlan.svelte, the Worker's Wednesday keys). Files: `RaidPlan.svelte` (+ `app.css` token), `CLAUDE.md`. Proves: browser pane, `design.test.ts` (tokens only).
 
 ### F3. Judgment Damage Stacks

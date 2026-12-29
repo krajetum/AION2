@@ -1,7 +1,7 @@
 // Guild > Raid plan: each member marks the hours they are free in a week (Monday 00:00 to Sunday 24:00, RAID_PLAN.timeZone,
 // one grid for the whole guild), every week or only for one week; officers see who is free when.
 // A week = 168 hourly slots (day * 24 + hour, Monday = day 0), sent to the Worker as 42 hex digits (4 slots per digit, first slot = highest bit).
-import { RAID_PLAN, RESET_CONFIG } from "../config.ts";
+import { RAID_PLAN, RESET_CONFIG, type ResetConfig } from "../config.ts";
 import { zonedParts, zonedToUtc } from "./time.ts";
 
 export const WEEK_HOURS = 168;
@@ -278,4 +278,18 @@ export function viewPost(a: Pick<Availability, "slots" | "weeks"> | null | undef
   const after = { slots: encodeWeek(slots), weeks: Object.fromEntries(Object.entries(a?.weeks ?? {}).filter(([k]) => k !== wed)) };
   if (ownView(after, wed)) return { slots, week: { start: wed, slots: hours } };
   return a?.weeks[wed] ? { slots, week: { start: wed, slots: null } } : { slots };
+}
+
+/** Where a reset falls on a view day, in the plan's zone: the hour boundary (hour + minute / 60) and whether it is the weekly one. */
+export interface ResetLine { day: number; at: number; weekly: boolean }
+/** The resets of the reset week starting `wed`, one per day: the weekly one on its day, the daily one on the others (RESET_CONFIG, TO VERIFY). */
+export function resetLines(wed: string, tz = RAID_PLAN.timeZone, cfg: ResetConfig = RESET_CONFIG): ResetLine[] {
+  const start = Date.parse(wed + "T00:00:00Z");
+  return [0, 1, 2, 3, 4, 5, 6].map((day) => {
+    const d = new Date(start + day * DAY);
+    const weekly = d.getUTCDay() === cfg.weekly.weekday;
+    const { hour, minute } = weekly ? cfg.weekly : cfg.daily;
+    const p = zonedParts(zonedToUtc(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), hour, minute, cfg.timeZone), tz);
+    return { day, at: p.h + p.min / 60, weekly };
+  });
 }

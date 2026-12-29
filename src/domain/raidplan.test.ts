@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { viewHours, viewUsual, ownView, viewPost, RESET_DAY, VIEW_DAYS, VIEW_DAY_NAMES, VIEW_BLOCKED, toView, fromView, rotateToView, rotateFromView, resetWeekOf, resetWeekOfDate, isPickableReset, viewSlotNow, addWeeks, isPickable, PLAN_WEEKS, weekOfDate, weekTag, bestDays, callupFor, dayWindow, parseAvailability, CALLUP_LEADS, hourKind, NO_CLASS, withClasses, blockOf, classesOf, decodeWeek, emptyWeek, encodeWeek, freeBySlot, hoursFor, setDay, setRange, slotNow, slotOf, slotStart, unblocked, weekOf, WEEK_HOURS, type MemberAvailability } from "./raidplan.ts";
+import { resetLines, viewHours, viewUsual, ownView, viewPost, RESET_DAY, VIEW_DAYS, VIEW_DAY_NAMES, VIEW_BLOCKED, toView, fromView, rotateToView, rotateFromView, resetWeekOf, resetWeekOfDate, isPickableReset, viewSlotNow, addWeeks, isPickable, PLAN_WEEKS, weekOfDate, weekTag, bestDays, callupFor, dayWindow, parseAvailability, CALLUP_LEADS, hourKind, NO_CLASS, withClasses, blockOf, classesOf, decodeWeek, emptyWeek, encodeWeek, freeBySlot, hoursFor, setDay, setRange, slotNow, slotOf, slotStart, unblocked, weekOf, WEEK_HOURS, type MemberAvailability } from "./raidplan.ts";
 
 const B = [
   { day: 2, from: 9, to: 15, label: "Maintenance" },
@@ -264,4 +264,16 @@ test("freeBySlot / bestDays read through viewHours; callupFor names the view's d
   assert.deepEqual(days.map((d) => d.day).sort(), [0, 5]);
   const c = callupFor(dayWindow(freeBySlot([], wed, viewHours), 5, 20, 22), wed, Date.UTC(2027, 0, 1), undefined, VIEW_DAY_NAMES)!;
   assert.match(c.message, /^Raid: Monday 20:00/);
+});
+
+test("resetLines: 07:00 UTC is 08:00 in Paris in winter, the weekly one on Wednesday", () => {
+  const lines = resetLines("2026-12-30");
+  assert.equal(lines.length, 7);
+  assert.deepEqual(lines.map((l) => [l.day, l.at, l.weekly]), [[0, 8, true], [1, 8, false], [2, 8, false], [3, 8, false], [4, 8, false], [5, 8, false], [6, 8, false]]);
+});
+
+test("resetLines: 09:00 in a summer week; a reset at :30 sits inside its hour", () => {
+  assert.deepEqual(resetLines("2027-07-07").map((l) => l.at), [9, 9, 9, 9, 9, 9, 9]);
+  const cfg = { timeZone: "UTC", daily: { hour: 7, minute: 30 }, weekly: { weekday: 3, hour: 7, minute: 30 }, monthly: { day: 1, hour: 7, minute: 0 }, cloudMerchantMinute: 0 };
+  assert.equal(resetLines("2026-12-30", "Europe/Paris", cfg)[0].at, 8.5);
 });
