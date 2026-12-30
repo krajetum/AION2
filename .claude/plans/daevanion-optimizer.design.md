@@ -171,7 +171,7 @@ export function optimize(input: OptInput): OptResult;
 **Tasks**
 - [x] **T2.1** `POOLS` / `poolOf` / `poolKey`, `effectKey`, `effectsOf`, `typicalOf`, `rankWeight`, `nodeValue` — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: "effects list from the fixture", "higher priority wins at equal cost".
 - [x] **T2.2** `optimize` phases (a)-(c) with Dijkstra and click order — files: same — proves: connected, budget, owned, Avoid, connect, Require, minimums, split, cheap-per-point tests.
-- [ ] **T2.3** Improvement pass + BFS renumbering + timing — files: same — proves: "fast at 570 points"; all T2.2 tests still pass.
+- [x] **T2.3** Improvement pass + BFS renumbering + timing — files: same — proves: "fast at 570 points"; all T2.2 tests still pass.
 
 ### F3. Daevanion presets
 **Interfaces**

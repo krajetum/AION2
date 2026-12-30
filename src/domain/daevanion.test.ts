@@ -219,3 +219,28 @@ test("optimize: one board only uses that board", () => {
   assert.deepEqual(Object.keys(r.perBoard), ["Zikel"]);
   assert.ok(r.steps.every((s) => s.board === "Zikel"));
 });
+
+test("optimize: the improvement pass swaps a cheap leaf for a better path", () => {
+  // c (2nd, worth 0.75 for 1 point) beats x+Y (1st, worth 1 for 2 points) per point, but with 2 points x+Y is worth more.
+  const r = run([tiny("T", ["cSxY"])], 2, { order: ["Y|false", "c|false"], connect: true });
+  assert.deepEqual(at(r, "T"), ["1,3", "1,4"]);
+});
+
+test("optimize: steps come by board, then click order", () => {
+  const pool = POOLS[0].map((n) => cleared(board(n)));
+  const r = run(pool, 80, { connect: true });
+  const keys = r.steps.map((s) => [POOLS[0].indexOf(s.board), s.n]);
+  assert.deepEqual(keys, [...keys].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+  for (const b of POOLS[0]) assert.deepEqual(r.steps.filter((s) => s.board === b).map((s) => s.n), r.steps.filter((s) => s.board === b).map((_, i) => i + 1));
+  assertClickable(r, pool);
+});
+
+test("optimize: fast at 570 points (the 4-board pool, everything ticked, nothing owned)", () => {
+  const pool = POOLS[0].map((n) => cleared(board(n)));
+  const t = performance.now();
+  const r = run(pool, 570, { connect: true });
+  const ms = performance.now() - t;
+  console.log(`optimize 570 points: ${Math.round(ms)} ms`);
+  assert.equal(r.spent, 570);
+  assert.ok(ms < 600, `${Math.round(ms)} ms`); // the target is 200 ms on the player's PC; CI gets headroom
+});

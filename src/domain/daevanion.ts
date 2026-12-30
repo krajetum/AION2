@@ -195,13 +195,88 @@ export function optimize(input: OptInput): OptResult {
   }
 
   // (c) Value per point.
-  for (;;) {
-    const pick = best((n) => valueOf(n) > 0);
-    if (!pick || pick.value <= 0) break;
-    take(pick.g, pick.path);
+  const fill = () => {
+    for (;;) {
+      const pick = best((n) => valueOf(n) > 0);
+      if (!pick || pick.value <= 0) break;
+      take(pick.g, pick.path);
+    }
+  };
+  fill();
+
+  // Improvement: drop the weakest leaf (not owned, not required, minimums kept), refill without it; keep only a better total.
+  const total = () => steps.reduce((v, st) => v + valueOf(nodeAt(st)), 0);
+  const nodeAt = (st: Step) => grids.find((g) => g.board.name === st.board)!.at.get(cell(st.row, st.col))!;
+  for (let round = 0; round < SWAP_ROUNDS; round++) {
+    const leaf = weakestLeaf(grids, steps, (st) => {
+      if (required.has(ref(st.board, cell(st.row, st.col)))) return false;
+      return nodeAt(st).effects.every((l) => !(mins[effectKey(l)] > 0) || count(effectKey(l)) - 1 >= mins[effectKey(l)]);
+    }, (st) => valueOf(nodeAt(st)) / st.cost);
+    if (!leaf) break;
+    const before = total(), saved = { steps: [...steps], taken: grids.map((g) => new Set(g.taken)), left };
+    const g = grids.find((x) => x.board.name === leaf.board)!, k = cell(leaf.row, leaf.col);
+    g.taken.delete(k);
+    steps.splice(steps.indexOf(leaf), 1);
+    left += leaf.cost;
+    avoid.add(ref(leaf.board, k)); // barred for this round's refill
+    fill();
+    avoid.delete(ref(leaf.board, k));
+    if (total() > before + 1e-9) continue;
+    steps.length = 0; steps.push(...saved.steps);
+    grids.forEach((x, i) => { x.taken.clear(); for (const t of saved.taken[i]) x.taken.add(t); });
+    left = saved.left;
+    break;
   }
 
-  return finish(boards, grids, steps, unmet);
+  return finish(boards, grids, clickOrder(grids, steps), unmet);
+}
+
+/** Rounds of the improvement pass. */
+const SWAP_ROUNDS = 3;
+
+/** The chosen glyph `may` allows dropping whose removal leaves every other chosen glyph connected, with the lowest `score`. */
+function weakestLeaf(grids: Grid[], steps: Step[], may: (s: Step) => boolean, score: (s: Step) => number): Step | null {
+  let pick: Step | null = null;
+  for (const st of steps) {
+    if (!may(st) || (pick && score(st) >= score(pick))) continue;
+    const g = grids.find((x) => x.board.name === st.board)!, k = cell(st.row, st.col);
+    g.taken.delete(k);
+    const ok = connected(g);
+    g.taken.add(k);
+    if (ok) pick = st;
+  }
+  return pick;
+}
+
+/** Every taken glyph of the grid reachable from its owned ones through taken glyphs. */
+function connected(g: Grid): boolean {
+  const seen = new Set(g.owned), todo = [...g.owned];
+  while (todo.length) {
+    const [r, c] = todo.pop()!.split(",").map(Number);
+    for (const [dr, dc] of NEAR) {
+      const k = cell(r + dr, c + dc);
+      if (g.taken.has(k) && !seen.has(k)) { seen.add(k); todo.push(k); }
+    }
+  }
+  return seen.size === g.taken.size;
+}
+
+/** The steps by board (in the boards' order), each board's renumbered so every glyph is next to one opened before it
+ *  (the engine's own order kept where it can be: the earliest step that is clickable goes next). */
+function clickOrder(grids: Grid[], steps: Step[]): Step[] {
+  const out: Step[] = [];
+  for (const g of grids) {
+    const have = new Set(g.owned);
+    const todo = steps.filter((s) => s.board === g.board.name);
+    while (todo.length) {
+      const i = todo.findIndex((s) => NEAR.some(([dr, dc]) => have.has(cell(s.row + dr, s.col + dc))));
+      if (i < 0) break; // can't happen: the chosen glyphs are connected
+      const [s] = todo.splice(i, 1);
+      have.add(cell(s.row, s.col));
+      out.push({ ...s, n: out.filter((x) => x.board === g.board.name).length + 1 });
+    }
+  }
+  return out;
 }
 
 function finish(boards: OptBoard[], grids: Grid[], steps: Step[], unmet: Unmet[]): OptResult {
