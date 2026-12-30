@@ -346,3 +346,28 @@ test("bundled Templar matches the official fixture", () => {
   const shape = (b: OptBoard) => b.nodes.map((n) => `${n.row},${n.col},${n.grade},${n.kind},${n.effects.map((e) => e.name + e.value).join("/")}`).sort();
   assert.deepEqual(templar.boards.map(shape), BOARDS.map(shape));
 });
+
+// ---- owned by hand ----
+test("owned by hand is free and starts paths", () => {
+  // S a b c: b owned by hand (connected through a? no: a not owned) → loose; a owned by hand → b connected, c costs 1.
+  const t = tiny("T", ["Sabc"]);
+  const r = run([t], 1, { order: ["c|false"], owned: [{ board: "T", row: 1, col: 2 }, { board: "T", row: 1, col: 3 }] });
+  assert.deepEqual(at(r, "T"), ["1,4"]);
+  assert.deepEqual(r.loose, []);
+});
+
+test("owned by hand counts for minimums", () => {
+  const r = run([tiny("T", ["aaSbb"])], 1, { order: ["a|false"], mins: { "b|false": 2 }, owned: [{ board: "T", row: 1, col: 4 }] });
+  assert.deepEqual(at(r, "T"), ["1,5"]);
+  assert.deepEqual(r.unmet, []);
+});
+
+test("loose owned glyphs are listed and start no path", () => {
+  // S x y z: z owned by hand but not connected; with 1 point the path can't start from z, so y (next to z) isn't reachable.
+  const r = run([tiny("T", ["Sxyz"])], 1, { order: ["y|false"], owned: [{ board: "T", row: 1, col: 4 }] });
+  assert.deepEqual(r.loose, [{ board: "T", row: 1, col: 4 }]);
+  assert.deepEqual(at(r, "T"), []);
+  const two = run([tiny("T", ["Sxyz"])], 2, { order: ["y|false"], owned: [{ board: "T", row: 1, col: 4 }], connect: true });
+  assert.deepEqual(at(two, "T"), ["1,2", "1,3"]); // reached from the start; then z is connected
+  assert.deepEqual(two.loose, []);
+});
