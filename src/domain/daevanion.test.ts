@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseBoard, type BoardNode } from "./armory.ts";
-import { cleanPresets, effectKey, effectsOf, fitPreset, nodeValue, optimize, presetsFor, type DaevanionPreset, POOLS, poolKey, poolOf, rankWeight, typicalOf, type OptBoard, type OptInput, type OptResult } from "./daevanion.ts";
+import { cleanPresets, defaultClass, loadBundled, tensOf, effectKey, effectsOf, fitPreset, nodeValue, optimize, presetsFor, type DaevanionPreset, POOLS, poolKey, poolOf, rankWeight, typicalOf, type OptBoard, type OptInput, type OptResult } from "./daevanion.ts";
 
 // The official answers of a Templar's 7 boards, read 2026-12-30.
 const FIXTURE = JSON.parse(readFileSync(new URL("./daevanion.fixture.json", import.meta.url), "utf8")) as { boards: { name: string; answer: unknown }[] };
@@ -284,4 +284,40 @@ test("optimize: marks on boards it isn't given are ignored, not reported", () =>
 
 test("optimize: points that aren't a number are 0", () => {
   assert.equal(run([tiny("T", ["Sab"])], Number.NaN).spent, 0);
+});
+
+// ---- bundled boards (every class, no character) ----
+const node = (row: number, col: number, grade = "Common", type = "Stat", desc = "HP +100") => ({ row, col, grade, type, effectList: [{ desc }], icon: "" });
+const board7 = (tens: number) => ["Nezekan", "Zikel", "Vaizel", "Triniel", "Ariel", "Azphel", "Marchutan"].map((name, i) => ({
+  id: tens * 10 + i + 1, name, nodeList: [node(8, 8, "None", "Start", ""), node(8, 9), node(8, 7, "Rare")] }));
+
+test("loadBundled: classes with 7 boards, nodes through parseNode, nothing open", () => {
+  const out = loadBundled({ source: "x", read: "2026-12-30", classes: [{ name: "Templar", checked: true, boards: board7(2) }, { name: "Fighter", checked: false, boards: board7(9) }] });
+  assert.deepEqual(out.map((c) => [c.name, c.checked, c.boards.length]), [["Templar", true, 7], ["Fighter", false, 7]]);
+  assert.deepEqual(out[0].boards[0].nodes.map((n) => [n.row, n.col, n.cost, n.open]), [[8, 8, 0, false], [8, 9, 1, false], [8, 7, 2, false]]);
+});
+
+test("loadBundled drops a malformed class", () => {
+  const six = board7(3).slice(0, 6);
+  const noStart = board7(4).map((b) => ({ ...b, nodeList: b.nodeList.slice(1) }));
+  const out = loadBundled({ classes: [{ name: "Ranger", checked: true, boards: six }, { name: "Assassin", checked: true, boards: noStart },
+    { name: "", checked: true, boards: board7(5) }, { name: "Cleric", checked: true, boards: board7(7) }, 7] });
+  assert.deepEqual(out.map((c) => c.name), ["Cleric"]);
+  assert.deepEqual(loadBundled(null), []);
+});
+
+test("tensOf: a profile's 7 ids give its tens; mixed ids give none", () => {
+  assert.equal(tensOf([21, 22, 23, 24, 25, 26, 27]), 2);
+  assert.equal(tensOf([11, 22]), null);
+  assert.equal(tensOf([]), null);
+});
+
+test("defaultClass: job, alias Brawler/Fighter, stored, first, none", () => {
+  const names = ["Gladiator", "Templar", "Fighter"];
+  assert.equal(defaultClass("templar", null, names), "Templar");
+  assert.equal(defaultClass("Brawler", "Templar", names), "Fighter");
+  assert.equal(defaultClass("", "Templar", names), "Templar");
+  assert.equal(defaultClass(undefined, "Gone", names), "Gladiator");
+  assert.equal(defaultClass("Sorcerer", null, names), "Gladiator");
+  assert.equal(defaultClass("x", null, []), null);
 });

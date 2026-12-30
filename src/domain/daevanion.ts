@@ -1,7 +1,7 @@
 // Daevanion optimizer (Plan › Daevanion optimizer, `daevanion-optimizer.plan.md` / `.design.md`): which glyphs to open next
 // on a class's boards for the stats and skills the player wants, with the points they have left. Boards come from the
 // official site (`armory.ts` `parseBoard` nodes); everything here is pure.
-import { addLines, type BoardNode, type StatLine } from "./armory.ts";
+import { addLines, parseNode, type BoardNode, type StatLine } from "./armory.ts";
 
 /** Boards sharing one pool of points: the four Lords share the crystals' points, the others have their own (by board name: ids differ per class). */
 export const POOLS: string[][] = [["Nezekan", "Zikel", "Vaizel", "Triniel"], ["Ariel"], ["Azphel"], ["Marchutan"]];
@@ -329,4 +329,42 @@ export function fitPreset(p: DaevanionPreset, boards: OptBoard[]): { preset: Dae
   const keep = (l: NodeRef[]) => l.filter((r) => has.has(`${r.board}|${cell(r.row, r.col)}`));
   const require = keep(p.require), avoid = keep(p.avoid);
   return { preset: { ...p, require, avoid }, dropped: p.require.length - require.length + p.avoid.length - avoid.length };
+}
+
+// ---- every class's boards, bundled (src/assets/daevanion-boards.json, scripts/daevanion-boards.mjs; daevanion-no-character.plan.md) ----
+export interface ClassBoards { name: string; checked: boolean; boards: OptBoard[] }
+export const BOARDS_PER_CLASS = 7;
+
+/** The bundled file → classes with 7 well-formed boards each (nodes through parseNode, one Start each, none open); others dropped. */
+export function loadBundled(raw: unknown): ClassBoards[] {
+  const list = isObj(raw) && Array.isArray(raw.classes) ? raw.classes : [];
+  const out: ClassBoards[] = [];
+  for (const c of list) {
+    if (!isObj(c) || typeof c.name !== "string" || !c.name.trim() || !Array.isArray(c.boards) || c.boards.length !== BOARDS_PER_CLASS) continue;
+    const boards = c.boards.map((b: any): OptBoard | null => {
+      if (!isObj(b) || typeof b.name !== "string" || !Array.isArray(b.nodeList)) return null;
+      const nodes = b.nodeList.filter((n: any) => n?.type !== "None").map((n: any) => parseNode({ ...n, open: 0 })).filter((n: BoardNode | null): n is BoardNode => !!n);
+      return nodes.filter((n: BoardNode) => n.kind === "start").length === 1 ? { name: b.name, nodes } : null;
+    });
+    if (boards.every((b): b is OptBoard => !!b)) out.push({ name: c.name.trim(), checked: c.checked === true, boards });
+  }
+  return out;
+}
+
+/** The tens a profile's board ids share (21..27 → 2), or null. */
+export function tensOf(boardIds: number[]): number | null {
+  const t = new Set(boardIds.map((id) => Math.floor(id / 10)));
+  return t.size === 1 ? [...t][0] : null;
+}
+
+/** The meter says "Brawler" for the class the official site may call "Fighter". */
+export const CLASS_ALIASES: Record<string, string[]> = { brawler: ["fighter"], fighter: ["brawler"] };
+/** The Daevanion page's default class: the meter's job (any case, or an alias), else the stored one, else the first. */
+export function defaultClass(job: string | null | undefined, stored: string | null, classes: string[]): string | null {
+  const find = (n: string | null | undefined) => {
+    const k = (n ?? "").trim().toLowerCase();
+    if (!k) return null;
+    return classes.find((c) => c.toLowerCase() === k) ?? classes.find((c) => (CLASS_ALIASES[k] ?? []).includes(c.toLowerCase())) ?? null;
+  };
+  return find(job) ?? find(stored) ?? classes[0] ?? null;
 }

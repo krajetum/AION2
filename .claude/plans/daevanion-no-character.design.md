@@ -79,7 +79,7 @@ scripts/daevanion-boards.mjs --char <characterId> --server <serverId> [--region 
 - "Loaded on demand" → `npm run build` shows the JSON in its own chunk (checked once in the build, noted in the commit).
 
 **Tasks**
-- [ ] **T1.1** `loadBundled`, `tensOf`, `defaultClass` + tests on a small inline file — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: "loadBundled drops a malformed class", "tensOf…", "defaultClass: job, alias Brawler/Fighter, stored, first, none".
+- [x] **T1.1** `loadBundled`, `tensOf`, `defaultClass` + tests on a small inline file — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: "loadBundled drops a malformed class", "tensOf…", "defaultClass: job, alias Brawler/Fighter, stored, first, none".
 - [ ] **T1.2** `scripts/daevanion-boards.mjs` (Node 24, fetch, no deps) — files: the script — proves: run on the player's PC, or the same steps in the browser pane with the player's yes; the output passes T1.3.
 - [ ] **T1.3** The file + NOTICE.md + the data tests — files: `src/assets/daevanion-boards.json`, `NOTICE.md`, `daevanion.test.ts` — proves: "every class has 7 boards…", "bundled Templar matches the official fixture".
 
