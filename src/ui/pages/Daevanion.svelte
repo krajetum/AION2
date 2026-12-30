@@ -13,7 +13,8 @@
   import UnderlineTabs from "$lib/components/app/UnderlineTabs.svelte";
   import type { Found } from "../../domain/armory.ts";
   import { defaultClass, effectsOf, fitPreset, loadBundled, optimize, poolKey, poolOf, presetsFor, typicalOf,
-    type ClassBoards, type DaevanionPreset, type NodeRef, type OptBoard, type OptMode } from "../../domain/daevanion.ts";
+    looseOwned, type ClassBoards, type DaevanionPreset, type NodeRef, type OptBoard, type OptMode } from "../../domain/daevanion.ts";
+  import type { BoardNode } from "../../domain/armory.ts";
   import { deletePreset, renamePreset, savePreset } from "../../app/daevanion.ts";
   import { act } from "../actions.ts";
   import CharacterPicker from "../parts/CharacterPicker.svelte";
@@ -49,7 +50,9 @@
 
   const bundledBoards = $derived(classes.find((c) => c.name === cls)?.boards ?? []);
   const listed = $derived(sheet?.profile?.boards ?? []);
-  const own = $derived(new Map(listed.flatMap((b) => sheet!.boards[b.id]?.nodes?.length ? [[b.name, sheet!.boards[b.id]!.nodes!] as const] : [])));
+  // The character's boards only once its class is the page's (review: never another class's layouts under these names).
+  const sameClass = $derived(!!sheet?.className && sheet.className.toLowerCase() === cls.toLowerCase());
+  const own = $derived(!sameClass ? new Map<string, BoardNode[]>() : new Map(listed.flatMap((b) => sheet!.boards[b.id]?.nodes?.length ? [[b.name, sheet!.boards[b.id]!.nodes!] as const] : [])));
   // The class's boards: the character's where read, else the bundled ones (a class not bundled: the character's only).
   const base = $derived<OptBoard[]>(bundledBoards.length
     ? bundledBoards.map((b) => ({ name: b.name, nodes: own.get(b.name) ?? b.nodes }))
@@ -59,6 +62,13 @@
     const hand = new Set(marks.owned.filter((r) => r.board === b.name).map((r) => `${r.row},${r.col}`));
     return hand.size ? { name: b.name, nodes: b.nodes.map((n) => hand.has(`${n.row},${n.col}`) && !n.open ? { ...n, open: true } : n) } : b;
   }));
+  // Marks by hand on glyphs the character already owns are dropped (review: they'd show as "marked by you").
+  $effect(() => {
+    const has = (r: NodeRef) => base.find((b) => b.name === r.board)?.nodes.find((n) => n.row === r.row && n.col === r.col)?.open;
+    if (marks.owned.some(has)) marks = { ...marks, owned: marks.owned.filter((r) => !has(r)) };
+  });
+  // Every board's loose owned glyphs, not only the boards in the run.
+  const loose = $derived(looseOwned(boards));
   const reading = $derived(sheet ? listed.filter((b) => sheet!.boards[b.id] === undefined).length : 0);
   const failed = $derived(sheet ? listed.filter((b) => sheet!.boards[b.id] === null).map((b) => b.name) : []);
   const unknown = $derived(listed.reduce((s, b) => s + (sheet!.boards[b.id]?.unknown ?? 0), 0));
@@ -218,7 +228,7 @@
       {#if result.unmet.length}<ul class="mb-3 text-xs text-destructive">
         {#each result.unmet as u, i (i)}<li>{u.kind === "min" ? `${effects.find((e) => e.key === u.effect)?.name ?? u.effect}: ${u.have} of ${u.want} glyphs` : u.kind === "require" ? `Out of reach: ${refText(u.ref)}` : `Required and avoided: ${refText(u.ref)}`}</li>{/each}
       </ul>{/if}
-      {#if result.loose.length}<p class="mb-3 text-xs text-destructive">Owned but not connected to the start: {result.loose.map(refText).join("; ")}</p>{/if}
+      {#if loose.length}<p class="mb-3 text-xs text-destructive">Owned but not connected to the start: {loose.map(refText).join("; ")}</p>{/if}
       {#if result.added.length}<StatList rows={result.added.map((l, i) => ({ key: i, name: l.name, value: fx(l.value, l.pct) }))} />
       {:else}<p class="text-xs text-muted-foreground">{(points[key] ?? 0) > 0 ? "Nothing to open with these choices." : "Enter your points to see the path."}</p>{/if}
     </Panel>

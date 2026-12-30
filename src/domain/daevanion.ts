@@ -89,10 +89,13 @@ class Grid {
       if (n.kind === "start") this.start = k;
       if (n.kind === "start" || n.open || byHand.has(k)) { this.taken.add(k); this.owned.add(k); }
     }
+    this.looseAtStart = this.loose();
   }
+  /** Owned glyphs not connected to the start through owned glyphs, as the game would see them (before any step). */
+  readonly looseAtStart: string[];
   /** The taken glyphs connected to the start through taken glyphs: where a path may grow from. */
   seeds(): Set<string> {
-    const seen = new Set<string>(this.start ? [this.start] : []), todo = [...seen];
+    const seen = new Set<string>(this.start ? [this.start] : this.owned), todo = [...seen]; // no start (a live board read oddly): owned glyphs seed
     while (todo.length) {
       const [r, c] = todo.pop()!.split(",").map(Number);
       for (const [dr, dc] of NEAR) {
@@ -172,7 +175,7 @@ export function optimize(input: OptInput): OptResult {
     for (const g of grids) {
       const { dist, prev } = g.reach(allowed(g, false));
       for (const [k, cost] of dist) {
-        if (cost === 0 || cost > left || !target(g.at.get(k)!)) continue;
+        if (cost === 0 || g.taken.has(k) || cost > left || !target(g.at.get(k)!)) continue; // a taken glyph adds nothing
         const path = g.path(prev, k), v = path.reduce((s, p) => s + valueOf(g.at.get(p)!), 0), ratio = v / cost;
         if (!pick || ratio > pick.ratio + 1e-9 || (Math.abs(ratio - pick.ratio) <= 1e-9 && (v > pick.value + 1e-9 || (Math.abs(v - pick.value) <= 1e-9 && cost < pick.cost))))
           pick = { g, path, ratio, value: v, cost };
@@ -250,7 +253,7 @@ export function optimize(input: OptInput): OptResult {
   }
 
   return { ...finish(boards, grids, clickOrder(grids, steps), unmet),
-    loose: grids.flatMap((g) => g.loose().map((k) => { const [row, col] = k.split(",").map(Number); return { board: g.board.name, row, col }; })) };
+    loose: grids.flatMap(looseRefs) };
 }
 
 /** Rounds of the improvement pass. */
@@ -271,6 +274,13 @@ function weakestLeaf(grids: Grid[], steps: Step[], may: (s: Step) => boolean, sc
 }
 
 /** Every taken glyph of the grid reachable from its owned ones through taken glyphs. */
+const looseRefs = (g: Grid): NodeRef[] => g.looseAtStart.map((k) => { const [row, col] = k.split(",").map(Number); return { board: g.board.name, row, col }; });
+
+/** Glyphs owned (by the character or by hand) that aren't connected to their board's start, on every board given. */
+export function looseOwned(boards: OptBoard[], owned: NodeRef[] = []): NodeRef[] {
+  return boards.flatMap((b) => looseRefs(new Grid(b, new Set(owned.filter((r) => r.board === b.name).map((r) => cell(r.row, r.col))))));
+}
+
 function connected(g: Grid): boolean {
   const seen = g.seeds();
   return [...g.taken].every((k) => g.owned.has(k) || seen.has(k)); // every step still connected to the start
@@ -292,6 +302,7 @@ function clickOrder(grids: Grid[], steps: Step[]): Step[] {
     };
     const start = g.board.nodes.find((n) => n.kind === "start");
     if (start) flood(cell(start.row, start.col));
+    else for (const k of g.owned) if (!have.has(k)) flood(k); // no start (a live board read oddly): the owned glyphs
     const todo = steps.filter((s) => s.board === g.board.name);
     while (todo.length) {
       const i = todo.findIndex((s) => NEAR.some(([dr, dc]) => have.has(cell(s.row + dr, s.col + dc))));
@@ -367,7 +378,9 @@ export function loadBundled(raw: unknown): ClassBoards[] {
     if (!isObj(c) || typeof c.name !== "string" || !c.name.trim() || !Array.isArray(c.boards) || c.boards.length !== BOARDS_PER_CLASS) continue;
     const boards = c.boards.map((b: any): OptBoard | null => {
       if (!isObj(b) || typeof b.name !== "string" || !Array.isArray(b.nodeList)) return null;
-      const nodes = b.nodeList.filter((n: any) => n?.type !== "None").map((n: any) => parseNode({ ...n, open: 0 })).filter((n: BoardNode | null): n is BoardNode => !!n);
+      const raw = b.nodeList.filter((n: any) => n?.type !== "None").map((n: any) => parseNode({ ...n, open: 0 }));
+      if (raw.some((n: BoardNode | null) => !n)) return null; // an unknown glyph: never a board with a hole in it
+      const nodes = raw as BoardNode[];
       return nodes.filter((n: BoardNode) => n.kind === "start").length === 1 ? { name: b.name, nodes } : null;
     });
     if (boards.every((b): b is OptBoard => !!b)) out.push({ name: c.name.trim(), checked: c.checked === true, boards });
@@ -381,7 +394,7 @@ export function tensOf(boardIds: number[]): number | null {
   return t.size === 1 ? [...t][0] : null;
 }
 
-/** The meter says "Brawler" for the class the official site may call "Fighter". */
+/** The site and the meter say "Brawler"; players (and older names) say "Fighter". */
 export const CLASS_ALIASES: Record<string, string[]> = { brawler: ["fighter"], fighter: ["brawler"] };
 /** The Daevanion page's default class: the meter's job (any case, or an alias), else the stored one, else the first. */
 export function defaultClass(job: string | null | undefined, stored: string | null, classes: string[]): string | null {

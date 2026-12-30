@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseBoard, type BoardNode } from "./armory.ts";
-import { cleanPresets, defaultClass, loadBundled, tensOf, effectKey, effectsOf, fitPreset, nodeValue, optimize, presetsFor, type DaevanionPreset, POOLS, poolKey, poolOf, rankWeight, typicalOf, type OptBoard, type OptInput, type OptResult } from "./daevanion.ts";
+import { cleanPresets, defaultClass, loadBundled, tensOf, effectKey, effectsOf, fitPreset, nodeValue, optimize, presetsFor, type DaevanionPreset, POOLS, poolKey, poolOf, rankWeight, typicalOf, type OptBoard, type OptInput, type OptResult, looseOwned } from "./daevanion.ts";
 
 // The official answers of a Templar's 7 boards, read 2026-12-30.
 const FIXTURE = JSON.parse(readFileSync(new URL("./daevanion.fixture.json", import.meta.url), "utf8")) as { boards: { name: string; answer: unknown }[] };
@@ -78,12 +78,16 @@ const at = (r: OptResult, board: string) => r.steps.filter((s) => s.board === bo
 /** Every step sits orthogonally next to the start, an owned glyph or an earlier step of its board (by n). */
 function assertClickable(r: OptResult, boards: OptBoard[]) {
   for (const b of boards) {
-    const have = new Set(b.nodes.filter((n) => n.kind === "start" || n.open).map((n) => `${n.row},${n.col}`));
+    // from the start through owned glyphs only, as the game opens them (review: a step next to a loose glyph is no step)
+    const owned = new Set(b.nodes.filter((n) => n.kind === "start" || n.open).map((n) => `${n.row},${n.col}`));
+    const have = new Set<string>(), grow = (k: string) => { if (have.has(k)) return; have.add(k);
+      const [r, c] = k.split(",").map(Number); for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = `${r + dr},${c + dc}`; if (owned.has(n)) grow(n); } };
+    const st = b.nodes.find((n) => n.kind === "start"); if (st) grow(`${st.row},${st.col}`);
     for (const s of r.steps.filter((x) => x.board === b.name).sort((x, y) => x.n - y.n)) {
       const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dr, dc]) => have.has(`${s.row + dr},${s.col + dc}`));
       assert.ok(near, `${b.name} ${s.row},${s.col} (#${s.n}) is not next to an open glyph`);
       assert.ok(!have.has(`${s.row},${s.col}`), `${b.name} ${s.row},${s.col} taken twice`);
-      have.add(`${s.row},${s.col}`);
+      grow(`${s.row},${s.col}`);
     }
   }
 }
@@ -300,7 +304,8 @@ test("loadBundled: classes with 7 boards, nodes through parseNode, nothing open"
 test("loadBundled drops a malformed class", () => {
   const six = board7(3).slice(0, 6);
   const noStart = board7(4).map((b) => ({ ...b, nodeList: b.nodeList.slice(1) }));
-  const out = loadBundled({ classes: [{ name: "Ranger", checked: true, boards: six }, { name: "Assassin", checked: true, boards: noStart },
+  const odd = board7(6).map((b, i) => i ? b : { ...b, nodeList: [...b.nodeList, { ...b.nodeList.at(-1), row: 99, grade: "Mythic" }] }); // review: an unknown glyph rejects it
+  const out = loadBundled({ classes: [{ name: "Sorcerer", checked: true, boards: odd }, { name: "Ranger", checked: true, boards: six }, { name: "Assassin", checked: true, boards: noStart },
     { name: "", checked: true, boards: board7(5) }, { name: "Cleric", checked: true, boards: board7(7) }, 7] });
   assert.deepEqual(out.map((c) => c.name), ["Cleric"]);
   assert.deepEqual(loadBundled(null), []);
@@ -368,8 +373,20 @@ test("loose owned glyphs are listed and start no path", () => {
   assert.deepEqual(r.loose, [{ board: "T", row: 1, col: 4 }]);
   assert.deepEqual(at(r, "T"), []);
   const two = run([tiny("T", ["Sxyz"])], 2, { order: ["y|false"], owned: [{ board: "T", row: 1, col: 4 }], connect: true });
-  assert.deepEqual(at(two, "T"), ["1,2", "1,3"]); // reached from the start; then z is connected
-  assert.deepEqual(two.loose, []);
+  assert.deepEqual(at(two, "T"), ["1,2", "1,3"]); // reached from the start
+  assert.deepEqual(two.loose, [{ board: "T", row: 1, col: 4 }]); // still not connected in the game: the mark stays flagged
+});
+
+test("review: a minimum never aims at a glyph already owned", () => {
+  const r = run([tiny("T", ["bSxb"])], 1, { order: ["x|false", "b|false"], mins: { "b|false": 2 }, owned: [{ board: "T", row: 1, col: 4 }], connect: true });
+  assert.deepEqual([at(r, "T"), r.unmet], [["1,1"], []]);
+});
+
+test("review: looseOwned covers every board; a board without a start seeds from its owned glyphs", () => {
+  const a = tiny("A", ["Sxy"]), b = tiny("B", ["Sxy"]);
+  assert.deepEqual(looseOwned([a, b], [{ board: "B", row: 1, col: 3 }]), [{ board: "B", row: 1, col: 3 }]);
+  const noStart: OptBoard = { name: "N", nodes: tiny("N", ["xyz"]).nodes.map((n, i) => ({ ...n, open: i === 0 })) };
+  assert.deepEqual(at(run([noStart], 1, { order: ["y|false"] }), "N"), ["1,2"]);
 });
 
 test("presets keep owned marks; old presets get none", () => {

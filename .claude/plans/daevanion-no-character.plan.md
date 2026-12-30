@@ -1,6 +1,6 @@
 # Daevanion optimizer without a character (like NotMeter)
 
-Status: designed · Type: change · Planned: 2026-12-30 · Design: daevanion-no-character.design.md
+Status: built · Type: change · Planned: 2026-12-30 · Design: daevanion-no-character.design.md
 
 ## Problem
 The Daevanion optimizer (Plan › Daevanion optimizer, `daevanion-optimizer.plan.md`, merged into beta in PR #258) only works once a character's official profile is read: the board layouts come from it. The player wants it to work like NotMeter: open it, pick a class, plan on its boards with nothing owned, mark owned glyphs by hand; a character is optional and only fills the owned glyphs.

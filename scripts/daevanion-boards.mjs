@@ -10,7 +10,7 @@ import { writeFileSync, readFileSync } from "node:fs";
 import { daevanionUrl, infoUrl, parseSearch, searchUrl } from "../src/domain/armory.ts";
 import { loadBundled, tensOf } from "../src/domain/daevanion.ts";
 
-const MAX_LOOKUPS = 300, GAP_MS = 150, TENS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const MAX_LOOKUPS = 300 + 63, GAP_MS = 150, TENS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const args = process.argv.slice(2), opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
 const all = (k) => args.flatMap((a, i) => (a === k && args[i + 1] ? [args[i + 1]] : []));
 const char = opt("--char"), server = Number(opt("--server")), out = opt("--out") ?? "src/assets/daevanion-boards.json";
@@ -50,7 +50,9 @@ async function profile(c) {
 const left = () => Object.keys(boards).filter((t) => !names[t]).length;
 for (const p of all("--probe")) {
   const [name, sid] = p.split("@");
-  const found = parseSearch(await get(searchUrl(name, Number(sid)))).find((c) => c.name.toLowerCase() === name.toLowerCase());
+  const url = searchUrl(name, Number(sid));
+  if (!url) { console.log(`probe ${p}: unknown server`); continue; }
+  const found = parseSearch(await get(url)).find((c) => c.name.toLowerCase() === name.toLowerCase());
   if (found) await profile(found); else console.log(`probe ${p}: not found`);
 }
 const seen = new Set();

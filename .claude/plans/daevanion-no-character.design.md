@@ -1,6 +1,6 @@
 # Daevanion optimizer without a character (like NotMeter): design
 
-Status: building · Plan: daevanion-no-character.plan.md · Designed: 2026-12-30
+Status: built · Plan: daevanion-no-character.plan.md · Designed: 2026-12-30
 
 ## Overview
 Every class's 7 boards ship in `src/assets/daevanion-boards.json`, in the site's own node shape trimmed. A Node script builds the file from the official endpoint and checks each class's name against real profiles. The Daevanion page loads the file on demand and opens on a class picker. The default class is the in-game character's, else the last one used, else the first. It plans on the bundled boards with nothing owned. "Load a character" (the existing picker, no auto-open here) swaps in that character's boards from the site with its owned glyphs. A fourth board mode, Owned, marks glyphs owned by hand. The engine takes them as `OptInput.owned`, and presets keep them.
@@ -159,6 +159,11 @@ export interface DaevanionPreset { /* … */ owned: NodeRef[] }
 With the player's choice (91-97 included as "Fighter") and the review (2026-12-30):
 - F1's "the script SHALL refuse to write a class it can't check" now allows a class named with `--name` after the player's yes. It is written `checked: false` and shown "(name not checked)" in the picker.
 - The class name written is the site's `className`.
+
+### 2026-12-30 · review
+- Loose owned glyphs are judged before any step (the game's view; a plan reaching one doesn't clear the warning) and listed over every board (`looseOwned`).
+- A minimum never aims at a glyph already taken; a board with no Start seeds from its owned glyphs; `loadBundled` rejects a board holding an unknown glyph.
+- The page uses a character's boards only once its class is the page's, and drops marks by hand on glyphs the character owns.
 
 ## Open questions
 - Whether 51-57 / 81-87 / 91-97 are Spiritmaster / Chanter / Fighter: answered by T1.2's profile check. 91-97 needs the player's yes for `--name` if no Fighter profile is found.
