@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseBoard, type BoardNode } from "./armory.ts";
-import { cleanPresets, defaultClass, loadBundled, tensOf, effectKey, effectsOf, fitPreset, nodeValue, optimize, presetsFor, type DaevanionPreset, POOLS, poolKey, poolOf, rankWeight, typicalOf, type OptBoard, type OptInput, type OptResult, looseOwned, glyphIcon } from "./daevanion.ts";
+import { cleanPresets, defaultClass, loadBundled, tensOf, effectKey, effectsOf, fitPreset, nodeValue, optimize, presetsFor, type DaevanionPreset, POOLS, poolKey, poolOf, rankWeight, typicalOf, type OptBoard, type OptInput, type OptResult, looseOwned, glyphIcon, guideSquares, type Step } from "./daevanion.ts";
 
 // The official answers of a Templar's 7 boards, read 2026-12-30.
 const FIXTURE = JSON.parse(readFileSync(new URL("./daevanion.fixture.json", import.meta.url), "utf8")) as { boards: { name: string; answer: unknown }[] };
@@ -408,4 +408,11 @@ test("glyphIcon: grades, owned, start per class", () => {
   assert.equal(glyphIcon(n("Start"), "brawler"), B + "start_fighter.png");
   assert.equal(glyphIcon(n("Start"), "Fighter"), B + "start_fighter.png");
   assert.equal(glyphIcon(n("Start"), "Painter"), null);
+});
+
+test("guideSquares: steps on the board's grid, numbers, holes empty", () => {
+  const b = tiny("T", ["..a", "Sbc"]);                      // rows 1-2, cols 1-3 (row 1 col 1-2 holes)
+  const steps = [{ board: "T", row: 2, col: 2, n: 1 }, { board: "T", row: 1, col: 3, n: 3 }, { board: "U", row: 1, col: 1, n: 1 }] as Step[];
+  assert.deepEqual(guideSquares(b, steps), { board: "T", rows: 2, cols: 3, squares: [{ r: 1, c: 1, n: 1 }, { r: 0, c: 2, n: 3 }] });
+  assert.deepEqual(guideSquares(b, []).squares, []);
 });

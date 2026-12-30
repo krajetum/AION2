@@ -416,3 +416,18 @@ export function glyphIcon(n: Pick<BoardNode, "grade" | "kind" | "open">, classNa
   if (n.kind === "start") { const s = START_SLUG[className.trim().toLowerCase()]; return s ? `${GLYPH_BASE}start_${s}.png` : null; }
   return `${GLYPH_BASE}${n.grade.toLowerCase()}${n.open ? "_open" : ""}.png`;
 }
+
+/** The guide over the game (Plan › Daevanion optimizer's "Show in game"): the board's suggested steps on its grid. */
+export interface DvGuide { board: string; rows: number; cols: number; squares: { r: number; c: number; n: number }[] }
+
+/** The shown board's steps as squares in its bounding box (the min row / col of every glyph = 0), numbered as on the page. */
+export function guideSquares(board: OptBoard, steps: Step[]): DvGuide {
+  const rows = board.nodes.map((n) => n.row), cols = board.nodes.map((n) => n.col);
+  const r0 = rows.length ? Math.min(...rows) : 0, c0 = cols.length ? Math.min(...cols) : 0;
+  return {
+    board: board.name,
+    rows: rows.length ? Math.max(...rows) - r0 + 1 : 0,
+    cols: cols.length ? Math.max(...cols) - c0 + 1 : 0,
+    squares: steps.filter((s) => s.board === board.name).map((s) => ({ r: s.row - r0, c: s.col - c0, n: s.n })),
+  };
+}

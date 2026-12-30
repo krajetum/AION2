@@ -162,10 +162,12 @@ pub fn follow(app: &AppHandle, label: &str, w: &WebviewWindow, sizing: Sizing) {
         }
     }
     let label = label.to_string();
+    // The guide: under its current board's key, as it happens (turning it off or quitting loses nothing).
+    let key = move |label: &str| if label == GUIDE { guide_board().map(|b| guide_key(&b)).unwrap_or_else(|| label.to_string()) } else { label.to_string() };
     w.on_window_event(move |e| match e {
-        WindowEvent::Moved(p) => remember(&label, (p.x, p.y)),
+        WindowEvent::Moved(p) => remember(&key(&label), (p.x, p.y)),
         WindowEvent::Resized(s) if sizing != Sizing::None && s.width > 0 && s.height > 0 => {
-            remember(&size_key(&label), (s.width as i32, s.height as i32))
+            remember(&size_key(&key(&label)), (s.width as i32, s.height as i32))
         }
         _ => {}
     });
@@ -237,5 +239,81 @@ pub fn put(app: &AppHandle, places: &[(String, Place)]) {
             }
             _ => {}
         }
+    }
+}
+
+/// The Daevanion guide's window (`meter.rs` `DVGUIDE`): one place and size per board, under `guide_key`.
+pub const GUIDE: &str = "dvguide";
+static GUIDE_BOARD: Mutex<Option<String>> = Mutex::new(None);
+
+pub fn guide_key(board: &str) -> String {
+    format!("{GUIDE}@{board}")
+}
+
+/// The board the guide shows now: its moves and resizes are remembered under it.
+pub fn set_board(board: &str) {
+    *GUIDE_BOARD.lock().unwrap_or_else(|e| e.into_inner()) = Some(board.to_string());
+}
+
+fn guide_board() -> Option<String> {
+    GUIDE_BOARD.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+#[derive(Debug, PartialEq)]
+pub enum PlaceChoice {
+    Keep,
+    Restore((i32, i32), Option<(i32, i32)>),
+}
+
+/// Where the guide goes for a board: its kept spot (and size, when big enough) if a screen shows it, else where it is.
+pub fn pick_place(kept: Option<(i32, i32)>, size: Option<(i32, i32)>, on_screen: bool) -> PlaceChoice {
+    match kept {
+        Some(at) if on_screen => PlaceChoice::Restore(at, size.filter(|&(w, h)| w >= 60 && h >= 20)),
+        _ => PlaceChoice::Keep,
+    }
+}
+
+/// Remembers the guide window's spot and size, as it stands, under the current board (before another board is set).
+pub fn keep_board(w: &WebviewWindow) {
+    let Some(board) = guide_board() else { return };
+    let key = guide_key(&board);
+    if let (Ok(p), Ok(s)) = (w.outer_position(), w.inner_size()) {
+        remember(&key, (p.x, p.y));
+        if s.width > 0 && s.height > 0 {
+            remember(&size_key(&key), (s.width as i32, s.height as i32));
+        }
+    }
+}
+
+/// Puts the guide window at the current board's place (if one is kept); the window read before taking the lock.
+pub fn show_board(app: &AppHandle, w: &WebviewWindow) {
+    let Some(board) = guide_board() else { return };
+    let key = guide_key(&board);
+    let (kept, size) = with(|p| (p.at.get(&key).copied(), p.at.get(&size_key(&key)).copied()));
+    let on = kept.is_some_and(|at| on_a_screen(app, at));
+    if let PlaceChoice::Restore((x, y), size) = pick_place(kept, size, on) {
+        let _ = w.set_position(PhysicalPosition::new(x, y));
+        if let Some((sw, sh)) = size {
+            let _ = w.set_size(PhysicalSize::new(sw as u32, sh as u32));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guide_key_per_board() {
+        assert_eq!(guide_key("Ariel"), "dvguide@Ariel");
+        assert_ne!(guide_key("Ariel"), guide_key("Zikel"));
+    }
+
+    #[test]
+    fn pick_place_first_time_keeps_kept_restores_off_screen_keeps() {
+        assert_eq!(pick_place(None, None, true), PlaceChoice::Keep);
+        assert_eq!(pick_place(Some((10, 20)), Some((500, 400)), true), PlaceChoice::Restore((10, 20), Some((500, 400))));
+        assert_eq!(pick_place(Some((10, 20)), Some((30, 10)), true), PlaceChoice::Restore((10, 20), None), "a size too small is skipped");
+        assert_eq!(pick_place(Some((10, 20)), None, false), PlaceChoice::Keep, "no screen shows it");
     }
 }

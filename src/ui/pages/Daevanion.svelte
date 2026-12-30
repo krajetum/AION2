@@ -13,9 +13,11 @@
   import UnderlineTabs from "$lib/components/app/UnderlineTabs.svelte";
   import type { Found } from "../../domain/armory.ts";
   import { defaultClass, effectsOf, fitPreset, loadBundled, optimize, poolKey, poolOf, presetsFor, typicalOf,
-    looseOwned, type ClassBoards, type DaevanionPreset, type NodeRef, type OptBoard, type OptMode } from "../../domain/daevanion.ts";
+    guideSquares, looseOwned, type ClassBoards, type DaevanionPreset, type NodeRef, type OptBoard, type OptMode } from "../../domain/daevanion.ts";
   import type { BoardNode } from "../../domain/armory.ts";
   import { deletePreset, renamePreset, savePreset } from "../../app/daevanion.ts";
+  import { dvGuide } from "../../infra/meter.ts";
+  import { isDesktop } from "../../infra/system.ts";
   import { act } from "../actions.ts";
   import CharacterPicker from "../parts/CharacterPicker.svelte";
   import DaevanionGrid from "../parts/DaevanionGrid.svelte";
@@ -90,6 +92,12 @@
   const used = $derived(mode === "pool" || !shared ? pool : board ? [board] : []);
   const maxPoints = $derived(used.reduce((s, b) => s + costOf(b, false), 0));
   const result = $derived(board ? optimize({ boards: used, points: points[key] ?? 0, order, mins: poolMins, require: marks.require, avoid: marks.avoid, connect, typical }) : null);
+  // "Show in game": the shown board's squares to the guide window (ui/DvGuideOverlay.svelte) on every change; off / page left = closed.
+  let guide = $state(false);
+  const guideMsg = $derived(guide && board && result ? JSON.stringify(guideSquares(board, result.steps)) : "");
+  $effect(() => { if (guideMsg) void dvGuide(JSON.parse(guideMsg)).catch(() => {}); });
+  $effect(() => { if (!guide) void dvGuide(null).catch(() => {}); });
+  $effect(() => () => { void dvGuide(null).catch(() => {}); });
 
   // Points typed: the path follows 150 ms after the last key (a 570-point run takes ~0.1 s), at once on change.
   let typing: ReturnType<typeof setTimeout> | undefined;
@@ -215,9 +223,11 @@
       {#snippet actions()}<ToggleGroup.Root type="single" variant="outline" size="sm" value={markMode} onValueChange={(v) => { if (v) markMode = v as typeof markMode; }}>
         <ToggleGroup.Item value="require">Require</ToggleGroup.Item><ToggleGroup.Item value="avoid">Avoid</ToggleGroup.Item><ToggleGroup.Item value="owned">Owned</ToggleGroup.Item><ToggleGroup.Item value="clear">Clear</ToggleGroup.Item>
       </ToggleGroup.Root>
-        <Button size="xs" variant="outline" disabled={!marks.require.length && !marks.avoid.length && !marks.owned.length} onclick={() => { marks = { require: [], avoid: [], owned: [] }; }}>Reset marks</Button>{/snippet}
+        <Button size="xs" variant="outline" disabled={!marks.require.length && !marks.avoid.length && !marks.owned.length} onclick={() => { marks = { require: [], avoid: [], owned: [] }; }}>Reset marks</Button>
+        <Button size="xs" variant={guide ? "secondary" : "outline"} aria-pressed={guide} disabled={!board} title="The yellow numbers over the game's own board" onclick={() => { guide = !guide; }}>Show in game</Button>{/snippet}
       <DaevanionGrid {board} className={cls} steps={result.steps} {marks} onmark={mark} />
       <p class="mt-2 text-xs text-muted-foreground">Numbers = the order to click them in the game; the pulsing one is next. A click on a glyph marks it as {markMode === "clear" ? "nothing" : markMode === "require" ? "required" : markMode === "owned" ? "already opened (owned)" : "avoided"}.</p>
+      {#if guide}<p class="mt-1 text-xs text-muted-foreground">{isDesktop() ? "In game: drag its border to resize it over the game's board, hold the border then drag to move it; clicks inside go through to the game. Each board keeps its own place." : "Browser preview: open #dvguide in another tab."}</p>{/if}
     </Panel>
 
     <Panel title="Results" count={`${result.spent} / ${points[key] ?? 0} P`}>

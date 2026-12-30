@@ -71,6 +71,8 @@ pub fn run() {
             meter::boss_overlay,
             meter::boss_tiles,
             meter::boss_tiles_state,
+            meter::dv_guide,
+            meter::dv_guide_state,
             meter::skill_overlay,
             meter::skill_picks,
             meter::skill_picks_state,

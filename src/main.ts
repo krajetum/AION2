@@ -32,6 +32,7 @@ import EventsOverlay from "./ui/EventsOverlay.svelte";
 import SoulsOverlay from "./ui/SoulsOverlay.svelte";
 import NetOverlay from "./ui/NetOverlay.svelte";
 import BossOverlay from "./ui/BossOverlay.svelte";
+import DvGuideOverlay from "./ui/DvGuideOverlay.svelte";
 import SkillSquare from "./ui/SkillSquare.svelte";
 import CubeOverlay from "./ui/CubeOverlay.svelte";
 import RadarOverlay from "./ui/RadarOverlay.svelte";
@@ -320,10 +321,13 @@ function overlay(page: typeof Overlay) {
   document.body.classList.add("overlay");
   app.textContent = "";
   mount(page, { target: app });
-  // "Edit overlays": a frame to drag and resize this window by (ui/parts/EditFrame.svelte).
-  const frame = document.createElement("div");
-  document.body.append(frame);
-  mount(EditFrame, { target: frame, props: { label: location.hash.slice(1) } });
+  // "Edit overlays": a frame to drag and resize this window by (ui/parts/EditFrame.svelte). Not the Daevanion guide: its own
+  // border moves and resizes it, and the frame's fill would hide its squares.
+  if (location.hash !== "#dvguide") {
+    const frame = document.createElement("div");
+    document.body.append(frame);
+    mount(EditFrame, { target: frame, props: { label: location.hash.slice(1) } });
+  }
   // Background opacity from Settings (the window itself is transparent).
   onOpacity((o) => document.documentElement.style.setProperty("--ov-alpha", `${o}%`));
   followTheme();
@@ -360,5 +364,5 @@ function hudPanel() {
   mount(HudPanel, { target: app });
 }
 
-const page = { "#overlay": Overlay, "#events": EventsOverlay, "#cube": CubeOverlay, "#radar": RadarOverlay, "#net": NetOverlay, "#souls": SoulsOverlay, "#bossfav": BossOverlay }[location.hash];
+const page = { "#overlay": Overlay, "#events": EventsOverlay, "#cube": CubeOverlay, "#radar": RadarOverlay, "#net": NetOverlay, "#souls": SoulsOverlay, "#bossfav": BossOverlay, "#dvguide": DvGuideOverlay }[location.hash];
 (location.hash === "#hud" ? Promise.resolve(hudPanel()) : /^#skill-\d+$/.test(location.hash) ? Promise.resolve(skillSquare()) : page ? Promise.resolve(overlay(page)) : main()).catch((e) => { app.textContent = "Startup error: " + e; console.error(e); });
