@@ -91,7 +91,7 @@ pub fn pick_place(kept: Option<(i32, i32)>, size: Option<(i32, i32)>, on_screen:
 - [x] **T1.1** `guideSquares` + `DvGuide` (test first) — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: "guideSquares…"
 - [x] **T1.2** `ui/guide.ts` `gripAt`, `pressOutcome`, constants (tests first) — files: `src/ui/guide.ts`, `guide.test.ts` — proves: the two tests
 - [x] **T1.3** Rust places: `set_board`, `guide_key`, `pick_place` (tests first), `follow` remembering under the board — files: `src-tauri/src/places.rs` — proves: the places tests
-- [ ] **T1.4** Rust window: `DVGUIDE` in `Auto` / `Visible` / `any()` / the loop / the edit branch (test first), `build`, `set_click_through`, the watch thread with `on_border` (test first), `dv_guide` / `dv_guide_state` registered in `lib.rs`, `dvguide` in `capabilities/default.json` — files: `meter.rs`, `lib.rs`, `capabilities/default.json` — proves: the meter tests + `cargo build`
+- [x] **T1.4** Rust window: `DVGUIDE` in `Auto` / `Visible` / `any()` / the loop / the edit branch (test first), `build`, `set_click_through`, the watch thread with `on_border` (test first), `dv_guide` / `dv_guide_state` registered in `lib.rs`, `dvguide` in `capabilities/default.json` — files: `meter.rs`, `lib.rs`, `capabilities/default.json` — proves: the meter tests + `cargo build`
 - [ ] **T1.5** `ui/DvGuideOverlay.svelte`, `main.ts` `#dvguide`, `infra/meter.ts` `dvGuide` / `onDvGuide` (Tauri event + state; localStorage in the browser), the `style.css` override — files: those — proves: svelte-check + browser check of `#dvguide`
 
 ### F2. "Show in game" on the optimizer
@@ -115,6 +115,8 @@ squares as a share of the cell, no debounce, the browser preview in the plan, an
 
 ## Build changes
 - 2026-12-30 · T1.2: the whole band is edges and corners, so a press there resizes when dragged at once and moves when held 300 ms first (`pressOutcome` "resize" / "move" / "wait"); no separate "band" grip.
+
+- 2026-12-30 · T1.4: the watch reads our window's rect with `GetWindowRect` each tick (a direct Win32 call, no UI-thread round trip) instead of a rect cached from Moved / Resized; the scale once a second. The `windows` crate gains the `Win32_UI_Input_KeyboardAndMouse` feature (`GetAsyncKeyState`), same allowed dependency. The Windows-only code can't be compiled in this Linux workspace (no Windows std): checked against windows 0.62.2's signatures by hand; the release job's Windows build is its real check.
 
 ## Plan changes
 - 2026-12-30: moved and resized from a thin border (edges/corners like an image editor, long press then drag) (the player)
