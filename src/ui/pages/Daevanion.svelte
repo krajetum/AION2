@@ -36,7 +36,7 @@
     cls = name;
     try { localStorage.setItem(CLASS_KEY, name); } catch { /* not kept */ }
     // Another class: its setup starts over (marks and orders are places and effects of its boards).
-    shown = ""; points = {}; orders = {}; mins = {}; marks = { require: [], avoid: [] }; presetName = ""; presetNote = "";
+    shown = ""; points = {}; orders = {}; mins = {}; marks = { require: [], avoid: [], owned: [] }; presetName = ""; presetNote = "";
   }
 
   // An optional character: its boards from the site, with the glyphs it opened.
@@ -51,9 +51,14 @@
   const listed = $derived(sheet?.profile?.boards ?? []);
   const own = $derived(new Map(listed.flatMap((b) => sheet!.boards[b.id]?.nodes?.length ? [[b.name, sheet!.boards[b.id]!.nodes!] as const] : [])));
   // The class's boards: the character's where read, else the bundled ones (a class not bundled: the character's only).
-  const boards = $derived<OptBoard[]>(bundledBoards.length
+  const base = $derived<OptBoard[]>(bundledBoards.length
     ? bundledBoards.map((b) => ({ name: b.name, nodes: own.get(b.name) ?? b.nodes }))
     : [...own].map(([name, nodes]) => ({ name, nodes })));
+  // Glyphs owned by hand (NotMeter's Owned) count as open everywhere: path, points, max, the grid.
+  const boards = $derived<OptBoard[]>(base.map((b) => {
+    const hand = new Set(marks.owned.filter((r) => r.board === b.name).map((r) => `${r.row},${r.col}`));
+    return hand.size ? { name: b.name, nodes: b.nodes.map((n) => hand.has(`${n.row},${n.col}`) && !n.open ? { ...n, open: true } : n) } : b;
+  }));
   const reading = $derived(sheet ? listed.filter((b) => sheet!.boards[b.id] === undefined).length : 0);
   const failed = $derived(sheet ? listed.filter((b) => sheet!.boards[b.id] === null).map((b) => b.name) : []);
   const unknown = $derived(listed.reduce((s, b) => s + (sheet!.boards[b.id]?.unknown ?? 0), 0));
@@ -61,10 +66,10 @@
   const costOf = (b: OptBoard, withOwned = true) => b.nodes.reduce((s, n) => s + (withOwned || !n.open ? n.cost : 0), 0);
 
   // What the player set (memory only).
-  let shown = $state(""), mode = $state<OptMode>("pool"), connect = $state(false), markMode = $state<"require" | "avoid" | "clear">("require");
+  let shown = $state(""), mode = $state<OptMode>("pool"), connect = $state(false), markMode = $state<"require" | "avoid" | "owned" | "clear">("require");
   // Per pool (poolKey): points, the effects ticked in order, the minimums. Untouched order = every effect ticked, in board order.
   let points = $state<Record<string, number>>({}), orders = $state<Record<string, string[]>>({}), mins = $state<Record<string, Record<string, number>>>({});
-  let marks = $state<{ require: NodeRef[]; avoid: NodeRef[] }>({ require: [], avoid: [] });
+  let marks = $state<{ require: NodeRef[]; avoid: NodeRef[]; owned: NodeRef[] }>({ require: [], avoid: [], owned: [] });
   const board = $derived(boards.find((b) => b.name === shown) ?? boards[0]);
   const pool = $derived(board ? boards.filter((b) => poolOf(board.name).includes(b.name)) : []);
   const shared = $derived(pool.length > 1);
@@ -85,10 +90,12 @@
   }
   const same = (a: NodeRef, b: NodeRef) => a.board === b.board && a.row === b.row && a.col === b.col;
   function mark(r: NodeRef) {
-    const require = marks.require.filter((x) => !same(x, r)), avoid = marks.avoid.filter((x) => !same(x, r));
+    const require = marks.require.filter((x) => !same(x, r)), avoid = marks.avoid.filter((x) => !same(x, r)), owned = marks.owned.filter((x) => !same(x, r));
+    const gameOwned = base.find((b) => b.name === r.board)?.nodes.find((n) => n.row === r.row && n.col === r.col)?.open; // the character's: not ours to change
     if (markMode === "require" && !marks.require.some((x) => same(x, r))) require.push(r);
     if (markMode === "avoid" && !marks.avoid.some((x) => same(x, r))) avoid.push(r);
-    marks = { require, avoid };
+    if (markMode === "owned" && !gameOwned && !marks.owned.some((x) => same(x, r))) owned.push(r);
+    marks = { require, avoid, owned };
   }
   const tabs = $derived(boards.map((b) => [b.name, b.name, undefined, undefined,
     `${result && used.includes(b) ? result.perBoard[b.name] ?? 0 : "–"} / ${costOf(b)} P`] as const));
@@ -103,16 +110,16 @@
   function current(name: string): DaevanionPreset {
     const order = Object.fromEntries(poolKeys.map((k) => [k, [...(orders[k] ?? effectsOf(boards.filter((b) => poolKey(b.name) === k)).map((e) => e.key))]]));
     return { name, className, points: { ...points }, mode, order, mins: Object.fromEntries(Object.entries(mins).map(([k, m]) => [k, { ...m }])),
-      require: [...marks.require], avoid: [...marks.avoid], connect };
+      require: [...marks.require], avoid: [...marks.avoid], connect, owned: [...marks.owned] };
   }
   function load(name: string) {
     const p = presets.find((x) => x.name === name);
     presetName = name; presetNote = "";
     if (!p) return;
-    const { preset, dropped } = fitPreset(p, boards);
+    const { preset, dropped } = fitPreset(p, base);
     points = { ...preset.points }; mode = preset.mode; connect = preset.connect;
     mins = Object.fromEntries(Object.entries(preset.mins).map(([k, m]) => [k, { ...m }]));
-    marks = { require: [...preset.require], avoid: [...preset.avoid] };
+    marks = { require: [...preset.require], avoid: [...preset.avoid], owned: [...preset.owned] };
     orders = Object.fromEntries(Object.entries(preset.order).map(([k, o]) => [k, [...o]]));
     if (dropped) presetNote = `${dropped} mark${dropped > 1 ? "s" : ""} on glyphs these boards don't have left out.`;
   }
@@ -196,11 +203,11 @@
 
     <Panel title={board.name} count={`Suggested ${result.steps.filter((s) => s.board === board.name).length} glyphs`}>
       {#snippet actions()}<ToggleGroup.Root type="single" variant="outline" size="sm" value={markMode} onValueChange={(v) => { if (v) markMode = v as typeof markMode; }}>
-        <ToggleGroup.Item value="require">Require</ToggleGroup.Item><ToggleGroup.Item value="avoid">Avoid</ToggleGroup.Item><ToggleGroup.Item value="clear">Clear</ToggleGroup.Item>
+        <ToggleGroup.Item value="require">Require</ToggleGroup.Item><ToggleGroup.Item value="avoid">Avoid</ToggleGroup.Item><ToggleGroup.Item value="owned">Owned</ToggleGroup.Item><ToggleGroup.Item value="clear">Clear</ToggleGroup.Item>
       </ToggleGroup.Root>
-        <Button size="xs" variant="outline" disabled={!marks.require.length && !marks.avoid.length} onclick={() => { marks = { require: [], avoid: [] }; }}>Reset marks</Button>{/snippet}
+        <Button size="xs" variant="outline" disabled={!marks.require.length && !marks.avoid.length && !marks.owned.length} onclick={() => { marks = { require: [], avoid: [], owned: [] }; }}>Reset marks</Button>{/snippet}
       <DaevanionGrid {board} steps={result.steps} {marks} onmark={mark} />
-      <p class="mt-2 text-xs text-muted-foreground">Numbers = the order to click them in the game; the pulsing one is next. A click on a glyph marks it as {markMode === "clear" ? "nothing" : markMode === "require" ? "required" : "avoided"}.</p>
+      <p class="mt-2 text-xs text-muted-foreground">Numbers = the order to click them in the game; the pulsing one is next. A click on a glyph marks it as {markMode === "clear" ? "nothing" : markMode === "require" ? "required" : markMode === "owned" ? "already opened (owned)" : "avoided"}.</p>
     </Panel>
 
     <Panel title="Results" count={`${result.spent} / ${points[key] ?? 0} P`}>
@@ -211,6 +218,7 @@
       {#if result.unmet.length}<ul class="mb-3 text-xs text-destructive">
         {#each result.unmet as u, i (i)}<li>{u.kind === "min" ? `${effects.find((e) => e.key === u.effect)?.name ?? u.effect}: ${u.have} of ${u.want} glyphs` : u.kind === "require" ? `Out of reach: ${refText(u.ref)}` : `Required and avoided: ${refText(u.ref)}`}</li>{/each}
       </ul>{/if}
+      {#if result.loose.length}<p class="mb-3 text-xs text-destructive">Owned but not connected to the start: {result.loose.map(refText).join("; ")}</p>{/if}
       {#if result.added.length}<StatList rows={result.added.map((l, i) => ({ key: i, name: l.name, value: fx(l.value, l.pct) }))} />
       {:else}<p class="text-xs text-muted-foreground">{(points[key] ?? 0) > 0 ? "Nothing to open with these choices." : "Enter your points to see the path."}</p>{/if}
     </Panel>

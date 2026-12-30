@@ -6,7 +6,7 @@
   import type { NodeRef, OptBoard, Step } from "../../domain/daevanion.ts";
 
   let { board, steps, marks, onmark }: {
-    board: OptBoard; steps: Step[]; marks: { require: NodeRef[]; avoid: NodeRef[] }; onmark: (r: NodeRef) => void;
+    board: OptBoard; steps: Step[]; marks: { require: NodeRef[]; avoid: NodeRef[]; owned?: NodeRef[] }; onmark: (r: NodeRef) => void;
   } = $props();
 
   const rows = $derived(board.nodes.map((n) => n.row)), cols = $derived(board.nodes.map((n) => n.col));
@@ -16,9 +16,10 @@
   const step = $derived(new Map(steps.filter((s) => s.board === board.name).map((s) => [key(s.row, s.col), s.n])));
   const req = $derived(new Set(marks.require.filter((r) => r.board === board.name).map((r) => key(r.row, r.col))));
   const avoid = $derived(new Set(marks.avoid.filter((r) => r.board === board.name).map((r) => key(r.row, r.col))));
+  const hand = $derived(new Set((marks.owned ?? []).filter((r) => r.board === board.name).map((r) => key(r.row, r.col))));
   const GRADE: Record<string, string> = { Start: "var(--grade-start)", Common: "var(--grade-common)", Rare: "var(--grade-rare)", Legend: "var(--grade-legend)", Unique: "var(--grade-unique)" };
   const tip = (n: BoardNode) => [n.kind === "start" ? "Start" : n.effects.map((e) => `${e.name} +${e.value}${e.pct ? "%" : ""}`).join(", "),
-    n.kind === "start" ? "" : `${n.grade} · ${n.cost} point${n.cost > 1 ? "s" : ""}`, n.open ? "Owned" : ""].filter(Boolean).join("\n");
+    n.kind === "start" ? "" : `${n.grade} · ${n.cost} point${n.cost > 1 ? "s" : ""}`, n.open ? (hand.has(key(n.row, n.col)) ? "Owned (marked by you)" : "Owned") : ""].filter(Boolean).join("\n");
   const short = (n: BoardNode) => n.effects.map((e) => e.name.split(" ").map((w) => w[0]).join("")).join("/");
 </script>
 
@@ -27,7 +28,7 @@
     {@const k = key(n.row, n.col)}
     {@const s = step.get(k)}
     <button type="button" data-slot="dv-node" class="dv-node" class:owned={n.open || n.kind === "start"} class:pick={s} class:next={s === 1}
-      class:req={req.has(k)} class:avoid={avoid.has(k)} style="grid-row: {n.row - r0 + 1}; grid-column: {n.col - c0 + 1}; --g: {GRADE[n.grade]}"
+      class:req={req.has(k)} class:avoid={avoid.has(k)} class:hand={hand.has(k)} style="grid-row: {n.row - r0 + 1}; grid-column: {n.col - c0 + 1}; --g: {GRADE[n.grade]}"
       title={tip(n)} aria-label={tip(n).replaceAll("\n", ", ")} disabled={n.kind === "start"}
       onclick={() => onmark({ board: board.name, row: n.row, col: n.col })}>
       {#if n.icon}<img src={n.icon} alt="" />{:else}<span class="dv-short">{n.kind === "start" ? "★" : short(n)}</span>{/if}
@@ -51,6 +52,7 @@
   .dv-node.next { animation: dv-pulse 1.2s ease-in-out infinite; }
   .dv-node.req { outline: 2px dashed var(--chart-2); outline-offset: 2px; }
   .dv-node.avoid { opacity: 0.25; }
+  .dv-node.hand { outline: 2px solid var(--chart-2); outline-offset: 2px; } /* owned by hand */
   .dv-n { position: absolute; top: -7px; left: -7px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px; background: var(--gold);
     color: var(--gold-bg); font-size: var(--fs-xs); font-weight: 700; line-height: 16px; text-align: center; }
   .dv-tick { position: absolute; bottom: -4px; right: -3px; font-size: var(--fs-xs); color: var(--chart-2); }
