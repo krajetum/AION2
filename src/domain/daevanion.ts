@@ -126,14 +126,16 @@ export function optimize(input: OptInput): OptResult {
   const minKeys = [...order.filter((k) => mins[k] > 0), ...Object.keys(mins).filter((k) => mins[k] > 0 && !order.includes(k))];
   for (const k of minKeys) if (!weights.has(k)) weights.set(k, rankWeight(order.length, order.length + 1));
   const ref = (b: string, k: string) => `${b}|${k}`;
-  const avoid = new Set(input.avoid.map((r) => ref(r.board, cell(r.row, r.col))));
-  const required = new Set(input.require.map((r) => ref(r.board, cell(r.row, r.col))));
   const grids = boards.filter((b) => b.nodes.length).map((b) => new Grid(b));
+  const here = (r: NodeRef) => grids.some((g) => g.board.name === r.board); // marks on other boards (another pool) are not this run's
+  const requires = input.require.filter(here), avoids = input.avoid.filter(here);
+  const avoid = new Set(avoids.map((r) => ref(r.board, cell(r.row, r.col))));
+  const required = new Set(requires.map((r) => ref(r.board, cell(r.row, r.col))));
   const value = new Map<BoardNode, number>();
   const valueOf = (n: BoardNode) => value.get(n) ?? value.set(n, nodeValue(n, weights, typical)).get(n)!;
   const wanted = (n: BoardNode) => n.effects.some((l) => weights.has(effectKey(l)));
   const steps: Step[] = [], unmet: Unmet[] = [];
-  let left = Math.max(0, Math.floor(input.points));
+  let left = Number.isFinite(input.points) ? Math.max(0, Math.floor(input.points)) : 0;
 
   const allowed = (g: Grid, forRequire: boolean) => (n: BoardNode, k: string) =>
     !avoid.has(ref(g.board.name, k)) && (connect || forRequire || wanted(n) || required.has(ref(g.board.name, k)));
@@ -142,7 +144,7 @@ export function optimize(input: OptInput): OptResult {
       const n = g.at.get(k)!;
       g.taken.add(k);
       left -= n.cost;
-      steps.push({ board: g.board.name, row: n.row, col: n.col, cost: n.cost, n: steps.filter((s) => s.board === g.board.name).length + 1 });
+      steps.push({ board: g.board.name, row: n.row, col: n.col, cost: n.cost, n: 0 }); // numbered by clickOrder
     }
   };
   /** The best path over every board to a glyph `target` accepts: the most value per point, then the most value, then the cheapest. */
@@ -161,7 +163,7 @@ export function optimize(input: OptInput): OptResult {
   };
 
   // (a) Require glyphs, nearest first.
-  const pending = input.require.filter((r) => {
+  const pending = requires.filter((r) => {
     if (!avoid.has(ref(r.board, cell(r.row, r.col)))) return true;
     unmet.push({ kind: "avoid-require", ref: r });
     return false;
@@ -292,7 +294,9 @@ export type OptMode = "pool" | "board";
 export interface DaevanionPreset {
   name: string; className: string;
   points: Record<string, number>;   // poolKey → points
-  mode: OptMode; order: string[]; mins: Record<string, number>;
+  mode: OptMode;
+  order: Record<string, string[]>;  // poolKey → ticked effect keys in priority order (pools share some effects, each keeps its own order)
+  mins: Record<string, Record<string, number>>; // poolKey → effect key → minimum glyphs
   require: NodeRef[]; avoid: NodeRef[]; connect: boolean;
 }
 
@@ -308,7 +312,9 @@ export function cleanPresets(raw: unknown): DaevanionPreset[] {
   return (Array.isArray(raw) ? raw : []).filter((p) => isObj(p) && typeof p.name === "string" && p.name.trim() && typeof p.className === "string" && p.className)
     .map((p: any) => ({
       name: p.name.trim(), className: p.className, points: counts(p.points), mode: p.mode === "board" ? "board" : "pool",
-      order: (Array.isArray(p.order) ? p.order : []).filter((k: unknown) => typeof k === "string"), mins: counts(p.mins),
+      order: Object.fromEntries(Object.entries(isObj(p.order) ? p.order : {}).filter(([, v]) => Array.isArray(v))
+        .map(([k, v]) => [k, (v as unknown[]).filter((x): x is string => typeof x === "string")])),
+      mins: Object.fromEntries(Object.entries(isObj(p.mins) ? p.mins : {}).filter(([, v]) => isObj(v)).map(([k, v]) => [k, counts(v)])),
       require: refs(p.require), avoid: refs(p.avoid), connect: p.connect === true,
     }));
 }

@@ -23,7 +23,7 @@
 </script>
 
 <div class="dv-grid" style="--side: {side}" role="grid" aria-label="{board.name} board">
-  {#each board.nodes as n (n.id)}
+  {#each board.nodes as n (key(n.row, n.col))}
     {@const k = key(n.row, n.col)}
     {@const s = step.get(k)}
     <button type="button" data-slot="dv-node" class="dv-node" class:owned={n.open || n.kind === "start"} class:pick={s} class:next={s === 1}

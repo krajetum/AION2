@@ -11,7 +11,7 @@
   import StatList from "$lib/components/app/StatList.svelte";
   import UnderlineTabs from "$lib/components/app/UnderlineTabs.svelte";
   import type { Found } from "../../domain/armory.ts";
-  import { effectsOf, fitPreset, optimize, poolKey, poolOf, POOLS, presetsFor, typicalOf,
+  import { effectsOf, fitPreset, optimize, poolKey, poolOf, presetsFor, typicalOf,
     type DaevanionPreset, type NodeRef, type OptBoard, type OptMode } from "../../domain/daevanion.ts";
   import { deletePreset, renamePreset, savePreset } from "../../app/daevanion.ts";
   import { act } from "../actions.ts";
@@ -22,7 +22,11 @@
   import { ui } from "../state.svelte.ts";
 
   let open = $state<Found | null>(null), sheet = $state<CharacterSheet | null>(null);
-  function pick(c: Found) { sheet?.dispose(); open = c; sheet = new CharacterSheet(c); sheet.load({ gear: false }); }
+  function pick(c: Found) {
+    sheet?.dispose(); open = c; sheet = new CharacterSheet(c); sheet.load({ gear: false });
+    // Another character: its setup starts over (marks and orders are positions and effects of its class's boards).
+    shown = ""; points = {}; orders = {}; mins = {}; marks = { require: [], avoid: [] }; presetName = ""; presetNote = "";
+  }
   $effect(() => () => sheet?.dispose());
 
   // Boards of the class with a layout, in the profile's order.
@@ -30,24 +34,34 @@
   const boards = $derived<OptBoard[]>(listed.map((b) => ({ name: b.name, nodes: sheet!.boards[b.id]?.nodes ?? [] })).filter((b) => b.nodes.length));
   const reading = $derived(listed.filter((b) => sheet!.boards[b.id] === undefined).length);
   const noLayout = $derived(listed.filter((b) => sheet!.boards[b.id] && !sheet!.boards[b.id]!.nodes?.length).map((b) => b.name));
+  const failed = $derived(listed.filter((b) => sheet!.boards[b.id] === null).map((b) => b.name));
   const unknown = $derived(listed.reduce((s, b) => s + (sheet!.boards[b.id]?.unknown ?? 0), 0));
   const typical = $derived(typicalOf(boards));
-  const costOf = (b: OptBoard, owned = true) => b.nodes.reduce((s, n) => s + (owned || !n.open ? n.cost : 0), 0);
+  const costOf = (b: OptBoard, withOwned = true) => b.nodes.reduce((s, n) => s + (withOwned || !n.open ? n.cost : 0), 0);
 
   // What the player set (memory only).
   let shown = $state(""), mode = $state<OptMode>("pool"), connect = $state(false), markMode = $state<"require" | "avoid" | "clear">("require");
-  let points = $state<Record<string, number>>({}), orders = $state<Record<string, string[]>>({}), mins = $state<Record<string, number>>({});
+  // Per pool (poolKey): points, the effects ticked in order, the minimums. Untouched order = every effect ticked, in board order.
+  let points = $state<Record<string, number>>({}), orders = $state<Record<string, string[]>>({}), mins = $state<Record<string, Record<string, number>>>({});
   let marks = $state<{ require: NodeRef[]; avoid: NodeRef[] }>({ require: [], avoid: [] });
   const board = $derived(boards.find((b) => b.name === shown) ?? boards[0]);
   const pool = $derived(board ? boards.filter((b) => poolOf(board.name).includes(b.name)) : []);
   const shared = $derived(pool.length > 1);
   const key = $derived(board ? poolKey(board.name) : "");
   const effects = $derived(effectsOf(pool));
-  const order = $derived(orders[key] ?? effects.map((e) => e.key)); // untouched = every effect ticked, in board order
+  const order = $derived(orders[key] ?? effects.map((e) => e.key));
+  const poolMins = $derived(mins[key] ?? {});
   const used = $derived(mode === "pool" || !shared ? pool : board ? [board] : []);
   const maxPoints = $derived(used.reduce((s, b) => s + costOf(b, false), 0));
-  const result = $derived(board ? optimize({ boards: used, points: points[key] ?? 0, order, mins, require: marks.require, avoid: marks.avoid, connect, typical }) : null);
+  const result = $derived(board ? optimize({ boards: used, points: points[key] ?? 0, order, mins: poolMins, require: marks.require, avoid: marks.avoid, connect, typical }) : null);
 
+  // Points typed: the path follows 150 ms after the last key (a 570-point run takes ~0.1 s), at once on change.
+  let typing: ReturnType<typeof setTimeout> | undefined;
+  function typed(v: number, wait = 150) {
+    clearTimeout(typing);
+    const k = key, n = Math.max(0, Math.min(maxPoints, Math.floor(Number.isFinite(v) ? v : 0)));
+    typing = setTimeout(() => { points = { ...points, [k]: n }; }, wait);
+  }
   const same = (a: NodeRef, b: NodeRef) => a.board === b.board && a.row === b.row && a.col === b.col;
   function mark(r: NodeRef) {
     const require = marks.require.filter((x) => !same(x, r)), avoid = marks.avoid.filter((x) => !same(x, r));
@@ -64,24 +78,21 @@
   const className = $derived(sheet?.className ?? "");
   const presets = $derived(className ? presetsFor(ui.data.daevanionPresets, className) : []);
   let presetName = $state(""), saveName = $state(""), presetNote = $state("");
+  const poolKeys = $derived([...new Set(boards.map((b) => poolKey(b.name)))]);
   function current(name: string): DaevanionPreset {
-    const all = POOLS.flatMap((p) => p.filter((n) => boards.some((b) => b.name === n)).length ? [p.join("+")] : [])
-      .flatMap((k) => orders[k] ?? effectsOf(boards.filter((b) => poolKey(b.name) === k)).map((e) => e.key));
-    return { name, className, points: { ...points }, mode, order: [...new Set(all)], mins: { ...mins }, require: [...marks.require], avoid: [...marks.avoid], connect };
+    const order = Object.fromEntries(poolKeys.map((k) => [k, [...(orders[k] ?? effectsOf(boards.filter((b) => poolKey(b.name) === k)).map((e) => e.key))]]));
+    return { name, className, points: { ...points }, mode, order, mins: Object.fromEntries(Object.entries(mins).map(([k, m]) => [k, { ...m }])),
+      require: [...marks.require], avoid: [...marks.avoid], connect };
   }
   function load(name: string) {
     const p = presets.find((x) => x.name === name);
     presetName = name; presetNote = "";
     if (!p) return;
     const { preset, dropped } = fitPreset(p, boards);
-    points = { ...preset.points }; mode = preset.mode; mins = { ...preset.mins }; connect = preset.connect;
+    points = { ...preset.points }; mode = preset.mode; connect = preset.connect;
+    mins = Object.fromEntries(Object.entries(preset.mins).map(([k, m]) => [k, { ...m }]));
     marks = { require: [...preset.require], avoid: [...preset.avoid] };
-    const next: Record<string, string[]> = {};
-    for (const k of new Set(boards.map((b) => poolKey(b.name)))) {
-      const keys = new Set(effectsOf(boards.filter((b) => poolKey(b.name) === k)).map((e) => e.key));
-      next[k] = preset.order.filter((x) => keys.has(x));
-    }
-    orders = next;
+    orders = Object.fromEntries(Object.entries(preset.order).map(([k, o]) => [k, [...o]]));
     if (dropped) presetNote = `${dropped} mark${dropped > 1 ? "s" : ""} on glyphs these boards don't have left out.`;
   }
   function save() {
@@ -123,7 +134,7 @@
 {:else if board && result}
   <div class="mb-3 flex flex-wrap items-center gap-2 text-sm">
     <span class="text-muted-foreground">Presets ({className})</span>
-    <NativeSelect aria-label="Preset" value={presetName} onchange={(e) => load(e.currentTarget.value)}>
+    <NativeSelect aria-label="Preset" value={presetName} disabled={reading > 0} title={reading ? "Wait until every board is read" : ""} onchange={(e) => load(e.currentTarget.value)}>
       <NativeSelectOption value="">{presets.length ? "Load a preset" : "No preset yet"}</NativeSelectOption>
       {#each presets as p (p.name)}<NativeSelectOption value={p.name}>{p.name}</NativeSelectOption>{/each}
     </NativeSelect>
@@ -136,17 +147,18 @@
 
   <UnderlineTabs label="Boards" items={tabs} value={board.name} onchange={(v) => { shown = v; }} />
   {#if reading}<p class="mt-2 text-xs text-muted-foreground">Reading boards {listed.length - reading}/{listed.length}…</p>{/if}
-  {#if noLayout.length || unknown}<p class="mt-2 text-xs text-muted-foreground">{noLayout.length ? `No layout from the site for ${noLayout.join(", ")}. ` : ""}{unknown ? `${unknown} glyph${unknown > 1 ? "s" : ""} the app doesn't know left out.` : ""}</p>{/if}
+  {#if noLayout.length || unknown || failed.length}<p class="mt-2 text-xs text-muted-foreground">{failed.length ? `Couldn't read ${failed.join(", ")}. ` : ""}{noLayout.length ? `No layout from the site for ${noLayout.join(", ")}. ` : ""}{unknown ? `${unknown} glyph${unknown > 1 ? "s" : ""} the app doesn't know left out.` : ""}
+    {#if failed.length}<Button size="xs" variant="outline" onclick={() => open && pick(open)}>Try again</Button>{/if}</p>{/if}
 
   <div class="mt-3 grid gap-3 xl:grid-cols-[280px_minmax(0,1fr)_280px]">
     <Panel title={shared ? "Total points" : "Points left"} count={`Max ${maxPoints} P`}>
       <Input type="number" min="0" max={maxPoints} aria-label="Points" value={points[key] ?? 0}
-        onchange={(e) => { points = { ...points, [key]: Math.max(0, Math.min(maxPoints, Math.floor(e.currentTarget.valueAsNumber || 0))) }; }} />
+        oninput={(e) => typed(e.currentTarget.valueAsNumber)} onchange={(e) => typed(e.currentTarget.valueAsNumber, 0)} />
       <p class="mt-1 text-xs text-muted-foreground">Enter the number before the / next to the crystal at the top of the game screen.</p>
       {#if shared}<ToggleGroup.Root class="mt-2" type="single" variant="outline" size="sm" value={mode} onValueChange={(v) => { if (v) mode = v as OptMode; }}>
         <ToggleGroup.Item value="pool">All {pool.length} boards</ToggleGroup.Item><ToggleGroup.Item value="board">This board</ToggleGroup.Item></ToggleGroup.Root>{/if}
       <h3 class="mt-4 mb-2 text-sm font-semibold">Stats</h3>
-      <EffectList {effects} {order} {mins} onorder={(o) => { orders = { ...orders, [key]: o }; }} onmins={(m) => { mins = m; }} />
+      <EffectList {effects} {order} mins={poolMins} onorder={(o) => { orders = { ...orders, [key]: o }; }} onmins={(m) => { mins = { ...mins, [key]: m }; }} />
       <label class="mt-3 flex items-start gap-2 text-sm"><Checkbox checked={connect} onCheckedChange={(on) => { connect = on; }} />
         Allow glyphs needed to connect the path</label>
     </Panel>

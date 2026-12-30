@@ -214,7 +214,7 @@ test("save file: old save gets empty Daevanion presets", () => {
 });
 
 test("save file: malformed Daevanion presets dropped", () => {
-  const good = { name: "PvE", className: "Templar", points: { Ariel: 36 }, mode: "board", order: ["HP|false"], mins: {}, require: [], avoid: [], connect: false };
+  const good = { name: "PvE", className: "Templar", points: { Ariel: 36 }, mode: "board", order: { Ariel: ["HP|false"] }, mins: {}, require: [], avoid: [], connect: false };
   assert.deepEqual(normalize({ ...defaultData(), daevanionPresets: [good, { name: "" }, "x"] }).daevanionPresets, [good]);
   assert.deepEqual(normalize({ ...defaultData(), daevanionPresets: "junk" }).daevanionPresets, []);
 });

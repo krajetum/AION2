@@ -248,7 +248,8 @@ test("optimize: fast at 570 points (the 4-board pool, everything ticked, nothing
 // ---- presets ----
 const PRESET: DaevanionPreset = {
   name: "PvE crit", className: "Templar", points: { "Nezekan+Zikel+Vaizel+Triniel": 120, Ariel: 36 }, mode: "pool",
-  order: ["Critical Hit|false", "Attack Bonus|false"], mins: { "Combat Speed|true": 2 },
+  order: { "Nezekan+Zikel+Vaizel+Triniel": ["Critical Hit|false", "Attack Bonus|false"], Ariel: ["Attack Bonus|false"] },
+  mins: { "Nezekan+Zikel+Vaizel+Triniel": { "Combat Speed|true": 2 } },
   require: [{ board: "Nezekan", row: 3, col: 3 }], avoid: [{ board: "Ariel", row: 1, col: 3 }], connect: true,
 };
 
@@ -256,8 +257,9 @@ test("presets: round trip through cleanPresets; malformed entries dropped", () =
   assert.deepEqual(cleanPresets(JSON.parse(JSON.stringify([PRESET]))), [PRESET]);
   assert.deepEqual(cleanPresets(undefined), []);
   assert.deepEqual(cleanPresets([{ name: "" , className: "Templar" }, { name: "x" }, 7, null]), []);
-  const loose = cleanPresets([{ ...PRESET, mode: "weird", points: { a: -3, b: "x", c: 10.7 }, mins: { k: 0, j: 3 }, require: [{ board: "N", row: "1" }], connect: 1 }])[0];
-  assert.deepEqual([loose.mode, loose.points, loose.mins, loose.require, loose.connect], ["pool", { c: 10 }, { j: 3 }, [], false]);
+  const loose = cleanPresets([{ ...PRESET, mode: "weird", points: { a: -3, b: "x", c: 10.7 }, order: { a: ["x", 3], b: "y" }, mins: { a: { k: 0, j: 3 }, b: 4 },
+    require: [{ board: "N", row: "1" }], connect: 1 }])[0];
+  assert.deepEqual([loose.mode, loose.points, loose.order, loose.mins, loose.require, loose.connect], ["pool", { c: 10 }, { a: ["x"] }, { a: { j: 3 } }, [], false]);
 });
 
 test("presets: presetsFor filters by class (any case), by name", () => {
@@ -271,4 +273,15 @@ test("presets: fitPreset drops marks on glyphs the boards don't have", () => {
   assert.equal(dropped, 2);
   assert.deepEqual(preset.require, PRESET.require);
   assert.deepEqual(preset.avoid, PRESET.avoid);
+});
+
+test("optimize: marks on boards it isn't given are ignored, not reported", () => {
+  const b = [tiny("T", ["Sab"])];
+  const r = run(b, 2, { require: [{ board: "Other", row: 1, col: 1 }], avoid: [{ board: "Other", row: 1, col: 1 }] });
+  assert.deepEqual(r.unmet, []);
+  assert.equal(r.spent, 2);
+});
+
+test("optimize: points that aren't a number are 0", () => {
+  assert.equal(run([tiny("T", ["Sab"])], Number.NaN).spent, 0);
 });

@@ -161,4 +161,5 @@ test("Daevanion board: an unknown grade or a missing place is skipped and counte
   assert.equal(b.unknown, 2);
   assert.deepEqual(b.nodes![1].effects.map((e) => e.name), ["Attack Bonus", "Block"]); // one desc holding two lines is split
   assert.equal(parseNode({ type: "None" }), null);
+  assert.equal(parseNode({ nodeId: 6, row: 1, col: 1, grade: "constructor", type: "Stat", effectList: [], open: 0 }), null); // only the grades' own names
 });

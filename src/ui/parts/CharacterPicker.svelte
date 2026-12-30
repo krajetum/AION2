@@ -26,17 +26,18 @@
     try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch { /* not kept */ }
     onopen(c);
   }
-  async function find(n: string, serverId: number, why: string) {
+  async function find(n: string, serverId: number, auto = false) {
     busy = true; error = "";
     try {
       const c = pickFound(await searchPlayers(n, serverId), n, serverId);
-      if (c) open(c); else error = `${n} not found on the official search${why}`;
+      if (auto && current) return; // the player picked another while the search ran
+      if (c) open(c); else error = `${n} not found on the official search`;
     } catch (e) { error = e instanceof Error ? e.message : String(e); }
     finally { busy = false; }
   }
   // The character played in game, once, while nothing was picked.
   let asked = false;
-  $effect(() => { if (me && !current && !asked) { asked = true; void find(me.name, me.serverId, ""); } });
+  $effect(() => { if (me && !current && !asked) { asked = true; void find(me.name, me.serverId, true); } });
 
   const label = (c: Found) => `${c.name} · ${c.serverName}`;
   const chosen = $derived(current ? mine.findIndex((c) => sameCharacter(c, current!)) : -1);
@@ -49,7 +50,7 @@
       {#each mine as c, i (c.characterId + c.serverId)}<NativeSelectOption value={i}>{label(c)}{me && c.name.toLowerCase() === me.name.toLowerCase() && c.serverId === me.serverId ? " (in game)" : ""}</NativeSelectOption>{/each}
     </NativeSelect>
   {/if}
-  <form class="flex flex-wrap items-center gap-2" onsubmit={(e) => { e.preventDefault(); if (name.trim()) void find(name.trim(), serverShown, ""); }}>
+  <form class="flex flex-wrap items-center gap-2" onsubmit={(e) => { e.preventDefault(); if (name.trim()) void find(name.trim(), serverShown); }}>
     <Input class="h-8 w-40" placeholder="Other character" aria-label="Character name" bind:value={name} />
     <NativeSelect aria-label="Server" value={serverShown} onchange={(e) => { server = Number(e.currentTarget.value); }}>
       {#each servers as s (s.id)}<NativeSelectOption value={s.id}>{s.name}</NativeSelectOption>{/each}

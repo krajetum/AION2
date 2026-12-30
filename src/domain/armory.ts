@@ -105,7 +105,7 @@ export function parseNode(x: any): BoardNode | null {
   const kind = NODE_KIND[str(x?.type)];
   const row = num(x?.row), col = num(x?.col);
   if (!kind || row == null || col == null) return null;
-  const grade: NodeGrade | null = kind === "start" ? "Start" : (x.grade in GRADE_COST && x.grade !== "Start" ? x.grade : null);
+  const grade: NodeGrade | null = kind === "start" ? "Start" : (typeof x.grade === "string" && Object.hasOwn(GRADE_COST, x.grade) && x.grade !== "Start" ? x.grade : null);
   if (!grade) return null;
   const effects = (Array.isArray(x.effectList) ? x.effectList : []).flatMap((e: any) => str(e?.desc).split(/[;\n]/))
     .map((d: string) => parseStatLine(d)).filter((l: StatLine | null): l is StatLine => !!l);
