@@ -65,6 +65,27 @@ export async function onBossTiles(fn: (t: BossTile[]) => void): Promise<() => vo
   if (now) fn(now);
   return listen<BossTile[]>("boss-tiles", (e) => fn(e.payload));
 }
+/** The Daevanion guide over the game (Plan › Daevanion optimizer's "Show in game"): the shown board's squares, or null = off and
+ *  closed. Browser: kept in localStorage for a `#dvguide` preview in another tab. */
+const GUIDE_DEMO = "aion2-dvguide-demo";
+export function dvGuide(guide: import("../domain/daevanion.ts").DvGuide | null): Promise<void> {
+  if (isTauri()) return invoke<void>("dv_guide", { guide });
+  try { if (guide) localStorage.setItem(GUIDE_DEMO, JSON.stringify(guide)); else localStorage.removeItem(GUIDE_DEMO); } catch { /* no preview */ }
+  return Promise.resolve();
+}
+/** The guide window: the squares kept now (it may be made after they were sent), then each change. */
+export async function onDvGuide(fn: (g: import("../domain/daevanion.ts").DvGuide | null) => void): Promise<() => void> {
+  if (!isTauri()) {
+    const read = () => { try { const t = localStorage.getItem(GUIDE_DEMO); fn(t ? JSON.parse(t) : null); } catch { fn(null); } };
+    read();
+    const on = (e: StorageEvent) => { if (e.key === GUIDE_DEMO) read(); };
+    addEventListener("storage", on);
+    return () => removeEventListener("storage", on);
+  }
+  const now = await invoke<import("../domain/daevanion.ts").DvGuide | null>("dv_guide_state");
+  if (now) fn(now);
+  return listen<import("../domain/daevanion.ts").DvGuide>("dv-guide", (e) => fn(e.payload));
+}
 /** The switch turned from another window (the HUD panel): the main window saves it. */
 export const onBossOverlay = (fn: (on: boolean) => void) => (isTauri() ? listen<boolean>("boss-overlay", (e) => fn(e.payload)) : Promise.resolve(() => {}));
 /** The skill cooldowns overlay on or off (desktop only). */
