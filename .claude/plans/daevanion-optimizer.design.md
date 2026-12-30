@@ -251,7 +251,7 @@ export function renamePreset(data: AppData, className: string, from: string, to:
 - [x] **T4.1** Tabs + sidebar entries + page switch + icons (empty pages) — files: `src/ui/state.svelte.ts` (`Tab`, `TABS`, `GROUPS`), `src/ui/format.ts` (`PAGE: Record<Tab, …>`), `src/ui/icons.ts` (`ICON`), `src/ui/App.svelte` (page switch; `badge()` returns "" for both, not the cadence count), `src/ui/parts/Palette.svelte` if it lists pages — proves: `npx tsc --noEmit` + `npm run check`, browser check that both entries appear under Plan with no "0/0" badge and open from the palette.
 - [x] **T4.2** `CharacterPicker.svelte` + localStorage list, and `CharacterSheet.load({ gear })` — files: `src/ui/parts/CharacterPicker.svelte`, `src/ui/parts/sheet.svelte.ts` — proves: browser check (Demo Alt from the meter demo, a typed name added to the list).
 - [x] **T4.3** `DaevanionGrid.svelte` + `EffectList.svelte` — files: `src/ui/parts/…` — proves: browser check on Demo Alt boards.
-- [ ] **T4.4** `Daevanion.svelte` wiring (inputs, results, marks, presets through `app/daevanion.ts`) — files: `src/ui/pages/Daevanion.svelte` — proves: the browser checks above, `npm run check`.
+- [x] **T4.4** `Daevanion.svelte` wiring (inputs, results, marks, presets through `app/daevanion.ts`) — files: `src/ui/pages/Daevanion.svelte` — proves: the browser checks above, `npm run check`.
 
 ### F5. Plan › Gear optimizer page
 **Interfaces**
@@ -281,6 +281,8 @@ export function keepFor(c: Found | null, me: { name: string; serverId: number } 
 
 ## Build changes
 - 2026-12-30, F4/F5 UI checks: the app's browser pane runs on the player's PC and can't open the workspace's `npm run dev`, so the UI checks run in headless Chrome in the workspace (Chrome DevTools Protocol script, screenshots), on the same `npm run dev` page; nothing in the app changes.
+
+- 2026-12-30, T4.4: the effects order is kept per pool on the page (`orders[poolKey]`), since Ariel / Azphel / Marchutan have other effects than the shared pool; a preset's flat `order` is every pool's order joined, and loading splits it back by each pool's effects. Grade colours became tokens in `app.css` (`--grade-*`), as `design.test.ts` asks.
 
 ## Plan changes
 Review (2026-12-30), design only: effects keyed by name + %; a minimum counts as ticked; Require may cross unticked connectors; flatter rank weights; worst-case timing test with CI headroom; boards-only sheet load; T4.1 file list completed; demo board name fixed.
