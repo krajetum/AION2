@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseBoard, type BoardNode } from "./armory.ts";
-import { cleanPresets, defaultClass, loadBundled, tensOf, effectKey, effectsOf, fitPreset, nodeValue, optimize, presetsFor, type DaevanionPreset, POOLS, poolKey, poolOf, rankWeight, typicalOf, type OptBoard, type OptInput, type OptResult, looseOwned } from "./daevanion.ts";
+import { cleanPresets, defaultClass, loadBundled, tensOf, effectKey, effectsOf, fitPreset, nodeValue, optimize, presetsFor, type DaevanionPreset, POOLS, poolKey, poolOf, rankWeight, typicalOf, type OptBoard, type OptInput, type OptResult, looseOwned, glyphIcon } from "./daevanion.ts";
 
 // The official answers of a Templar's 7 boards, read 2026-12-30.
 const FIXTURE = JSON.parse(readFileSync(new URL("./daevanion.fixture.json", import.meta.url), "utf8")) as { boards: { name: string; answer: unknown }[] };
@@ -396,4 +396,16 @@ test("presets keep owned marks; old presets get none", () => {
   assert.deepEqual(cleanPresets([old])[0].owned, []);
   const { preset, dropped } = fitPreset({ ...withOwned, require: [], avoid: [], owned: [...withOwned.owned, { board: "Nezekan", row: 1, col: 1 }] }, BOARDS);
   assert.deepEqual([preset.owned, dropped], [withOwned.owned, 1]);
+});
+
+test("glyphIcon: grades, owned, start per class", () => {
+  const B = "https://assets.playnccdn.com/static-aion2/characters/img/daevanion/board_icon_";
+  const n = (grade: BoardNode["grade"], open = false) => ({ ...tiny("T", ["a"]).nodes[0], grade, kind: grade === "Start" ? "start" as const : "stat" as const, open });
+  assert.equal(glyphIcon(n("Common"), "Templar"), B + "common.png");
+  assert.equal(glyphIcon(n("Unique", true), "Templar"), B + "unique_open.png");
+  assert.equal(glyphIcon(n("Start"), "Templar"), B + "start_templar.png");
+  assert.equal(glyphIcon(n("Start"), "Spiritmaster"), B + "start_elementalist.png");
+  assert.equal(glyphIcon(n("Start"), "brawler"), B + "start_fighter.png");
+  assert.equal(glyphIcon(n("Start"), "Fighter"), B + "start_fighter.png");
+  assert.equal(glyphIcon(n("Start"), "Painter"), null);
 });
