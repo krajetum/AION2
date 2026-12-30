@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeShare, activeText, advancedStats, clock, combatText, hpText, fileSize, hpLeft, odyleFor, short, viewRows, type Fight, type MeterUpdate, type PlayerRow } from "./meter.ts";
+import { activeShare, activeText, advancedStats, clock, combatText, cpText, headText, hpLine, odyleText, hpText, fileSize, hpLeft, odyleFor, short, viewRows, type Fight, type MeterUpdate, type PlayerRow } from "./meter.ts";
 
 test("Odyle energy only for the character it belongs to", () => {
   const u = { odyle: { basic: 30, charged: 840, owner: "Naicha" } } as MeterUpdate;
@@ -93,4 +93,31 @@ test("combatText", () => {
   assert.equal(combatText(true), "In combat");
   assert.equal(combatText(false), "Out of combat");
   assert.equal(combatText(undefined), "Out of combat");
+});
+
+test("hpLine (big HP short)", () => {
+  const t = (currentHp: number, maxHp: number, damageDealt = 0, name = "Melee Training Dummy") => ({ name, isBoss: false, maxHp, currentHp, damageDealt });
+  assert.deepEqual(hpLine(t(25_893, 119_700)), { left: 25_893 / 119_700, text: "25,893 / 119,700", pct: "21.6%" });
+  assert.deepEqual(hpLine(t(-1, 119_700, 19_700))?.text, "100,000 / 119,700"); // no current HP: max − damage dealt, as hpLeft
+  assert.equal(hpLine(t(38_200_000, 40_000_000))?.text, "38.20M / 40.00M");
+  assert.equal(hpLine(t(119_700, 119_700))?.pct, "100%");
+  assert.equal(hpLine(t(0, 0)), null);
+});
+
+test("cpText", () => {
+  assert.equal(cpText(265_800), "265.8K");
+  assert.equal(cpText(0), null);
+});
+
+test("odyleText", () => {
+  assert.equal(odyleText({ basic: 60, charged: 785, owner: "X" }), "60 (+785)");
+  assert.equal(odyleText(null), null);
+});
+
+test("headText: status while not connected", () => {
+  const u = (status: string, fighting?: boolean) => ({ status, fighting } as unknown as MeterUpdate);
+  assert.equal(headText(u("waiting-game", true)), "Waiting for the game");
+  assert.equal(headText(u("connected", true)), "In combat");
+  assert.equal(headText(u("connected")), "Out of combat");
+  assert.equal(headText(undefined), "Out of combat");
 });

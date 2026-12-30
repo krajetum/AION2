@@ -94,7 +94,7 @@ rows = `.bar-row` (app.css: `--p`, `--cls`, `.heal` / `.taken`) + the overlay's 
 - layout, lock, views → browser check of `index.html#overlay` with the demo fight (lock toggles, drag attribute gone, kept after reload)
 
 **Tasks**
-- [ ] **T2.1** `hpLine`, `cpText`, `odyleText`, `headText` (tests first) — files: `src/domain/meter.ts`, `meter.test.ts` — proves: the three tests
+- [x] **T2.1** `hpLine`, `cpText`, `odyleText`, `headText` (tests first) — files: `src/domain/meter.ts`, `meter.test.ts` — proves: the three tests
 - [ ] **T2.2** `parts/TargetBlock.svelte` (styles in the component; red bar = `--destructive` mixed, the HP width animated) — files: `src/ui/parts/TargetBlock.svelte` — proves: svelte-check
 - [ ] **T2.3** `Overlay.svelte` on `TargetBlock` + `.bar-row` rows + lock (localStorage); only the DPS overlay's own rules (`.ov-rows*`, `.ov-view`, `.hpline`, `.bar.hp`) leave `style.css` (`.ov-head` stays: `EventsOverlay.svelte` uses it; `@property --p`, `body.overlay`, `.cls-icon` stay global); component styles on `--fs-*` and colour tokens (`design.test.ts`) — files: `src/ui/Overlay.svelte`, `src/style.css` — proves: browser check `#overlay`
 
