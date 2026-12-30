@@ -169,7 +169,7 @@ export function optimize(input: OptInput): OptResult;
 - SHALL finish within 200 ms → "fast at 570 points" (4-board pool, everything ticked, every `open` cleared = worst case; asserts < 600 ms for CI headroom and logs the time; the 200 ms target is checked in the browser pane).
 
 **Tasks**
-- [ ] **T2.1** `POOLS` / `poolOf` / `poolKey`, `effectKey`, `effectsOf`, `typicalOf`, `rankWeight`, `nodeValue` — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: "effects list from the fixture", "higher priority wins at equal cost".
+- [x] **T2.1** `POOLS` / `poolOf` / `poolKey`, `effectKey`, `effectsOf`, `typicalOf`, `rankWeight`, `nodeValue` — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: "effects list from the fixture", "higher priority wins at equal cost".
 - [ ] **T2.2** `optimize` phases (a)-(c) with Dijkstra and click order — files: same — proves: connected, budget, owned, Avoid, connect, Require, minimums, split, cheap-per-point tests.
 - [ ] **T2.3** Improvement pass + BFS renumbering + timing — files: same — proves: "fast at 570 points"; all T2.2 tests still pass.
 
