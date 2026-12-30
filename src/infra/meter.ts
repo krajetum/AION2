@@ -25,7 +25,7 @@ export function onMeter(fn: (u: MeterUpdate) => void): () => void {
     if (isTauri()) {
       listen<MeterUpdate>("meter-update", (e) => emit(e.payload))
         .then(() => invoke<MeterUpdate>("meter_start"))
-        .then(emit)
+        .then((u) => { if (!last) emit(u); }) // an event already in is newer (and carries "fighting", which meter_start's answer lacks)
         .catch((e) => console.error("DPS meter failed to start", e));
     } else startDemo();
   }
@@ -271,7 +271,7 @@ function demoUpdate(): MeterUpdate {
     paused: demo.paused, partyOnly: demo.partyOnly, view: demo.view, demo: true, cooldowns: demoCooldowns(Date.now()), buffTimers: demoBuffs(Date.now()),
     bosses: DEMO_BOSSES, odyle: { basic: 30, charged: 840, owner: "Demo Alt" }, fighting: !demo.paused,
     // The amounts after the shop of 2026-10-27 12:47.
-    wallet: { owner: "Main", values: { "930100031": 5_061_092, "930100001": 0, "930100003": 225_824, "930100017": 35_085, "930100011": 235, "930100019": 10_620 }, atMs: DEMO_SEEN - 5 * 60_000,
+    wallet: { owner: "Demo Alt", values: { "930100031": 5_061_092, "930100001": 0, "930100003": 225_824, "930100017": 35_085, "930100011": 235, "930100019": 10_620 }, atMs: DEMO_SEEN - 5 * 60_000,
       apGains: [{ amount: 1_200, mapId: 20, atMs: DEMO_SEEN - 50 * 60_000 }, { amount: 35, mapId: 20, atMs: DEMO_SEEN - 40 * 60_000 }, { amount: 800, mapId: 1110, atMs: DEMO_SEEN - 30 * 60_000 }] },
     profile: { name: "Demo Alt", serverId: 1304, job: "Gladiator", level: 45, gearScore: 2040, combatPower: 51_000 },
     // The battlefield first, then the arena match: the log keeps both.

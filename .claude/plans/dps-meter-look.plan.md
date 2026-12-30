@@ -1,6 +1,6 @@
 # DPS meter: a new look for the overlay and the page
 
-Status: designed · Type: change · Planned: 2026-12-30 · Design: dps-meter-look.design.md
+Status: built · Type: change · Planned: 2026-12-30 · Design: dps-meter-look.design.md
 
 ## Problem
 The player likes the look of another meter's overlay (two screenshots, 2026-12-30: "In combat", the fight's time, Odyle energy, a lock;
@@ -27,7 +27,7 @@ overlay and on the DPS Meter page.
 ## Features to implement
 Ordered: implement top to bottom.
 
-- [ ] **F1. "In combat" in the meter's update** (S)
+- [x] **F1. "In combat" in the meter's update** (S)
   - Acceptance (EARS):
     - THE meter update SHALL carry `fighting` = you dealt or took damage within the DPS idle seconds (the same value as `Auto.fighting`)
     - WHILE the meter has no capture or no game THE update SHALL say not fighting
@@ -37,7 +37,7 @@ Ordered: implement top to bottom.
   - Tests: `cargo build`; a `meter.test.ts` case for the text helper (F2); browser check of the demo
   - Depends on: none
 
-- [ ] **F2. The overlay's new look** (M)
+- [x] **F2. The overlay's new look** (M)
   - Acceptance (EARS):
     - THE overlay header SHALL show "In combat" (red mark) or "Out of combat", the fight's time, Odyle energy as "basic (+charged)" when known, a lock button, Reset and Hide
     - WHILE a target is known THE overlay SHALL show its row: the name over a red bar as wide as its HP left, "current / max" and the % left (one decimal; the app's number format, "119,700")
@@ -48,7 +48,7 @@ Ordered: implement top to bottom.
   - Tests: `src/domain/meter.test.ts` "hpLine / cpText / odyleText"; browser check of `#overlay` with the demo fight
   - Depends on: F1
 
-- [ ] **F3. The page's target block and CP** (S)
+- [x] **F3. The page's target block and CP** (S)
   - Acceptance (EARS):
     - THE DPS Meter page SHALL show the same target block on top (in combat, time, the red HP bar with name, current / max and %)
     - THE page's table SHALL show the CP next to each name when the game sent one

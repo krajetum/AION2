@@ -274,8 +274,6 @@ body.overlay .status { display: none; }
 .sheet.season .of { color: var(--faint); }
 .est { color: var(--warn-ink); margin-right: 2px; cursor: help; }
 
-.cls-icon { display: inline-block; width: 22px; height: 23px; margin-right: 8px; vertical-align: middle; object-fit: contain; }
-.cls-icon.none { width: 22px; }
 
 
 /* ---------- event overlay ---------- */

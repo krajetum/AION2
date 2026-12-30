@@ -1,6 +1,6 @@
 # DPS meter: a new look for the overlay and the page: design
 
-Status: building · Plan: dps-meter-look.plan.md · Designed: 2026-12-30
+Status: built · Plan: dps-meter-look.plan.md · Designed: 2026-12-30
 
 ## Overview
 The meter loop already knows "you dealt or took damage recently" (`Auto.fighting`); it goes into the emitted update as `fighting`.
@@ -113,6 +113,8 @@ rows = `.bar-row` (app.css: `--p`, `--cls`, `.heal` / `.taken`) + the overlay's 
 
 ## Build changes
 - 2026-12-30 · T2.2: `TargetBlock` also takes `fighting` (the red "In combat" colour; `head` stays the text, which can be a status or "Ended …").
+
+- 2026-12-30 · code review: one `data-tauri-drag-region="deep"` on the block (Tauri 2.12.4's drag.js: icons drag too, buttons still click) instead of one per part; the header's text ellipsises and Odyle hides under 320 px so the buttons stay on screen; fixed-width number columns so totals line up; class colours only in the damage view; `--card` for the backgrounds; `.cls-icon` (no user left) removed from style.css; the demo wallet owned by "Demo Alt" too; `meter_start`'s answer no longer overwrites a newer event.
 
 ## Review (2026-12-30, subagent)
 Fixed in this file: `.ov-head` kept (shared with the events overlay); a `drag` prop for the lock; `fighting` false while not connected and 15 s with idle 0, with Rust tests; `odyleFor` (the played character's Odyle); F3's real removals; the status text kept in the header; "Ended" for a past fight; CP icon, short HP over a million, a narrow-width rule; `hpLine` on `hpLeft`; `.bar-row` reused; demo `fighting: !paused`.

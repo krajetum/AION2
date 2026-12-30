@@ -13,7 +13,7 @@
   import StatTile from "$lib/components/app/StatTile.svelte";
   import UnderlineTabs from "$lib/components/app/UnderlineTabs.svelte";
   import FightChart from "$lib/components/charts/FightChart.svelte";
-  import { activeText, clock, cpText, displayName, headText, hpLeft, odyleFor, short, STATUS_TEXT, TARGET_MODES, viewRows, VIEWS, type MeterUpdate, type MeterView, classColor, skillIconUrl } from "../../domain/meter.ts";
+  import { activeText, clock, cpText, displayName, headText, hpLeft, hpLine, odyleFor, short, STATUS_TEXT, TARGET_MODES, viewRows, VIEWS, type MeterUpdate, type MeterView, classColor, skillIconUrl } from "../../domain/meter.ts";
   import { trackSeries } from "../../domain/timeline.ts";
   import Gem from "@lucide/svelte/icons/gem";
   import TargetBlock from "../parts/TargetBlock.svelte";
@@ -138,7 +138,7 @@
         <StatTile label="Party DPS" tone="dps" active={view === "damage"} value={short(totals.damage / secs)} sub="{short(totals.damage)} damage" />
         <StatTile label="Party HPS" tone="hps" active={view === "healing"} value={short(totals.heal / secs)} sub="{short(totals.heal)} healed" />
         <StatTile label="Taken DPS" tone="taken" active={view === "taken"} value={short(totals.taken / secs)} sub="{short(totals.taken)} taken" />
-        <StatTile label={left != null ? "Boss HP" : "Deaths"} value={left != null ? `${Math.round(left * 100)}%` : String(totals.deaths)}
+        <StatTile label={left != null ? "Boss HP" : "Deaths"} value={left != null ? hpLine(t)?.pct ?? `${Math.round(left * 100)}%` : String(totals.deaths)}
           sub={left != null ? `of ${short(t.maxHp)} HP · ${totals.deaths} deaths` : ""} />
       </div>
     </Card.Root>
@@ -153,7 +153,7 @@
         <Table.Head class="w-8"></Table.Head><Table.Head class="text-muted-foreground">Player</Table.Head>
         <Table.Head class="text-right text-muted-foreground">{COLS[view][1]}</Table.Head><Table.Head class="text-right text-muted-foreground">{COLS[view][0]}</Table.Head>
         <Table.Head class="text-right text-muted-foreground">{view === "taken" ? "Hits" : "Share"}</Table.Head>{#if active}<Table.Head class="text-right" title="How much of the fight the player spent hitting the boss (a gap of more than 2 s between hits is time not hitting)">Active</Table.Head>{/if}</Table.Row></Table.Header>
-      <Table.Body>{#each rows as { row: r, value, perSec, share } (r.id)}{@const expandable = view !== "taken"}
+      <Table.Body>{#each rows as { row: r, value, perSec, share } (r.id)}{@const expandable = view !== "taken"}{@const cp = cpText(r.combatPower)}
         <Table.Row class="bar-row border-0 {view === 'healing' ? 'heal' : view === 'taken' ? 'taken' : ''} {expandable ? 'cursor-pointer' : ''}"
           style="--p: {Math.min(1, share / 100)}; {classColor(r.job) && view === 'damage' ? `--cls: ${classColor(r.job)}` : ''}"
           tabindex={expandable ? 0 : undefined} aria-expanded={expandable ? open.has(r.id) : undefined} onclick={() => expandable && toggle(r.id)}>
@@ -161,7 +161,7 @@
           <Table.Cell><span class="flex items-center gap-2">{#if classIcon(r.job)}<img class="size-5 object-contain" src={classIcon(r.job)} alt={r.job} title={r.job}>{:else}<span class="size-5" aria-hidden="true"></span>{/if}
             <span class="font-medium {r.isYou ? 'text-primary' : ''} {!r.name ? 'font-normal text-muted-foreground' : ''}">{displayName(r)}</span>
             {#if r.inParty && !r.isYou && !u.partyOnly}<span class="text-xs text-muted-foreground">party</span>{/if}
-            {#if cpText(r.combatPower)}<span class="inline-flex items-center gap-0.5 text-xs text-chart-2" title="Combat power"><Gem class="size-3" aria-hidden="true" />{cpText(r.combatPower)}</span>{/if}</span></Table.Cell>
+            {#if cp}<span class="inline-flex items-center gap-0.5 text-xs text-chart-2" title="Combat power"><Gem class="size-3" aria-hidden="true" />{cp}</span>{/if}</span></Table.Cell>
           <Table.Cell class="text-right tabular-nums">{short(value)}</Table.Cell>
           <Table.Cell class="text-right font-semibold tabular-nums">{short(perSec)}</Table.Cell>
           <Table.Cell class="text-right tabular-nums">{view === "taken" ? r.hitsTaken : share.toFixed(1) + "%"}</Table.Cell>{#if active}<Table.Cell class="text-right">{activeText(r, f.battleTimeMs)}</Table.Cell>{/if}</Table.Row>
