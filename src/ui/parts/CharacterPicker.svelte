@@ -19,7 +19,7 @@
     ? { name: ui.meter.profile.name, serverId: ui.meter.profile.serverId } : null);
   let name = $state(""), server = $state(0), busy = $state(false), error = $state("");
   const servers = $derived(serversIn(regionOf(me?.serverId ?? current?.serverId ?? 0) || "eu"));
-  $effect(() => { if (!server && servers.length) server = me?.serverId ?? current?.serverId ?? servers[0].id; });
+  const serverShown = $derived(server || me?.serverId || current?.serverId || servers[0]?.id || 0); // the player's pick, else theirs
 
   function open(c: Found) {
     mine = pushRecent(mine, c);
@@ -49,9 +49,9 @@
       {#each mine as c, i (c.characterId + c.serverId)}<NativeSelectOption value={i}>{label(c)}{me && c.name.toLowerCase() === me.name.toLowerCase() && c.serverId === me.serverId ? " (in game)" : ""}</NativeSelectOption>{/each}
     </NativeSelect>
   {/if}
-  <form class="flex flex-wrap items-center gap-2" onsubmit={(e) => { e.preventDefault(); if (name.trim()) void find(name.trim(), server, ""); }}>
+  <form class="flex flex-wrap items-center gap-2" onsubmit={(e) => { e.preventDefault(); if (name.trim()) void find(name.trim(), serverShown, ""); }}>
     <Input class="h-8 w-40" placeholder="Other character" aria-label="Character name" bind:value={name} />
-    <NativeSelect aria-label="Server" value={server} onchange={(e) => { server = Number(e.currentTarget.value); }}>
+    <NativeSelect aria-label="Server" value={serverShown} onchange={(e) => { server = Number(e.currentTarget.value); }}>
       {#each servers as s (s.id)}<NativeSelectOption value={s.id}>{s.name}</NativeSelectOption>{/each}
     </NativeSelect>
     <Button size="sm" variant="outline" type="submit" disabled={busy || !name.trim()}>{busy ? "Looking…" : "Open"}</Button>
