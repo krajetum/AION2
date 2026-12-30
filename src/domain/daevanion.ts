@@ -405,3 +405,14 @@ export function defaultClass(job: string | null | undefined, stored: string | nu
   };
   return find(job) ?? find(stored) ?? classes[0] ?? null;
 }
+
+/** The official site's glyph pictures (2026-12-30: the detail endpoint's `icon`, "…_Sprite.png", is a file that doesn't exist). */
+const GLYPH_BASE = "https://assets.playnccdn.com/static-aion2/characters/img/daevanion/board_icon_";
+const START_SLUG: Record<string, string> = { gladiator: "gladiator", templar: "templar", ranger: "ranger", assassin: "assassin",
+  spiritmaster: "elementalist", sorcerer: "sorcerer", cleric: "cleric", chanter: "chanter", brawler: "fighter", fighter: "fighter" };
+
+/** A glyph's picture: its grade (`_open` when owned), the start in the class's own; null = no picture known (the grid shows ★). */
+export function glyphIcon(n: Pick<BoardNode, "grade" | "kind" | "open">, className: string): string | null {
+  if (n.kind === "start") { const s = START_SLUG[className.trim().toLowerCase()]; return s ? `${GLYPH_BASE}start_${s}.png` : null; }
+  return `${GLYPH_BASE}${n.grade.toLowerCase()}${n.open ? "_open" : ""}.png`;
+}

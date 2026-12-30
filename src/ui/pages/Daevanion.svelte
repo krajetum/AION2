@@ -216,7 +216,7 @@
         <ToggleGroup.Item value="require">Require</ToggleGroup.Item><ToggleGroup.Item value="avoid">Avoid</ToggleGroup.Item><ToggleGroup.Item value="owned">Owned</ToggleGroup.Item><ToggleGroup.Item value="clear">Clear</ToggleGroup.Item>
       </ToggleGroup.Root>
         <Button size="xs" variant="outline" disabled={!marks.require.length && !marks.avoid.length && !marks.owned.length} onclick={() => { marks = { require: [], avoid: [], owned: [] }; }}>Reset marks</Button>{/snippet}
-      <DaevanionGrid {board} steps={result.steps} {marks} onmark={mark} />
+      <DaevanionGrid {board} className={cls} steps={result.steps} {marks} onmark={mark} />
       <p class="mt-2 text-xs text-muted-foreground">Numbers = the order to click them in the game; the pulsing one is next. A click on a glyph marks it as {markMode === "clear" ? "nothing" : markMode === "require" ? "required" : markMode === "owned" ? "already opened (owned)" : "avoided"}.</p>
     </Panel>
 

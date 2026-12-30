@@ -1,12 +1,12 @@
 <script lang="ts">
   // One Daevanion board on its grid (Plan › Daevanion optimizer): holes stay empty, the border is the grade's colour
   // (grey 1 point, green 2, blue 3, orange 4), owned glyphs in full colour with a tick, the suggested ones numbered in
-  // click order with the next one highlighted, Require / Avoid marks; a click marks or clears in the mode picked.
+  // click order with the next one highlighted; pictures = the official site's (`glyphIcon`), Require / Avoid marks; a click marks or clears in the mode picked.
   import type { BoardNode } from "../../domain/armory.ts";
-  import type { NodeRef, OptBoard, Step } from "../../domain/daevanion.ts";
+  import { glyphIcon, type NodeRef, type OptBoard, type Step } from "../../domain/daevanion.ts";
 
-  let { board, steps, marks, onmark }: {
-    board: OptBoard; steps: Step[]; marks: { require: NodeRef[]; avoid: NodeRef[]; owned?: NodeRef[] }; onmark: (r: NodeRef) => void;
+  let { board, className, steps, marks, onmark }: {
+    board: OptBoard; className: string; steps: Step[]; marks: { require: NodeRef[]; avoid: NodeRef[]; owned?: NodeRef[] }; onmark: (r: NodeRef) => void;
   } = $props();
 
   const rows = $derived(board.nodes.map((n) => n.row)), cols = $derived(board.nodes.map((n) => n.col));
@@ -27,11 +27,12 @@
   {#each board.nodes as n (key(n.row, n.col))}
     {@const k = key(n.row, n.col)}
     {@const s = step.get(k)}
+    {@const icon = glyphIcon(n, className)}
     <button type="button" data-slot="dv-node" class="dv-node" class:owned={n.open || n.kind === "start"} class:pick={s} class:next={s === 1}
       class:req={req.has(k)} class:avoid={avoid.has(k)} class:hand={hand.has(k)} style="grid-row: {n.row - r0 + 1}; grid-column: {n.col - c0 + 1}; --g: {GRADE[n.grade]}"
       title={tip(n)} aria-label={tip(n).replaceAll("\n", ", ")} disabled={n.kind === "start"}
       onclick={() => onmark({ board: board.name, row: n.row, col: n.col })}>
-      {#if n.icon}<img src={n.icon} alt="" />{:else}<span class="dv-short">{n.kind === "start" ? "★" : short(n)}</span>{/if}
+      {#if icon}<img src={icon} alt="" />{:else}<span class="dv-short">{n.kind === "start" ? "★" : short(n)}</span>{/if}
       {#if s}<span class="dv-n">{s}</span>{/if}
       {#if n.open}<span class="dv-tick">✓</span>{/if}
       {#if avoid.has(k)}<span class="dv-x">✕</span>{/if}
