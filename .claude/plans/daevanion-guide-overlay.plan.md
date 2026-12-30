@@ -1,6 +1,6 @@
 # Daevanion optimizer: the guide over the game ("Show in game")
 
-Status: designed · Type: feature · Planned: 2026-12-30 · Design: daevanion-guide-overlay.design.md
+Status: built · Type: feature · Planned: 2026-12-30 · Design: daevanion-guide-overlay.design.md
 
 ## Problem
 The player wants NotMeter's "Show in game": the optimizer's yellow numbered squares (the suggested glyphs in click order, the
@@ -27,7 +27,7 @@ Deferred twice (`daevanion-optimizer.plan.md` D1, `daevanion-no-character.plan.m
 ## Features to implement
 Ordered: implement top to bottom.
 
-- [ ] **F1. The guide window** (M)
+- [x] **F1. The guide window** (M)
   - Acceptance (EARS):
     - WHEN "Show in game" is on THE app SHALL show an always-on-top transparent window drawing, for the board shown in the optimizer, a yellow square with its number on each suggested glyph, at its place on the board's grid (holes and unsuggested glyphs empty, no background)
     - THE window SHALL have a thin, faint border; every click inside it SHALL go through to the game
@@ -40,7 +40,7 @@ Ordered: implement top to bottom.
   - Tests: `daevanion.test.ts` "guideSquares: steps on the board's grid, numbers, holes empty"; `cargo build` + Rust test for the per-board place key; browser check of `#dvguide` with a demo plan
   - Depends on: none
 
-- [ ] **F2. "Show in game" on the optimizer** (S)
+- [x] **F2. "Show in game" on the optimizer** (S)
   - Acceptance (EARS):
     - THE Daevanion optimizer SHALL have a "Show in game" switch next to the board's marks (in the browser: a preview in another tab, `#dvguide`)
     - WHILE it is on THE page SHALL send the shown board's squares to the window on every change

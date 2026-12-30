@@ -432,8 +432,6 @@ html.overlay::-webkit-scrollbar, body.overlay::-webkit-scrollbar { display: none
 
 /* Radar (index.html#radar): lies over the game's minimap */
 body.overlay:has(.radar) #app { padding: 0; background: transparent; }
-/* The Daevanion guide (ui/DvGuideOverlay.svelte): only its squares over the game, no panel. */
-body.overlay:has(.dvg) #app { padding: 0; background: transparent; border-radius: 0; }
 .radar { position: fixed; inset: 0; overflow: hidden; cursor: move; border-radius: var(--r-md);
   background: color-mix(in srgb, var(--ground) calc(var(--ov-alpha, 90%) * .5), transparent); border: 1px solid rgba(255, 255, 255, .25); }
 .radar.round { border-radius: 50%; }

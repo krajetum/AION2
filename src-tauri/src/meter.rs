@@ -25,7 +25,7 @@ const BOSSFAV: &str = "bossfav";
 const DVGUIDE: &str = crate::places::GUIDE;
 /// The guide's border band, CSS px (`ui/guide.ts` `GUIDE_BORDER`): × the screen scale for the pointer watch.
 #[cfg_attr(not(windows), allow(dead_code))]
-const GUIDE_BORDER: f64 = 10.0;
+const GUIDE_BORDER: f64 = 16.0;
 /// The "Edit overlays" panel (like the game's Edit HUD): every overlay that is on shows with a frame to drag and resize.
 const HUD: &str = "hud";
 /// Updates between two checks of the windows against what should show (5 × 200 ms).
@@ -607,9 +607,9 @@ pub fn boss_tiles_state(app: AppHandle) -> Option<serde_json::Value> {
 
 /// The Daevanion guide (the optimizer's "Show in game"): None = off and closed; Some = the shown board's squares
 /// (`DvGuide`), kept for a window made later and sent to an open one as `dv-guide`. Another board = the window goes to
-/// that board's own place (`places::show_board`). No window call while `auto` is held.
+/// that board's own place (`places::show_board`). No window call while `auto` is held. Sync: the page's calls run in order.
 #[tauri::command]
-pub async fn dv_guide(app: AppHandle, guide: Option<serde_json::Value>) -> Result<(), String> {
+pub fn dv_guide(app: AppHandle, guide: Option<serde_json::Value>) -> Result<(), String> {
     let Some(g) = guide else {
         if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
             a.dvguide = false;
@@ -627,11 +627,13 @@ pub async fn dv_guide(app: AppHandle, guide: Option<serde_json::Value>) -> Resul
         a.dv_guide = Some(g.clone());
         before.as_deref() != Some(board.as_str())
     };
+    let w = app.get_webview_window(DVGUIDE);
+    if let (true, Some(w)) = (changed, &w) {
+        crate::places::keep_board(w); // the old board's place as the window stands now (a drag's events may still be queued)
+    }
     crate::places::set_board(&board);
-    if changed {
-        if let Some(w) = app.get_webview_window(DVGUIDE) {
-            crate::places::show_board(&app, &w);
-        }
+    if let (true, Some(w)) = (changed, &w) {
+        crate::places::show_board(&app, w);
     }
     let _ = app.emit("dv-guide", g);
     Ok(())
@@ -654,69 +656,86 @@ static GUIDE_WATCH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBoo
 
 /// While the guide window exists: every 30 ms, catch the pointer on its border (resize, move) and let it through elsewhere;
 /// never back to click-through while the left button is down (a press or a resize going on). Win32 reads of the OS's cursor and
-/// button and of our own window's rect: nothing from the game. Ends when the window is gone.
+/// button and of our own window's rect, on the HWND read once (no UI-thread round trip a tick); nothing from the game. The style is
+/// checked every tick (tao may rewrite it). A new guide window (closed and reopened) is picked up with a fresh state; ends when none.
 #[cfg(windows)]
 fn guide_watch(app: AppHandle) {
     use std::sync::atomic::Ordering;
-    use windows::Win32::Foundation::{POINT, RECT};
+    use windows::Win32::Foundation::{HWND, POINT, RECT};
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
-    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect, IsWindowVisible};
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect, IsWindow, IsWindowVisible};
     if GUIDE_WATCH.swap(true, Ordering::SeqCst) {
         return;
     }
-    let _ = std::thread::Builder::new().name("dvguide-watch".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("dvguide-watch".into()).spawn(move || {
+        let window = |app: &AppHandle| app.get_webview_window(DVGUIDE).and_then(|w| Some((w.hwnd().ok()?.0 as isize, w.scale_factor().unwrap_or(1.0))));
+        let Some((mut raw, mut scale)) = window(&app) else {
+            GUIDE_WATCH.store(false, Ordering::SeqCst);
+            return;
+        };
         let mut catching = false;
-        let mut scale = 1.0;
         let mut ticks = 0u32;
-        while let Some(w) = app.get_webview_window(DVGUIDE) {
-            if ticks % 33 == 0 {
-                scale = w.scale_factor().unwrap_or(1.0); // about once a second
+        loop {
+            let h = HWND(raw as _);
+            if !unsafe { IsWindow(Some(h)) }.as_bool() {
+                // Closed: a guide reopened since gets a fresh watch state, else the watch ends.
+                match window(&app) {
+                    Some((r, s)) if r != raw => (raw, scale, catching) = (r, s, false),
+                    _ => break,
+                }
+                continue;
             }
             ticks = ticks.wrapping_add(1);
-            if let Ok(h) = w.hwnd() {
-                let (mut p, mut r) = (POINT::default(), RECT::default());
-                let visible = unsafe { IsWindowVisible(h) }.as_bool();
-                if visible && unsafe { GetCursorPos(&mut p) }.is_ok() && unsafe { GetWindowRect(h, &mut r) }.is_ok() {
-                    let rect = (r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64);
-                    let down = unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16 & 0x8000 != 0;
-                    let want = on_border((p.x as f64, p.y as f64), rect, GUIDE_BORDER * scale) || (catching && down);
-                    if want != catching {
-                        set_click_through(&w, !want);
-                        catching = want;
-                    }
+            if ticks % 33 == 0 {
+                if let Some((_, s)) = window(&app) {
+                    scale = s; // about once a second
                 }
+            }
+            let (mut p, mut r) = (POINT::default(), RECT::default());
+            if unsafe { IsWindowVisible(h) }.as_bool() && unsafe { GetCursorPos(&mut p) }.is_ok() && unsafe { GetWindowRect(h, &mut r) }.is_ok() {
+                let rect = (r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64);
+                let down = unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16 & 0x8000 != 0;
+                catching = on_border((p.x as f64, p.y as f64), rect, GUIDE_BORDER * scale) || (catching && down);
+                set_click_through(h, !catching); // writes only when the style differs
             }
             std::thread::sleep(Duration::from_millis(30));
         }
         GUIDE_WATCH.store(false, Ordering::SeqCst);
     });
+    if spawned.is_err() {
+        GUIDE_WATCH.store(false, Ordering::SeqCst);
+    }
 }
 
 #[cfg(not(windows))]
 fn guide_watch(_app: AppHandle) {}
 
 /// Lets clicks through the window (or not) with its own extended style, never tao's `set_ignore_cursor_events`: tao re-applies
-/// its window state and ends in `ShowWindow(SW_SHOW)`, which would take the focus from the game and show a hidden guide.
-/// Layered once (fully opaque: the page's own transparency stays), then `WS_EX_TRANSPARENT` on or off.
+/// its window state and ends in `ShowWindow(SW_SHOW)`, which would take the focus from the game and show a hidden guide. The same
+/// styles tao uses for it (`WS_EX_LAYERED | WS_EX_TRANSPARENT` on, both off), written only when they differ.
 #[cfg(windows)]
-fn set_click_through(w: &tauri::WebviewWindow, on: bool) {
-    use windows::Win32::Foundation::COLORREF;
+fn set_click_through(h: windows::Win32::Foundation::HWND, on: bool) {
     use windows::Win32::UI::WindowsAndMessaging::*;
-    let Ok(h) = w.hwnd() else { return };
+    let both = (WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0) as isize;
     unsafe {
         let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
-        let mut next = ex | WS_EX_LAYERED.0 as isize;
-        if ex & WS_EX_LAYERED.0 as isize == 0 {
+        let next = if on { ex | both } else { ex & !both };
+        if next != ex {
             SetWindowLongPtrW(h, GWL_EXSTYLE, next);
-            let _ = SetLayeredWindowAttributes(h, COLORREF(0), 255, LWA_ALPHA);
         }
-        next = if on { next | WS_EX_TRANSPARENT.0 as isize } else { next & !(WS_EX_TRANSPARENT.0 as isize) };
-        SetWindowLongPtrW(h, GWL_EXSTYLE, next);
+    }
+}
+
+/// Click-through for a window by its handle (`set_click_through`), from the build: the guide starts letting clicks through.
+#[cfg(windows)]
+fn click_through(w: &tauri::WebviewWindow, on: bool) {
+    if let Ok(h) = w.hwnd() {
+        set_click_through(h, on);
     }
 }
 
 #[cfg(not(windows))]
-fn set_click_through(_w: &tauri::WebviewWindow, _on: bool) {}
+fn click_through(_w: &tauri::WebviewWindow, _on: bool) {}
 
 /// The skill cooldowns overlay on or off (it hides with the others while another window is in front).
 #[tauri::command]
@@ -896,7 +915,7 @@ fn set_visible(app: &AppHandle, label: &str, on: bool) {
             } else if label == SOULS || label == DVGUIDE {
                 if let Some(w) = app.get_webview_window(label) {
                     if label == DVGUIDE {
-                        set_click_through(&w, true);
+                        click_through(&w, true);
                         crate::places::show_board(app, &w);
                         guide_watch(app.clone());
                     }
@@ -1017,6 +1036,7 @@ fn build(app: &AppHandle, label: &str) -> Result<(), String> {
         .visible(label != SOULS && label != DVGUIDE) // the soul popup: made hidden ahead of its first gain; the guide: made click-through first
         .resizable(true)
         .maximizable(false) // a double-click on a drag region would maximize it, and tao would re-send its stale visibility
+        .shadow(label != DVGUIDE) // the guide: no invisible frame insets, so its outer rect is the band the page draws
         .build()
         .map(|w| crate::places::follow(app, label, &w, sized_by_hand(label)))
         .map_err(|e| e.to_string())

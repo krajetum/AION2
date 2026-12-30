@@ -1,6 +1,6 @@
 # Daevanion optimizer: the guide over the game: design
 
-Status: building · Plan: daevanion-guide-overlay.plan.md · Designed: 2026-12-30
+Status: built · Plan: daevanion-guide-overlay.plan.md · Designed: 2026-12-30
 
 ## Overview
 A new overlay window `dvguide` (`index.html#dvguide`) draws the shown board's suggested glyphs as yellow numbered squares on the
@@ -50,7 +50,7 @@ flowchart LR
 export interface DvGuide { board: string; rows: number; cols: number; squares: { r: number; c: number; n: number }[] }
 export function guideSquares(board: OptBoard, steps: Step[]): DvGuide;   // the board's steps only, numbered as on the page
 // ui/guide.ts (pure, tested)
-export const GUIDE_BORDER = 10;          // px, CSS: the band around the grid
+export const GUIDE_BORDER = 16;          // px, CSS: the band around the grid
 export const HOLD_MS = 300;              // a press held this long on the band, then a drag = move
 export function gripAt(x: number, y: number, w: number, h: number, band: number): Grip | null; // a corner within 2×band of it, else the edge; null = inside
 export function pressOutcome(heldMs: number, movedPx: number): "resize" | "move" | "wait"; // moved > 4 px before HOLD_MS = resize from that grip; held ≥ HOLD_MS = move; a release while "wait" = nothing
@@ -117,6 +117,8 @@ squares as a share of the cell, no debounce, the browser preview in the plan, an
 - 2026-12-30 · T1.2: the whole band is edges and corners, so a press there resizes when dragged at once and moves when held 300 ms first (`pressOutcome` "resize" / "move" / "wait"); no separate "band" grip.
 
 - 2026-12-30 · T1.4: the watch reads our window's rect with `GetWindowRect` each tick (a direct Win32 call, no UI-thread round trip) instead of a rect cached from Moved / Resized; the scale once a second. The `windows` crate gains the `Win32_UI_Input_KeyboardAndMouse` feature (`GetAsyncKeyState`), same allowed dependency. The Windows-only code can't be compiled in this Linux workspace (no Windows std): checked against windows 0.62.2's signatures by hand; the release job's Windows build is its real check.
+
+- 2026-12-30 · code review: the guide built without the invisible shadow insets (`.shadow(false)`), so the window rect is the band the page draws; the band 16 px (Tauri's own resize ring takes its outer few px: a press there resizes at once); click-through = tao's own styles (`WS_EX_LAYERED | WS_EX_TRANSPARENT`, no `SetLayeredWindowAttributes`), checked every tick; the watch reads the HWND once (a reopened window gets a fresh state, a failed spawn clears the flag); `dv_guide` sync so the page's calls run in order; the old board's place kept as the window stands before another board is set (`places::keep_board`); pointer capture on a press; the button disabled with no board; the `#app` override in the component.
 
 ## Plan changes
 - 2026-12-30: moved and resized from a thin border (edges/corners like an image editor, long press then drag) (the player)

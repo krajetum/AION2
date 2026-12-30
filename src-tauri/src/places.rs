@@ -273,6 +273,18 @@ pub fn pick_place(kept: Option<(i32, i32)>, size: Option<(i32, i32)>, on_screen:
     }
 }
 
+/// Remembers the guide window's spot and size, as it stands, under the current board (before another board is set).
+pub fn keep_board(w: &WebviewWindow) {
+    let Some(board) = guide_board() else { return };
+    let key = guide_key(&board);
+    if let (Ok(p), Ok(s)) = (w.outer_position(), w.inner_size()) {
+        remember(&key, (p.x, p.y));
+        if s.width > 0 && s.height > 0 {
+            remember(&size_key(&key), (s.width as i32, s.height as i32));
+        }
+    }
+}
+
 /// Puts the guide window at the current board's place (if one is kept); the window read before taking the lock.
 pub fn show_board(app: &AppHandle, w: &WebviewWindow) {
     let Some(board) = guide_board() else { return };

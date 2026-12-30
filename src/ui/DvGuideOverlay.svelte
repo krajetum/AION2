@@ -7,7 +7,7 @@
   import type { DvGuide } from "../domain/daevanion.ts";
   import { onDvGuide } from "../infra/meter.ts";
   import { isDesktop } from "../infra/system.ts";
-  import { GUIDE_BORDER, gripAt, pressOutcome, type Grip } from "./guide.ts";
+  import { GUIDE_BORDER, gripAt, HOLD_MS, pressOutcome, type Grip } from "./guide.ts";
 
   let g = $state<DvGuide | null>(null);
   $effect(() => { let off: (() => void) | undefined; void onDvGuide((x) => { g = x; }).then((f) => { off = f; }); return () => off?.(); });
@@ -19,7 +19,8 @@
     const grip = gripAt(e.clientX, e.clientY, innerWidth, innerHeight, GUIDE_BORDER);
     if (!grip) return;
     const at = performance.now();
-    press = { grip, x: e.clientX, y: e.clientY, at, timer: setTimeout(() => decide(at, 0), 300) };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); // a fast drag that leaves the window still counts
+    press = { grip, x: e.clientX, y: e.clientY, at, timer: setTimeout(() => decide(at, 0), HOLD_MS + 5) };
   }
   function move(e: PointerEvent) {
     if (press) decide(press.at, Math.hypot(e.clientX - press.x, e.clientY - press.y));
@@ -43,7 +44,7 @@
   };
 </script>
 
-<div class="dvg" style:--band="{GUIDE_BORDER}px" role="presentation" onpointerdown={down} onpointermove={(e) => { cursor(e); move(e); }} onpointerup={up} onpointerleave={up}>
+<div class="dvg" style:--band="{GUIDE_BORDER}px" role="presentation" onpointerdown={down} onpointermove={(e) => { cursor(e); move(e); }} onpointerup={up} onpointercancel={up}>
   {#if g && g.rows && g.cols}
     <div class="dvg-grid" style:grid-template-rows="repeat({g.rows}, 1fr)" style:grid-template-columns="repeat({g.cols}, 1fr)">
       {#each g.squares as s (s.r + "," + s.c)}<span class="dvg-sq" style:grid-row={s.r + 1} style:grid-column={s.c + 1}><b>{s.n}</b></span>{/each}
@@ -52,6 +53,8 @@
 </div>
 
 <style>
+  /* Only the squares over the game: no panel behind (overrides style.css's body.overlay #app). */
+  :global(body.overlay #app:has(.dvg)) { padding: 0; background: transparent; border-radius: 0; }
   .dvg { position: fixed; inset: 0; border: var(--band) solid color-mix(in srgb, var(--gold) 22%, transparent); border-radius: 6px; user-select: none; }
   .dvg-grid { position: absolute; inset: 0; display: grid; }
   .dvg-sq { position: relative; margin: 8%; border: 2px solid var(--gold); border-radius: 6px; box-shadow: 0 0 6px color-mix(in srgb, var(--gold) 60%, transparent); }

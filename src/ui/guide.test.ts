@@ -6,11 +6,12 @@ test("gripAt: corners, edges, band, inside", () => {
   const b = GUIDE_BORDER, w = 500, h = 400;
   assert.equal(gripAt(2, 2, w, h, b), "NorthWest");
   assert.equal(gripAt(w - 3, h - 3, w, h, b), "SouthEast");
-  assert.equal(gripAt(w - 3, 15, w, h, b), "NorthEast"); // within 2 × band of the corner
+  assert.equal(gripAt(w - 3, b + 5, w, h, b), "NorthEast"); // within 2 × band of the corner
   assert.equal(gripAt(250, 3, w, h, b), "North");
   assert.equal(gripAt(w - 2, 200, w, h, b), "East");
   assert.equal(gripAt(250, h - 1, w, h, b), "South");
   assert.equal(gripAt(4, 200, w, h, b), "West");
+  assert.equal(gripAt(b + 1, 200, w, h, b), null);          // just inside the band
   assert.equal(gripAt(250, 200, w, h, b), null);          // inside: the game's
 });
 

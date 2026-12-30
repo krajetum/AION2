@@ -224,7 +224,7 @@
         <ToggleGroup.Item value="require">Require</ToggleGroup.Item><ToggleGroup.Item value="avoid">Avoid</ToggleGroup.Item><ToggleGroup.Item value="owned">Owned</ToggleGroup.Item><ToggleGroup.Item value="clear">Clear</ToggleGroup.Item>
       </ToggleGroup.Root>
         <Button size="xs" variant="outline" disabled={!marks.require.length && !marks.avoid.length && !marks.owned.length} onclick={() => { marks = { require: [], avoid: [], owned: [] }; }}>Reset marks</Button>
-        <Button size="xs" variant={guide ? "secondary" : "outline"} aria-pressed={guide} title="The yellow numbers over the game's own board" onclick={() => { guide = !guide; }}>Show in game</Button>{/snippet}
+        <Button size="xs" variant={guide ? "secondary" : "outline"} aria-pressed={guide} disabled={!board} title="The yellow numbers over the game's own board" onclick={() => { guide = !guide; }}>Show in game</Button>{/snippet}
       <DaevanionGrid {board} className={cls} steps={result.steps} {marks} onmark={mark} />
       <p class="mt-2 text-xs text-muted-foreground">Numbers = the order to click them in the game; the pulsing one is next. A click on a glyph marks it as {markMode === "clear" ? "nothing" : markMode === "require" ? "required" : markMode === "owned" ? "already opened (owned)" : "avoided"}.</p>
       {#if guide}<p class="mt-1 text-xs text-muted-foreground">{isDesktop() ? "In game: drag its border to resize it over the game's board, hold the border then drag to move it; clicks inside go through to the game. Each board keeps its own place." : "Browser preview: open #dvguide in another tab."}</p>{/if}

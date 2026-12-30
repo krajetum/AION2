@@ -2,7 +2,7 @@
 // The band is all edges and corners: dragged at once = resize from there (like an image editor), held still HOLD_MS first = move.
 
 /** The band around the guide's grid, CSS px; the Rust watch uses it × the screen scale. */
-export const GUIDE_BORDER = 10;
+export const GUIDE_BORDER = 16; // the outer few px are Tauri's own resize ring: a hold there resizes at once
 /** A press held this long without moving, then dragged, moves the window. */
 export const HOLD_MS = 300;
 /** Movement that turns a press into a drag. */
