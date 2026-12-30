@@ -27,7 +27,7 @@
   import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import { classIcon } from "../classes.ts";
-  import { cleanRecent, pageOf, pageWith, pushRecent, sameCharacter } from "../../domain/players.ts";
+  import { cleanRecent, pageOf, pageWith, PLAYERS_RECENT_KEY, pushRecent, sameCharacter } from "../../domain/players.ts";
   import SearchIcon from "@lucide/svelte/icons/search";
   import UserIcon from "@lucide/svelte/icons/user";
   import UsersIcon from "@lucide/svelte/icons/users";
@@ -100,7 +100,7 @@
     if (resultsOpen && open) page = pageWith(listed, (c) => sameCharacter(c, open!));
   }
   // Recent: the last 5 characters opened, in localStorage (not the save file).
-  const RECENT_KEY = "aion2-players-recent";
+  const RECENT_KEY = PLAYERS_RECENT_KEY;
   let recent = $state<Found[]>((() => { try { return cleanRecent(JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]")); } catch { return []; } })());
   function remember(c: Found) {
     recent = pushRecent(recent, { characterId: c.characterId, name: c.name, level: c.level, serverId: c.serverId, serverName: c.serverName });
