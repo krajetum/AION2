@@ -100,7 +100,7 @@ pub fn pick_place(kept: Option<(i32, i32)>, size: Option<(i32, i32)>, on_screen:
 **Tests:** browser check: on → `#dvguide` in another tab shows the squares where the page's numbers are; switching board updates it; off clears
 
 **Tasks**
-- [ ] **T2.1** the button, the effect and the hint — files: `src/ui/pages/Daevanion.svelte` — proves: browser check
+- [x] **T2.1** the button, the effect and the hint — files: `src/ui/pages/Daevanion.svelte` — proves: browser check
 - [ ] **T2.2** CLAUDE.md lines — files: `CLAUDE.md`
 
 ## Risks
