@@ -9,6 +9,8 @@ export const PAGE: Record<Tab, [string, string]> = {
   weekly: ["Weekly", "Tasks that reset every week."],
   monthly: ["Monthly", "Tasks that reset every month."],
   plan: ["Planner", "Best use of the minutes you have."],
+  daevanion: ["Daevanion optimizer", "The best glyphs to open next for the stats you want, with the points you have."],
+  gearopt: ["Gear optimizer", "Your gear against best in slot, and what to reroll next."],
   season: ["Season", "Season quests as the game counts them: Season Oath Coins and AP redeemed and still possible."],
   crafting: ["Crafting", "Recipes, what to craft, what to buy and the Kina it costs."],
   enhance: ["Enhancement", "What taking a Unique piece to +15 costs, on average and when unlucky."],

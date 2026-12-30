@@ -248,7 +248,7 @@ export function renamePreset(data: AppData, className: string, from: string, to:
 - `npm run check`; `design.test.ts` (no old classes) passes.
 
 **Tasks**
-- [ ] **T4.1** Tabs + sidebar entries + page switch + icons (empty pages) — files: `src/ui/state.svelte.ts` (`Tab`, `TABS`, `GROUPS`), `src/ui/format.ts` (`PAGE: Record<Tab, …>`), `src/ui/icons.ts` (`ICON`), `src/ui/App.svelte` (page switch; `badge()` returns "" for both, not the cadence count), `src/ui/parts/Palette.svelte` if it lists pages — proves: `npx tsc --noEmit` + `npm run check`, browser check that both entries appear under Plan with no "0/0" badge and open from the palette.
+- [x] **T4.1** Tabs + sidebar entries + page switch + icons (empty pages) — files: `src/ui/state.svelte.ts` (`Tab`, `TABS`, `GROUPS`), `src/ui/format.ts` (`PAGE: Record<Tab, …>`), `src/ui/icons.ts` (`ICON`), `src/ui/App.svelte` (page switch; `badge()` returns "" for both, not the cadence count), `src/ui/parts/Palette.svelte` if it lists pages — proves: `npx tsc --noEmit` + `npm run check`, browser check that both entries appear under Plan with no "0/0" badge and open from the palette.
 - [ ] **T4.2** `CharacterPicker.svelte` + localStorage list, and `CharacterSheet.load({ gear })` — files: `src/ui/parts/CharacterPicker.svelte`, `src/ui/parts/sheet.svelte.ts` — proves: browser check (Demo Alt from the meter demo, a typed name added to the list).
 - [ ] **T4.3** `DaevanionGrid.svelte` + `EffectList.svelte` — files: `src/ui/parts/…` — proves: browser check on Demo Alt boards.
 - [ ] **T4.4** `Daevanion.svelte` wiring (inputs, results, marks, presets through `app/daevanion.ts`) — files: `src/ui/pages/Daevanion.svelte` — proves: the browser checks above, `npm run check`.
@@ -278,6 +278,9 @@ export function keepFor(c: Found | null, me: { name: string; serverId: number } 
 - **Recomputing on every keystroke is slow** → the engine is ≤ 200 ms by test. The page debounces point input by 150 ms.
 - **The site's icons hot-link** → the app already shows CDN icons for skills and items. Same host.
 - **Two pages with the same picker drift apart** → one `CharacterPicker` component.
+
+## Build changes
+- 2026-12-30, F4/F5 UI checks: the app's browser pane runs on the player's PC and can't open the workspace's `npm run dev`, so the UI checks run in headless Chrome in the workspace (Chrome DevTools Protocol script, screenshots), on the same `npm run dev` page; nothing in the app changes.
 
 ## Plan changes
 Review (2026-12-30), design only: effects keyed by name + %; a minimum counts as ticked; Require may cross unticked connectors; flatter rank weights; worst-case timing test with CI headroom; boards-only sheet load; T4.1 file list completed; demo board name fixed.
