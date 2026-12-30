@@ -95,7 +95,7 @@ rows = `.bar-row` (app.css: `--p`, `--cls`, `.heal` / `.taken`) + the overlay's 
 
 **Tasks**
 - [x] **T2.1** `hpLine`, `cpText`, `odyleText`, `headText` (tests first) — files: `src/domain/meter.ts`, `meter.test.ts` — proves: the three tests
-- [ ] **T2.2** `parts/TargetBlock.svelte` (styles in the component; red bar = `--destructive` mixed, the HP width animated) — files: `src/ui/parts/TargetBlock.svelte` — proves: svelte-check
+- [x] **T2.2** `parts/TargetBlock.svelte` (styles in the component; red bar = `--destructive` mixed, the HP width animated) — files: `src/ui/parts/TargetBlock.svelte` — proves: svelte-check
 - [ ] **T2.3** `Overlay.svelte` on `TargetBlock` + `.bar-row` rows + lock (localStorage); only the DPS overlay's own rules (`.ov-rows*`, `.ov-view`, `.hpline`, `.bar.hp`) leave `style.css` (`.ov-head` stays: `EventsOverlay.svelte` uses it; `@property --p`, `body.overlay`, `.cls-icon` stay global); component styles on `--fs-*` and colour tokens (`design.test.ts`) — files: `src/ui/Overlay.svelte`, `src/style.css` — proves: browser check `#overlay`
 
 ### F3. The page's target block and CP
@@ -110,6 +110,9 @@ rows = `.bar-row` (app.css: `--p`, `--cls`, `.heal` / `.taken`) + the overlay's 
 ## Risks
 - The emitted value now changes when `fighting` flips → at most one extra event per flip (fine at 200 ms)
 - A legacy `style.css` rule still styling the overlay after the move → check `#overlay` in the browser; `design.test.ts` keeps old classes out
+
+## Build changes
+- 2026-12-30 · T2.2: `TargetBlock` also takes `fighting` (the red "In combat" colour; `head` stays the text, which can be a status or "Ended …").
 
 ## Review (2026-12-30, subagent)
 Fixed in this file: `.ov-head` kept (shared with the events overlay); a `drag` prop for the lock; `fighting` false while not connected and 15 s with idle 0, with Rust tests; `odyleFor` (the played character's Odyle); F3's real removals; the status text kept in the header; "Ended" for a past fight; CP icon, short HP over a million, a narrow-width rule; `hpLine` on `hpLeft`; `.bar-row` reused; demo `fighting: !paused`.
