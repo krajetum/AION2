@@ -52,8 +52,8 @@ export function guideSquares(board: OptBoard, steps: Step[]): DvGuide;   // the 
 // ui/guide.ts (pure, tested)
 export const GUIDE_BORDER = 10;          // px, CSS: the band around the grid
 export const HOLD_MS = 300;              // a press held this long on the band, then a drag = move
-export function gripAt(x: number, y: number, w: number, h: number, band: number): ResizeDirection | "band" | null; // corner within 2×band, else edge, else band, else null (inside)
-export function pressOutcome(heldMs: number, movedPx: number): "move" | "none"; // moved > 4 px before HOLD_MS = none (cancelled), held ≥ HOLD_MS = move
+export function gripAt(x: number, y: number, w: number, h: number, band: number): Grip | null; // a corner within 2×band of it, else the edge; null = inside
+export function pressOutcome(heldMs: number, movedPx: number): "resize" | "move" | "wait"; // moved > 4 px before HOLD_MS = resize from that grip; held ≥ HOLD_MS = move; a release while "wait" = nothing
 ```
 ```rust
 // meter.rs
@@ -75,8 +75,8 @@ pub fn pick_place(kept: Option<(i32, i32)>, size: Option<(i32, i32)>, on_screen:
 // follow() for DVGUIDE: Moved / Resized remembered under guide_key(current board)
 ```
 ```svelte
-<!-- ui/DvGuideOverlay.svelte: the band (faint, 10 px) with pointer handling: gripAt → startResizeDragging(dir) at once; "band" → a
-     HOLD_MS press then startDragging() (pressOutcome); inside: a CSS grid rows × cols inset by the band, each square = a yellow
+<!-- ui/DvGuideOverlay.svelte: the band (faint, 10 px) with pointer handling on press: gripAt → its grip; a drag before HOLD_MS →
+     startResizeDragging(grip); held HOLD_MS still → startDragging() (pressOutcome); inside: a CSS grid rows × cols inset by the band, each square = a yellow
      rounded border (84% of its cell) with its number; nothing else drawn. style.css: body.overlay #app gets no background or padding
      on this window (as the radar's override) -->
 ```
@@ -89,7 +89,7 @@ pub fn pick_place(kept: Option<(i32, i32)>, size: Option<(i32, i32)>, on_screen:
 
 **Tasks**
 - [x] **T1.1** `guideSquares` + `DvGuide` (test first) — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: "guideSquares…"
-- [ ] **T1.2** `ui/guide.ts` `gripAt`, `pressOutcome`, constants (tests first) — files: `src/ui/guide.ts`, `guide.test.ts` — proves: the two tests
+- [x] **T1.2** `ui/guide.ts` `gripAt`, `pressOutcome`, constants (tests first) — files: `src/ui/guide.ts`, `guide.test.ts` — proves: the two tests
 - [ ] **T1.3** Rust places: `set_board`, `guide_key`, `pick_place` (tests first), `follow` remembering under the board — files: `src-tauri/src/places.rs` — proves: the places tests
 - [ ] **T1.4** Rust window: `DVGUIDE` in `Auto` / `Visible` / `any()` / the loop / the edit branch (test first), `build`, `set_click_through`, the watch thread with `on_border` (test first), `dv_guide` / `dv_guide_state` registered in `lib.rs`, `dvguide` in `capabilities/default.json` — files: `meter.rs`, `lib.rs`, `capabilities/default.json` — proves: the meter tests + `cargo build`
 - [ ] **T1.5** `ui/DvGuideOverlay.svelte`, `main.ts` `#dvguide`, `infra/meter.ts` `dvGuide` / `onDvGuide` (Tauri event + state; localStorage in the browser), the `style.css` override — files: those — proves: svelte-check + browser check of `#dvguide`
@@ -112,6 +112,9 @@ Rewritten after it: Win32 click-through instead of tao's (focus and visibility),
 `#app` background, places remembered as they happen per board (`pick_place`), the watch keeps catching while the button is down and
 reads a cached rect, `any()` / loop / tests for the guide, Edit overlays dropped, capabilities, named desktop checks, rows × cols with
 squares as a share of the cell, no debounce, the browser preview in the plan, an async command with no window calls under `auto`.
+
+## Build changes
+- 2026-12-30 · T1.2: the whole band is edges and corners, so a press there resizes when dragged at once and moves when held 300 ms first (`pressOutcome` "resize" / "move" / "wait"); no separate "band" grip.
 
 ## Plan changes
 - 2026-12-30: moved and resized from a thin border (edges/corners like an image editor, long press then drag) (the player)
