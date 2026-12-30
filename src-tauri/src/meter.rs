@@ -21,6 +21,11 @@ const SKILLS: &str = "skills";
 const SOULS: &str = "souls";
 /// The favourite field bosses overlay (`ui/BossOverlay.svelte`).
 const BOSSFAV: &str = "bossfav";
+/// The Daevanion optimizer's guide over the game (`DvGuideOverlay.svelte`): click-through but on its border, a place per board.
+const DVGUIDE: &str = crate::places::GUIDE;
+/// The guide's border band, CSS px (`ui/guide.ts` `GUIDE_BORDER`): × the screen scale for the pointer watch.
+#[cfg_attr(not(windows), allow(dead_code))]
+const GUIDE_BORDER: f64 = 16.0;
 /// The "Edit overlays" panel (like the game's Edit HUD): every overlay that is on shows with a frame to drag and resize.
 const HUD: &str = "hud";
 /// Updates between two checks of the windows against what should show (5 × 200 ms).
@@ -78,6 +83,9 @@ struct Auto {
     bossfav: bool,
     boss_tiles: Option<serde_json::Value>,
     bossfav_any: bool,
+    /// The Daevanion guide on (the optimizer's "Show in game") and the squares it was last sent (for a window made later).
+    dvguide: bool,
+    dv_guide: Option<serde_json::Value>,
     /// Hide the overlays while another window than the game is in front (alt-tab).
     follow_game: bool,
     /// The game window was in front at the last check.
@@ -100,7 +108,7 @@ impl Auto {
     fn visible(&self) -> Visible {
         let front = self.front || !self.follow_game;
         if self.edit {
-            return Visible { dps: self.overlay, events: self.events, cube: self.cube, radar: self.radar, net: self.net, souls: self.souls, skills: self.skills, bossfav: self.bossfav };
+            return Visible { dps: self.overlay, events: self.events, cube: self.cube, radar: self.radar, net: self.net, souls: self.souls, skills: self.skills, bossfav: self.bossfav, dvguide: self.dvguide };
         }
         Visible {
             dps: self.overlay && self.wanted && front,
@@ -111,10 +119,11 @@ impl Auto {
             souls: self.souls && self.souls_near && front,
             skills: self.skills && self.skills_picked && front && (!self.skills_combat || self.fighting),
             bossfav: self.bossfav && self.bossfav_any && front,
+            dvguide: self.dvguide && front,
         }
     }
     fn any(&self) -> bool {
-        self.overlay || self.events || self.cube || self.radar || self.net || self.souls || self.skills || self.bossfav
+        self.overlay || self.events || self.cube || self.radar || self.net || self.souls || self.skills || self.bossfav || self.dvguide
     }
 }
 
@@ -128,6 +137,7 @@ struct Visible {
     souls: bool,
     skills: bool,
     bossfav: bool,
+    dvguide: bool,
 }
 
 impl Default for MeterState {
@@ -157,6 +167,8 @@ impl Default for MeterState {
                 bossfav: false,
                 boss_tiles: None,
                 bossfav_any: false,
+                dvguide: false,
+                dv_guide: None,
                 follow_game: true,
                 front: true,
                 opacity: 90,
@@ -332,7 +344,7 @@ fn start(app: AppHandle) -> Update {
                 checks = (checks + 1) % RECHECK_EVERY;
                 if Some(want) != shown || checks == 0 {
                     let check = Some(want) == shown;
-                    for (label, on) in [(OVERLAY, want.dps), (EVENTS, want.events), (CUBE, want.cube), (RADAR, want.radar), (NET, want.net), (SOULS, want.souls), (BOSSFAV, want.bossfav)] {
+                    for (label, on) in [(OVERLAY, want.dps), (EVENTS, want.events), (CUBE, want.cube), (RADAR, want.radar), (NET, want.net), (SOULS, want.souls), (BOSSFAV, want.bossfav), (DVGUIDE, want.dvguide)] {
                         if !check {
                             set_visible(&app, label, on);
                         } else if let Some(w) = app.get_webview_window(label) {
@@ -593,6 +605,138 @@ pub fn boss_tiles_state(app: AppHandle) -> Option<serde_json::Value> {
     app.state::<MeterState>().auto.lock().ok()?.boss_tiles.clone()
 }
 
+/// The Daevanion guide (the optimizer's "Show in game"): None = off and closed; Some = the shown board's squares
+/// (`DvGuide`), kept for a window made later and sent to an open one as `dv-guide`. Another board = the window goes to
+/// that board's own place (`places::show_board`). No window call while `auto` is held. Sync: the page's calls run in order.
+#[tauri::command]
+pub fn dv_guide(app: AppHandle, guide: Option<serde_json::Value>) -> Result<(), String> {
+    let Some(g) = guide else {
+        if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
+            a.dvguide = false;
+            a.dv_guide = None;
+        }
+        close(&app, DVGUIDE);
+        return Ok(());
+    };
+    let board = g.get("board").and_then(|b| b.as_str()).unwrap_or_default().to_string();
+    let changed = {
+        let state = app.state::<MeterState>();
+        let mut a = state.auto.lock().map_err(|e| e.to_string())?;
+        let before = a.dv_guide.as_ref().and_then(|v| v.get("board")).and_then(|b| b.as_str()).map(str::to_string);
+        a.dvguide = true;
+        a.dv_guide = Some(g.clone());
+        before.as_deref() != Some(board.as_str())
+    };
+    let w = app.get_webview_window(DVGUIDE);
+    if let (true, Some(w)) = (changed, &w) {
+        crate::places::keep_board(w); // the old board's place as the window stands now (a drag's events may still be queued)
+    }
+    crate::places::set_board(&board);
+    if let (true, Some(w)) = (changed, &w) {
+        crate::places::show_board(&app, w);
+    }
+    let _ = app.emit("dv-guide", g);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn dv_guide_state(app: AppHandle) -> Option<serde_json::Value> {
+    app.state::<MeterState>().auto.lock().ok()?.dv_guide.clone()
+}
+
+/// The pointer within `band` (physical px) of an edge of the window rect (x, y, w, h): the guide catches it there.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn on_border((px, py): (f64, f64), (x, y, w, h): (f64, f64, f64, f64), band: f64) -> bool {
+    let inside = px >= x && py >= y && px < x + w && py < y + h;
+    inside && (px < x + band || py < y + band || px >= x + w - band || py >= y + h - band)
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+static GUIDE_WATCH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// While the guide window exists: every 30 ms, catch the pointer on its border (resize, move) and let it through elsewhere;
+/// never back to click-through while the left button is down (a press or a resize going on). Win32 reads of the OS's cursor and
+/// button and of our own window's rect, on the HWND read once (no UI-thread round trip a tick); nothing from the game. The style is
+/// checked every tick (tao may rewrite it). A new guide window (closed and reopened) is picked up with a fresh state; ends when none.
+#[cfg(windows)]
+fn guide_watch(app: AppHandle) {
+    use std::sync::atomic::Ordering;
+    use windows::Win32::Foundation::{HWND, POINT, RECT};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect, IsWindow, IsWindowVisible};
+    if GUIDE_WATCH.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let spawned = std::thread::Builder::new().name("dvguide-watch".into()).spawn(move || {
+        let window = |app: &AppHandle| app.get_webview_window(DVGUIDE).and_then(|w| Some((w.hwnd().ok()?.0 as isize, w.scale_factor().unwrap_or(1.0))));
+        let Some((mut raw, mut scale)) = window(&app) else {
+            GUIDE_WATCH.store(false, Ordering::SeqCst);
+            return;
+        };
+        let mut catching = false;
+        let mut ticks = 0u32;
+        loop {
+            let h = HWND(raw as _);
+            if !unsafe { IsWindow(Some(h)) }.as_bool() {
+                // Closed: a guide reopened since gets a fresh watch state, else the watch ends.
+                match window(&app) {
+                    Some((r, s)) if r != raw => (raw, scale, catching) = (r, s, false),
+                    _ => break,
+                }
+                continue;
+            }
+            ticks = ticks.wrapping_add(1);
+            if ticks % 33 == 0 {
+                if let Some((_, s)) = window(&app) {
+                    scale = s; // about once a second
+                }
+            }
+            let (mut p, mut r) = (POINT::default(), RECT::default());
+            if unsafe { IsWindowVisible(h) }.as_bool() && unsafe { GetCursorPos(&mut p) }.is_ok() && unsafe { GetWindowRect(h, &mut r) }.is_ok() {
+                let rect = (r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64);
+                let down = unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16 & 0x8000 != 0;
+                catching = on_border((p.x as f64, p.y as f64), rect, GUIDE_BORDER * scale) || (catching && down);
+                set_click_through(h, !catching); // writes only when the style differs
+            }
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        GUIDE_WATCH.store(false, Ordering::SeqCst);
+    });
+    if spawned.is_err() {
+        GUIDE_WATCH.store(false, Ordering::SeqCst);
+    }
+}
+
+#[cfg(not(windows))]
+fn guide_watch(_app: AppHandle) {}
+
+/// Lets clicks through the window (or not) with its own extended style, never tao's `set_ignore_cursor_events`: tao re-applies
+/// its window state and ends in `ShowWindow(SW_SHOW)`, which would take the focus from the game and show a hidden guide. The same
+/// styles tao uses for it (`WS_EX_LAYERED | WS_EX_TRANSPARENT` on, both off), written only when they differ.
+#[cfg(windows)]
+fn set_click_through(h: windows::Win32::Foundation::HWND, on: bool) {
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    let both = (WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0) as isize;
+    unsafe {
+        let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+        let next = if on { ex | both } else { ex & !both };
+        if next != ex {
+            SetWindowLongPtrW(h, GWL_EXSTYLE, next);
+        }
+    }
+}
+
+/// Click-through for a window by its handle (`set_click_through`), from the build: the guide starts letting clicks through.
+#[cfg(windows)]
+fn click_through(w: &tauri::WebviewWindow, on: bool) {
+    if let Ok(h) = w.hwnd() {
+        set_click_through(h, on);
+    }
+}
+
+#[cfg(not(windows))]
+fn click_through(_w: &tauri::WebviewWindow, _on: bool) {}
+
 /// The skill cooldowns overlay on or off (it hides with the others while another window is in front).
 #[tauri::command]
 pub async fn skill_overlay(app: AppHandle, show: bool) -> Result<(), String> {
@@ -768,8 +912,13 @@ fn set_visible(app: &AppHandle, label: &str, on: bool) {
         (None, true) => {
             if let Err(e) = build(app, label) {
                 eprintln!("{label} overlay: {e}");
-            } else if label == SOULS {
+            } else if label == SOULS || label == DVGUIDE {
                 if let Some(w) = app.get_webview_window(label) {
+                    if label == DVGUIDE {
+                        click_through(&w, true);
+                        crate::places::show_board(app, &w);
+                        guide_watch(app.clone());
+                    }
                     show_quiet(&w);
                 }
             }
@@ -815,7 +964,7 @@ pub(crate) fn hide_quiet(w: &tauri::WebviewWindow) {
 pub fn sized_by_hand(label: &str) -> crate::places::Sizing {
     use crate::places::Sizing;
     match label {
-        OVERLAY | RADAR | NET | SKILLS | BOSSFAV => Sizing::Both,
+        OVERLAY | RADAR | NET | SKILLS | BOSSFAV | DVGUIDE => Sizing::Both,
         EVENTS => Sizing::Width,
         _ => Sizing::None,
     }
@@ -849,6 +998,8 @@ fn build(app: &AppHandle, label: &str) -> Result<(), String> {
         ("AION 2 Companion – Events", 300.0, 230.0, 200.0, 80.0)
     } else if label == NET {
         ("AION 2 Companion – Network", 150.0, 34.0, 110.0, 28.0)
+    } else if label == DVGUIDE {
+        ("AION 2 Companion – Daevanion guide", 520.0, 520.0, 160.0, 160.0)
     } else if label == BOSSFAV {
         ("AION 2 Companion – Favourite bosses", 300.0, 110.0, 96.0, 60.0)
     } else if label == SKILLS {
@@ -882,9 +1033,10 @@ fn build(app: &AppHandle, label: &str) -> Result<(), String> {
         .skip_taskbar(true)
         .focused(false)
         .focusable(false)
-        .visible(label != SOULS) // made hidden ahead of its first gain (`souls_popup`)
+        .visible(label != SOULS && label != DVGUIDE) // the soul popup: made hidden ahead of its first gain; the guide: made click-through first
         .resizable(true)
         .maximizable(false) // a double-click on a drag region would maximize it, and tao would re-send its stale visibility
+        .shadow(label != DVGUIDE) // the guide: no invisible frame insets, so its outer rect is the band the page draws
         .build()
         .map(|w| crate::places::follow(app, label, &w, sized_by_hand(label)))
         .map_err(|e| e.to_string())
@@ -917,6 +1069,8 @@ mod tests {
             bossfav: false,
             boss_tiles: None,
             bossfav_any: false,
+            dvguide: false,
+            dv_guide: None,
             follow_game: true,
             front: true,
             opacity: 90,
@@ -943,6 +1097,30 @@ mod tests {
     }
 
     #[test]
+    fn the_daevanion_guide_follows_the_game() {
+        let mut a = auto(15);
+        a.overlay = false;
+        a.dvguide = true;
+        assert!(a.visible().dvguide && a.any());
+        a.front = false;
+        assert!(!a.visible().dvguide, "hidden while another window is in front");
+        a.follow_game = false;
+        assert!(a.visible().dvguide, "not following the game: always shown");
+        a.dvguide = false;
+        assert!(!a.visible().dvguide);
+    }
+
+    #[test]
+    fn on_border_band_corners_outside_scale() {
+        let r = (100.0, 100.0, 500.0, 400.0); // x, y, w, h
+        assert!(on_border((105.0, 300.0), r, 10.0), "left edge");
+        assert!(on_border((595.0, 495.0), r, 10.0), "corner");
+        assert!(!on_border((300.0, 300.0), r, 10.0), "inside: the game's");
+        assert!(!on_border((90.0, 300.0), r, 10.0), "outside the window");
+        assert!(on_border((113.0, 300.0), r, 15.0), "at 150 % the band is 15 px");
+    }
+
+    #[test]
     fn the_skill_cooldowns_overlay_follows_the_game() {
         let mut a = auto(15);
         a.overlay = false;
@@ -962,7 +1140,7 @@ mod tests {
         let mut a = auto(15);
         a.wanted = true;
         a.events = true;
-        let v = |dps, events, cube, radar| Visible { dps, events, cube, radar, net: false, souls: false, skills: false, bossfav: false };
+        let v = |dps, events, cube, radar| Visible { dps, events, cube, radar, net: false, souls: false, skills: false, bossfav: false, dvguide: false };
         a.cube = true;
         a.radar = true;
         assert_eq!(a.visible(), v(true, true, false, false), "the cube popup and the radar wait for a cube");
