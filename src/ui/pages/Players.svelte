@@ -45,9 +45,7 @@
   import PlayerCompare from "../parts/PlayerCompare.svelte";
   import Kpi from "../parts/Kpi.svelte";
   import { ui } from "../state.svelte.ts";
-  import { act } from "../actions.ts";
-  import { charKey, isMine } from "../../domain/keep.ts";
-  import { setKeep } from "../../app/keep.ts";
+  import { keepFor as keepOf } from "../parts/keep.ts";
 
   const REGION_NAMES: Record<string, string> = { eu: "Europe", nae: "NA East", naw: "NA West", la: "Latin America", as: "Asia" };
   const mine = ui.meter?.profile?.serverId ?? 0;
@@ -176,13 +174,7 @@
   let pickingCompare = $state(false), compareFromOther = false;
   function pickOther() { pickingCompare = true; resultsOpen = true; compareError = ""; }
   // Keep (Upgrades): only on the player's own characters; the lines kept on the item now in that slot.
-  const keepFor = (c: Found | null) => c && isMine(c.name, c.serverId, ui.data, me ? { name: me.name, serverId: me.serverId } : null) ? {
-    lines: (p: { slotName: string; name: string }) => {
-      const k = ui.data.keptLines[charKey(c.name, c.serverId)]?.[p.slotName];
-      return k && k.item === p.name ? k.lines : [];
-    },
-    toggle: (p: { slotName: string; name: string }, line: string) => act(() => setKeep(ui.data, c.name, c.serverId, p.slotName, p.name, line)),
-  } : undefined;
+  const keepFor = (c: Found | null) => keepOf(c, me ? { name: me.name, serverId: me.serverId } : null);
   const isMe = (c: Found | null) => !!c && !!me && c.serverId === me.serverId && c.name.toLowerCase() === me.name.toLowerCase();
   function compareWith(c: Found) {
     compareB?.dispose();

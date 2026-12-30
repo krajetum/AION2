@@ -269,7 +269,7 @@ export function keepFor(c: Found | null, me: { name: string; serverId: number } 
 - `npm run check`.
 
 **Tasks**
-- [ ] **T5.1** Move `keepFor` to `ui/parts/keep.ts`, Players uses it — files: `src/ui/parts/keep.ts`, `src/ui/pages/Players.svelte` — proves: browser check that Keep still works on Players.
+- [x] **T5.1** Move `keepFor` to `ui/parts/keep.ts`, Players uses it — files: `src/ui/parts/keep.ts`, `src/ui/pages/Players.svelte` — proves: browser check that Keep still works on Players.
 - [ ] **T5.2** `GearOptimizer.svelte` — files: `src/ui/pages/GearOptimizer.svelte`, `App.svelte` — proves: browser check above.
 
 ## Risks
