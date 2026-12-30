@@ -5,18 +5,19 @@
   import PlayerStats from "../parts/PlayerStats.svelte";
   import { SvelteSet } from "svelte/reactivity";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
-  import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import { NativeSelect, NativeSelectOption } from "$lib/components/ui/native-select/index.js";
-  import { Progress } from "$lib/components/ui/progress/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
   import StatTile from "$lib/components/app/StatTile.svelte";
   import UnderlineTabs from "$lib/components/app/UnderlineTabs.svelte";
   import FightChart from "$lib/components/charts/FightChart.svelte";
-  import { activeText, clock, displayName, hpLeft, short, STATUS_TEXT, TARGET_MODES, viewRows, VIEWS, type MeterUpdate, type MeterView, classColor, skillIconUrl } from "../../domain/meter.ts";
+  import { activeText, clock, cpText, displayName, headText, hpLeft, odyleFor, short, STATUS_TEXT, TARGET_MODES, viewRows, VIEWS, type MeterUpdate, type MeterView, classColor, skillIconUrl } from "../../domain/meter.ts";
   import { trackSeries } from "../../domain/timeline.ts";
+  import Gem from "@lucide/svelte/icons/gem";
+  import TargetBlock from "../parts/TargetBlock.svelte";
+  import { hm } from "../format.ts";
   import { meterOverlay, netOverlay, meterPartyOnly, meterPause, meterReconnect, meterReset, meterTargetMode, meterView, meterWatch, onMeter } from "../../infra/meter.ts";
   import { isDesktop } from "../../infra/system.ts";
   import { act } from "../actions.ts";
@@ -129,11 +130,9 @@
       onclick={() => run(async () => { const on = !ui.data.settings.netOverlay; await act(() => { ui.data.settings.netOverlay = on; }); await netOverlay(on); })}>Ping overlay</Button>
   </div>
 
+  <div class="mb-3"><TargetBlock target={f.target} head={past ? `Ended ${hm(past.endMs)}` : headText(u)} fighting={!past && !!u.fighting && u.status === "connected"}
+    timeMs={f.battleTimeMs} odyle={odyleFor(u, u.profile?.name) ?? null} drag={false} /></div>
   {#if f.target}{@const t = f.target}
-    <div class="mb-3 flex items-baseline gap-2">
-      <h2 class="m-0 text-xl font-semibold">{t.name || "Unknown target"}</h2>{#if t.isBoss}<Badge variant="secondary">Boss</Badge>{/if}
-      <span class="ml-auto text-2xl font-semibold tabular-nums">{clock(f.battleTimeMs)}</span>
-    </div>
     <Card.Root class="mb-3 gap-0 py-0">
       <div class="grid grid-cols-2 divide-border md:grid-cols-4 md:divide-x">
         <StatTile label="Party DPS" tone="dps" active={view === "damage"} value={short(totals.damage / secs)} sub="{short(totals.damage)} damage" />
@@ -142,7 +141,6 @@
         <StatTile label={left != null ? "Boss HP" : "Deaths"} value={left != null ? `${Math.round(left * 100)}%` : String(totals.deaths)}
           sub={left != null ? `of ${short(t.maxHp)} HP · ${totals.deaths} deaths` : ""} />
       </div>
-      {#if left != null}<Progress value={left * 100} class="h-1 rounded-none" />{/if}
     </Card.Root>
   {/if}
 
@@ -163,7 +161,7 @@
           <Table.Cell><span class="flex items-center gap-2">{#if classIcon(r.job)}<img class="size-5 object-contain" src={classIcon(r.job)} alt={r.job} title={r.job}>{:else}<span class="size-5" aria-hidden="true"></span>{/if}
             <span class="font-medium {r.isYou ? 'text-primary' : ''} {!r.name ? 'font-normal text-muted-foreground' : ''}">{displayName(r)}</span>
             {#if r.inParty && !r.isYou && !u.partyOnly}<span class="text-xs text-muted-foreground">party</span>{/if}
-            {#if r.combatPower}<span class="text-xs text-muted-foreground">CP {short(r.combatPower)}</span>{/if}</span></Table.Cell>
+            {#if cpText(r.combatPower)}<span class="inline-flex items-center gap-0.5 text-xs text-chart-2" title="Combat power"><Gem class="size-3" aria-hidden="true" />{cpText(r.combatPower)}</span>{/if}</span></Table.Cell>
           <Table.Cell class="text-right tabular-nums">{short(value)}</Table.Cell>
           <Table.Cell class="text-right font-semibold tabular-nums">{short(perSec)}</Table.Cell>
           <Table.Cell class="text-right tabular-nums">{view === "taken" ? r.hitsTaken : share.toFixed(1) + "%"}</Table.Cell>{#if active}<Table.Cell class="text-right">{activeText(r, f.battleTimeMs)}</Table.Cell>{/if}</Table.Row>

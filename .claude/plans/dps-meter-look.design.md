@@ -104,7 +104,7 @@ rows = `.bar-row` (app.css: `--p`, `--cls`, `.heal` / `.taken`) + the overlay's 
 **Tests:** browser check of the DPS page with the demo fight
 
 **Tasks**
-- [ ] **T3.1** `Dps.svelte`: `TargetBlock` in place of the `h2` + clock row and the `Progress`, CP icon + `cpText` in place of "CP …" — files: `src/ui/pages/Dps.svelte` — proves: browser check
+- [x] **T3.1** `Dps.svelte`: `TargetBlock` in place of the `h2` + clock row and the `Progress`, CP icon + `cpText` in place of "CP …" — files: `src/ui/pages/Dps.svelte` — proves: browser check
 - [ ] **T3.2** CLAUDE.md lines for the overlay, `TargetBlock`, `fighting`, the lock — files: `CLAUDE.md`
 
 ## Risks

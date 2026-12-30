@@ -250,7 +250,7 @@ function demoUpdate(): MeterUpdate {
   const total = shown.reduce((a, { i }) => a + demo.dmg[i], 0) || 1;
   const rows: PlayerRow[] = shown.map(({ p, i }) => ({
     id: i === 4 ? 16546 : i + 1, name: p.name, job: p.job, damage: demo.dmg[i], dps: demo.dmg[i] / Math.max(1, t / 1000),
-    share: demo.dmg[i] / total * 100, hps: i === 3 ? 5_200 : 0, heal: i === 3 ? 5.2 * t : 0, combatPower: 0, gearScore: 0,
+    share: demo.dmg[i] / total * 100, hps: i === 3 ? 5_200 : 0, heal: i === 3 ? 5.2 * t : 0, combatPower: i < 4 ? [265_800, 231_400, 198_000, 176_500][i] : 0, gearScore: 0, // the game sends CP for you and your party only
     isYou: i === 0, inParty: i < 4, isOthers: false, damageTaken: Math.round([3, 0.5, 0.8, 0.6, 1][i] * t), hitsTaken: Math.round(t / 2000),
     deaths: i === 2 && t > 40_000 ? 1 : 0, deathTimes: i === 2 && t > 40_000 ? [38_500] : [], reviveTimes: i === 2 && t > 40_000 ? [47_200] : [], hits: Math.round(t / 350), critRate: [0.42, 0.31, 0.55, 0.12, 0.38][i], activeMs: Math.round(t * [0.92, 0.81, 0.74, 0.55, 0.88][i]),
     buffs: [
