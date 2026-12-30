@@ -88,14 +88,40 @@ export function parseStatLine(desc: string): StatLine | null {
   return m ? { name: m[1].trim(), value: Number(m[2].replace(",", ".")), pct: m[3] === "%" } : null;
 }
 
-/** A board's totals as its Board Effect shows them: stats and skill levels from the open nodes, and how many are open. */
-export interface Board { stats: StatLine[]; skills: StatLine[]; open: number; total: number }
+/** A node's grade: what it costs to open (the game's grey / green / blue / orange glyphs). The Start node comes as grade "None". */
+export type NodeGrade = "Common" | "Rare" | "Legend" | "Unique" | "Start";
+export const GRADE_COST: Record<NodeGrade, number> = { Start: 0, Common: 1, Rare: 2, Legend: 3, Unique: 4 };
+const NODE_KIND: Record<string, BoardNode["kind"]> = { Start: "start", Stat: "stat", SkillLevel: "skill" };
+/** One glyph of a board as the site sends it (`nodeList`): its 1-based place on the grid, cost, effects and whether it is open. */
+export interface BoardNode {
+  id: number; row: number; col: number;
+  grade: NodeGrade; cost: number;
+  kind: "start" | "stat" | "skill";
+  effects: StatLine[];
+  name: string; icon: string; open: boolean;
+}
+/** A node of the site's `nodeList`; null for a hole ("None"), a node without a place, or a grade / type the app doesn't know (never a guessed cost). */
+export function parseNode(x: any): BoardNode | null {
+  const kind = NODE_KIND[str(x?.type)];
+  const row = num(x?.row), col = num(x?.col);
+  if (!kind || row == null || col == null) return null;
+  const grade: NodeGrade | null = kind === "start" ? "Start" : (x.grade in GRADE_COST && x.grade !== "Start" ? x.grade : null);
+  if (!grade) return null;
+  const effects = (Array.isArray(x.effectList) ? x.effectList : []).flatMap((e: any) => str(e?.desc).split(/[;\n]/))
+    .map((d: string) => parseStatLine(d)).filter((l: StatLine | null): l is StatLine => !!l);
+  return { id: num(x.nodeId) ?? 0, row, col, grade, cost: GRADE_COST[grade], kind, effects, name: plain(x.name), icon: str(x.icon), open: x.open === 1 };
+}
+
+/** A board's totals as its Board Effect shows them (stats and skill levels from the open nodes, how many are open) and, when the site sent them, its nodes. */
+export interface Board { stats: StatLine[]; skills: StatLine[]; open: number; total: number; nodes?: BoardNode[]; unknown?: number }
 export function parseBoard(json: any): Board | null {
-  const nodes: any[] = Array.isArray(json?.nodeList) ? json.nodeList : [];
-  if (!nodes.length && !Array.isArray(json?.openStatEffectList)) return null;
+  const raw: any[] = Array.isArray(json?.nodeList) ? json.nodeList : [];
+  if (!raw.length && !Array.isArray(json?.openStatEffectList)) return null;
   const lines = (v: unknown) => (Array.isArray(v) ? v : []).map((x: any) => parseStatLine(str(x?.desc))).filter((x): x is StatLine => !!x);
-  const real = nodes.filter((n) => n && n.type !== "None");
-  return { stats: lines(json?.openStatEffectList), skills: lines(json?.openSkillEffectList), open: real.filter((n) => n.open === 1).length, total: real.length };
+  const real = raw.filter((n) => n && n.type !== "None");
+  const nodes = real.map(parseNode).filter((n): n is BoardNode => !!n);
+  return { stats: lines(json?.openStatEffectList), skills: lines(json?.openSkillEffectList), open: real.filter((n) => n.open === 1).length, total: real.length,
+    nodes, unknown: real.length - nodes.length };
 }
 
 /** Lines of several boards (or pieces) added up by name and kind, in the order they first appear. */

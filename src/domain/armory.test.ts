@@ -114,3 +114,51 @@ test("player search: names starting with what was typed, any case", () => {
   assert.deepEqual(startingWith(found, " gar ").map((x) => x.name), ["Gartino", "garu"]);
   assert.deepEqual(startingWith(found, "Xyz"), []);
 });
+
+// The official answers of a Templar's 7 boards, read 2026-12-30 (src/domain/daevanion.fixture.json, holes dropped).
+const FIXTURE = JSON.parse((await import("node:fs")).readFileSync(new URL("./daevanion.fixture.json", import.meta.url), "utf8")) as
+  { boards: { id: number; name: string; openNodeCount: number; totalNodeCount: number; answer: unknown }[] };
+
+test("Daevanion board: parses every node with its cost and effects (fixture)", async () => {
+  const { parseBoard } = await import("./armory.ts");
+  const boards = FIXTURE.boards.map((b) => ({ name: b.name, b: parseBoard(b.answer)!, open: b.openNodeCount }));
+  assert.deepEqual(boards.map((x) => x.b.nodes!.length), [89, 89, 89, 117, 153, 153, 153]);
+  assert.deepEqual(boards.map((x) => x.b.nodes!.reduce((s, n) => s + n.cost, 0)), [134, 134, 134, 168, 232, 232, 232]);
+  for (const { b, open } of boards) {
+    assert.equal(b.unknown, 0);
+    const start = b.nodes!.filter((n) => n.kind === "start");
+    assert.equal(start.length, 1);
+    assert.deepEqual([start[0].row, start[0].col, start[0].grade, start[0].cost, start[0].effects.length], [8, 8, "Start", 0, 0]);
+    assert.equal(b.nodes!.filter((n) => n.open).length, open); // the profile's openNodeCount
+  }
+  const ariel = boards[4].b.nodes!;
+  const two = ariel.find((n) => n.row === 1 && n.col === 3)!;
+  assert.deepEqual([two.grade, two.cost, two.kind, two.open], ["Rare", 2, "stat", true]);
+  assert.deepEqual(two.effects, [{ name: "PvE Attack", value: 3, pct: false }, { name: "PvE Defense", value: 30, pct: false }]);
+  const skill = boards[0].b.nodes!.find((n) => n.row === 3 && n.col === 9)!;
+  assert.deepEqual([skill.kind, skill.grade, skill.cost, skill.effects[0].name, skill.effects[0].value], ["skill", "Legend", 3, "Annihilate", 1]);
+  const pct = boards[0].b.nodes!.find((n) => n.row === 3 && n.col === 3)!;
+  assert.deepEqual([pct.grade, pct.cost, pct.effects[0]], ["Unique", 4, { name: "Combat Speed", value: 1.5, pct: true }]);
+});
+
+test("Daevanion board: totals unchanged with nodes", async () => {
+  const { parseBoard } = await import("./armory.ts");
+  const b = parseBoard(FIXTURE.boards[0].answer)!;
+  assert.equal(b.open, 69);
+  assert.equal(b.total, 89); // counted as before: every non-hole node, Start included
+  assert.ok(b.stats.some((s) => s.name === "Attack Bonus" && s.value === 30));
+});
+
+test("Daevanion board: an unknown grade or a missing place is skipped and counted", async () => {
+  const { parseBoard, parseNode } = await import("./armory.ts");
+  const ok = { nodeId: 1, row: 8, col: 8, grade: "None", type: "Start", effectList: [{ desc: "" }], open: 0 };
+  const b = parseBoard({ nodeList: [ok,
+    { nodeId: 2, row: 8, col: 9, grade: "Mythic", type: "Stat", effectList: [{ desc: "HP +100" }], open: 0 },
+    { nodeId: 3, col: 7, grade: "Common", type: "Stat", effectList: [{ desc: "HP +100" }], open: 0 },
+    { nodeId: 4, row: 8, col: 7, grade: "Common", type: "None", effectList: [], open: 0 },
+    { nodeId: 5, row: 7, col: 8, grade: "Rare", type: "Stat", effectList: [{ desc: "Attack Bonus +3;Block +5" }], open: 1 }] })!;
+  assert.deepEqual(b.nodes!.map((n) => n.id), [1, 5]);
+  assert.equal(b.unknown, 2);
+  assert.deepEqual(b.nodes![1].effects.map((e) => e.name), ["Attack Bonus", "Block"]); // one desc holding two lines is split
+  assert.equal(parseNode({ type: "None" }), null);
+});
