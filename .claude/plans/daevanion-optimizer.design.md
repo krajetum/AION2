@@ -1,6 +1,6 @@
 # Daevanion optimizer and Gear optimizer (Plan section): design
 
-Status: building · Plan: daevanion-optimizer.plan.md · Designed: 2026-12-30
+Status: built · Plan: daevanion-optimizer.plan.md · Designed: 2026-12-30
 
 ## Overview
 `parseBoard` stops throwing the node list away. Each board becomes a list of `BoardNode`s with grid position, cost and effects.
@@ -283,6 +283,7 @@ export function keepFor(c: Found | null, me: { name: string; serverId: number } 
 - 2026-12-30, F4/F5 UI checks: the app's browser pane runs on the player's PC and can't open the workspace's `npm run dev`, so the UI checks run in headless Chrome in the workspace (Chrome DevTools Protocol script, screenshots), on the same `npm run dev` page; nothing in the app changes.
 
 - 2026-12-30, T4.4: the effects order is kept per pool on the page (`orders[poolKey]`), since Ariel / Azphel / Marchutan have other effects than the shared pool; a preset's flat `order` is every pool's order joined, and loading splits it back by each pool's effects. Grade colours became tokens in `app.css` (`--grade-*`), as `design.test.ts` asks.
+- 2026-12-30, review: `DaevanionPreset.order` / `mins` are per pool (`Record<poolKey, …>`, not a flat list: the pools share effects, so one flat order merged their orders and minimums leaked to other pools); `optimize` ignores Require / Avoid marks on boards it isn't given; the page resets its setup when another character opens, shows boards that failed with Try again, disables preset loading while boards are read, applies typed points after 150 ms; the picker's automatic search no longer overrides a pick made meanwhile.
 
 ## Plan changes
 Review (2026-12-30), design only: effects keyed by name + %; a minimum counts as ticked; Require may cross unticked connectors; flatter rank weights; worst-case timing test with CI headroom; boards-only sheet load; T4.1 file list completed; demo board name fixed.

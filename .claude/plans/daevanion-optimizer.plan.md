@@ -1,6 +1,6 @@
 # Daevanion optimizer and Gear optimizer (Plan section)
 
-Status: designed · Type: feature · Planned: 2026-12-30 · Design: daevanion-optimizer.design.md
+Status: built · Type: feature · Planned: 2026-12-30 · Design: daevanion-optimizer.design.md
 
 ## Problem
 The player wants a Daevanion optimizer like NotMeter's: pick the stats and skills you want, in order, set minimums and Require/Avoid nodes,
