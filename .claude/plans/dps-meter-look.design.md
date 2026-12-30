@@ -105,7 +105,7 @@ rows = `.bar-row` (app.css: `--p`, `--cls`, `.heal` / `.taken`) + the overlay's 
 
 **Tasks**
 - [x] **T3.1** `Dps.svelte`: `TargetBlock` in place of the `h2` + clock row and the `Progress`, CP icon + `cpText` in place of "CP …" — files: `src/ui/pages/Dps.svelte` — proves: browser check
-- [ ] **T3.2** CLAUDE.md lines for the overlay, `TargetBlock`, `fighting`, the lock — files: `CLAUDE.md`
+- [x] **T3.2** CLAUDE.md lines for the overlay, `TargetBlock`, `fighting`, the lock — files: `CLAUDE.md`
 
 ## Risks
 - The emitted value now changes when `fighting` flips → at most one extra event per flip (fine at 200 ms)
