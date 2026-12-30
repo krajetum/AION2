@@ -1,7 +1,7 @@
 // Daevanion optimizer (Plan › Daevanion optimizer, `daevanion-optimizer.plan.md` / `.design.md`): which glyphs to open next
 // on a class's boards for the stats and skills the player wants, with the points they have left. Boards come from the
 // official site (`armory.ts` `parseBoard` nodes); everything here is pure.
-import type { BoardNode, StatLine } from "./armory.ts";
+import { addLines, type BoardNode, type StatLine } from "./armory.ts";
 
 /** Boards sharing one pool of points: the four Lords share the crystals' points, the others have their own (by board name: ids differ per class). */
 export const POOLS: string[][] = [["Nezekan", "Zikel", "Vaizel", "Triniel"], ["Ariel"], ["Azphel"], ["Marchutan"]];
@@ -55,4 +55,159 @@ export function nodeValue(node: BoardNode, weights: Map<string, number>, typical
     v += w * l.value / t;
   }
   return v;
+}
+
+export interface OptInput {
+  boards: OptBoard[];             // the pool's boards, or one board
+  points: number;                 // points still to spend (the number before the "/" next to the crystal)
+  order: string[];                // ticked effect keys, 1st = most weight
+  mins: Record<string, number>;   // effect key → minimum glyphs (owned ones count); an effect with a minimum counts as ticked
+  require: NodeRef[]; avoid: NodeRef[];
+  connect: boolean;               // true = any glyph not avoided may connect; false = only glyphs with a ticked effect (and Require paths)
+  typical?: Map<string, number>;  // effect key → usual value per glyph (the page passes every board of the class); default: these boards'
+}
+export interface Step extends NodeRef { cost: number; n: number } // n = 1-based click order on its board
+export type Unmet = { kind: "min"; effect: string; have: number; want: number } | { kind: "require"; ref: NodeRef } | { kind: "avoid-require"; ref: NodeRef };
+export interface OptResult { steps: Step[]; perBoard: Record<string, number>; spent: number; added: StatLine[]; unmet: Unmet[] }
+
+const cell = (row: number, col: number) => `${row},${col}`;
+const NEAR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/** One board while the engine works on it: its glyphs by place and the ones taken (start + owned + chosen). */
+class Grid {
+  readonly at = new Map<string, BoardNode>();
+  readonly taken = new Set<string>();
+  readonly owned = new Set<string>();
+  readonly board: OptBoard;
+  constructor(board: OptBoard) {
+    this.board = board;
+    for (const n of board.nodes) {
+      const k = cell(n.row, n.col);
+      this.at.set(k, n);
+      if (n.kind === "start" || n.open) { this.taken.add(k); this.owned.add(k); }
+    }
+  }
+  /** Cheapest way (the cost of every glyph entered) from the taken glyphs to every glyph `ok` lets through. */
+  reach(ok: (n: BoardNode, k: string) => boolean): { dist: Map<string, number>; prev: Map<string, string> } {
+    const dist = new Map<string, number>(), prev = new Map<string, string>(), done = new Set<string>();
+    const queue: [number, string][] = [];
+    for (const k of this.taken) { dist.set(k, 0); queue.push([0, k]); }
+    while (queue.length) {
+      let best = 0;
+      for (let i = 1; i < queue.length; i++) if (queue[i][0] < queue[best][0]) best = i;
+      const [d, k] = queue[best];
+      queue[best] = queue[queue.length - 1]; queue.pop();
+      if (done.has(k)) continue;
+      done.add(k);
+      const [r, c] = k.split(",").map(Number);
+      for (const [dr, dc] of NEAR) {
+        const nk = cell(r + dr, c + dc), n = this.at.get(nk);
+        if (!n || done.has(nk) || this.taken.has(nk) || !ok(n, nk)) continue;
+        const nd = d + n.cost;
+        if (nd < (dist.get(nk) ?? Infinity)) { dist.set(nk, nd); prev.set(nk, k); queue.push([nd, nk]); }
+      }
+    }
+    return { dist, prev };
+  }
+  /** The glyphs to open to reach `k`, from the taken side outward. */
+  path(prev: Map<string, string>, k: string): string[] {
+    const out: string[] = [];
+    for (let x: string | undefined = k; x && !this.taken.has(x); x = prev.get(x)) out.unshift(x);
+    return out;
+  }
+}
+
+/** Which glyphs to open, in click order, for the effects wanted with the points left (path greedy, ADR-1):
+ *  Require glyphs first (nearest first), then each minimum, then the best value per point until the points run out. */
+export function optimize(input: OptInput): OptResult {
+  const { boards, order, mins, connect } = input;
+  const typical = input.typical ?? typicalOf(boards);
+  const weights = new Map(order.map((k, i) => [k, rankWeight(i, order.length)]));
+  const minKeys = [...order.filter((k) => mins[k] > 0), ...Object.keys(mins).filter((k) => mins[k] > 0 && !order.includes(k))];
+  for (const k of minKeys) if (!weights.has(k)) weights.set(k, rankWeight(order.length, order.length + 1));
+  const ref = (b: string, k: string) => `${b}|${k}`;
+  const avoid = new Set(input.avoid.map((r) => ref(r.board, cell(r.row, r.col))));
+  const required = new Set(input.require.map((r) => ref(r.board, cell(r.row, r.col))));
+  const grids = boards.filter((b) => b.nodes.length).map((b) => new Grid(b));
+  const value = new Map<BoardNode, number>();
+  const valueOf = (n: BoardNode) => value.get(n) ?? value.set(n, nodeValue(n, weights, typical)).get(n)!;
+  const wanted = (n: BoardNode) => n.effects.some((l) => weights.has(effectKey(l)));
+  const steps: Step[] = [], unmet: Unmet[] = [];
+  let left = Math.max(0, Math.floor(input.points));
+
+  const allowed = (g: Grid, forRequire: boolean) => (n: BoardNode, k: string) =>
+    !avoid.has(ref(g.board.name, k)) && (connect || forRequire || wanted(n) || required.has(ref(g.board.name, k)));
+  const take = (g: Grid, path: string[]) => {
+    for (const k of path) {
+      const n = g.at.get(k)!;
+      g.taken.add(k);
+      left -= n.cost;
+      steps.push({ board: g.board.name, row: n.row, col: n.col, cost: n.cost, n: steps.filter((s) => s.board === g.board.name).length + 1 });
+    }
+  };
+  /** The best path over every board to a glyph `target` accepts: the most value per point, then the most value, then the cheapest. */
+  const best = (target: (n: BoardNode) => boolean) => {
+    let pick: { g: Grid; path: string[]; ratio: number; value: number; cost: number } | null = null;
+    for (const g of grids) {
+      const { dist, prev } = g.reach(allowed(g, false));
+      for (const [k, cost] of dist) {
+        if (cost === 0 || cost > left || !target(g.at.get(k)!)) continue;
+        const path = g.path(prev, k), v = path.reduce((s, p) => s + valueOf(g.at.get(p)!), 0), ratio = v / cost;
+        if (!pick || ratio > pick.ratio + 1e-9 || (Math.abs(ratio - pick.ratio) <= 1e-9 && (v > pick.value + 1e-9 || (Math.abs(v - pick.value) <= 1e-9 && cost < pick.cost))))
+          pick = { g, path, ratio, value: v, cost };
+      }
+    }
+    return pick;
+  };
+
+  // (a) Require glyphs, nearest first.
+  const pending = input.require.filter((r) => {
+    if (!avoid.has(ref(r.board, cell(r.row, r.col)))) return true;
+    unmet.push({ kind: "avoid-require", ref: r });
+    return false;
+  });
+  while (pending.length) {
+    let pick: { i: number; g: Grid; path: string[]; cost: number } | null = null;
+    for (let i = 0; i < pending.length; i++) {
+      const r = pending[i], g = grids.find((x) => x.board.name === r.board), k = cell(r.row, r.col);
+      if (!g || !g.at.has(k)) continue;
+      if (g.taken.has(k)) { pick = { i, g, path: [], cost: 0 }; break; }
+      const { dist, prev } = g.reach(allowed(g, true));
+      const cost = dist.get(k);
+      if (cost != null && cost <= left && (!pick || cost < pick.cost)) pick = { i, g, path: g.path(prev, k), cost };
+    }
+    if (!pick) { for (const r of pending) unmet.push({ kind: "require", ref: r }); break; }
+    take(pick.g, pick.path);
+    pending.splice(pick.i, 1);
+  }
+
+  // (b) Minimums, owned glyphs counting.
+  const count = (key: string) => grids.reduce((s, g) => s + [...g.taken].filter((k) => g.at.get(k)!.effects.some((l) => effectKey(l) === key)).length, 0);
+  for (const key of minKeys) {
+    let have = count(key);
+    while (have < mins[key]) {
+      const pick = best((n) => n.effects.some((l) => effectKey(l) === key));
+      if (!pick) break;
+      take(pick.g, pick.path);
+      have = count(key);
+    }
+    if (have < mins[key]) unmet.push({ kind: "min", effect: key, have, want: mins[key] });
+  }
+
+  // (c) Value per point.
+  for (;;) {
+    const pick = best((n) => valueOf(n) > 0);
+    if (!pick || pick.value <= 0) break;
+    take(pick.g, pick.path);
+  }
+
+  return finish(boards, grids, steps, unmet);
+}
+
+function finish(boards: OptBoard[], grids: Grid[], steps: Step[], unmet: Unmet[]): OptResult {
+  const perBoard: Record<string, number> = {};
+  for (const b of boards) perBoard[b.name] = 0;
+  for (const s of steps) perBoard[s.board] += s.cost;
+  const node = (s: Step) => grids.find((g) => g.board.name === s.board)!.at.get(cell(s.row, s.col))!;
+  return { steps, perBoard, spent: steps.reduce((a, s) => a + s.cost, 0), added: addLines(steps.map((s) => node(s).effects)), unmet };
 }

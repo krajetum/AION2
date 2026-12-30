@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseBoard, type BoardNode } from "./armory.ts";
-import { effectKey, effectsOf, nodeValue, POOLS, poolKey, poolOf, rankWeight, typicalOf, type OptBoard } from "./daevanion.ts";
+import { effectKey, effectsOf, nodeValue, optimize, POOLS, poolKey, poolOf, rankWeight, typicalOf, type OptBoard, type OptInput, type OptResult } from "./daevanion.ts";
 
 // The official answers of a Templar's 7 boards, read 2026-12-30.
 const FIXTURE = JSON.parse(readFileSync(new URL("./daevanion.fixture.json", import.meta.url), "utf8")) as { boards: { name: string; answer: unknown }[] };
@@ -66,4 +66,156 @@ test("node value: only ticked effects count, both lines of a two-effect glyph", 
   assert.equal(nodeValue(two, new Map(), t), 0);
   assert.equal(nodeValue(two, new Map([["PvE Attack|false", 1]]), t), 1);
   assert.equal(nodeValue(two, new Map([["PvE Attack|false", 1], ["PvE Defense|false", 0.5]]), t), 1.5);
+});
+
+// ---- optimize ----
+const cleared = (b: OptBoard): OptBoard => ({ name: b.name, nodes: b.nodes.map((n) => ({ ...n, open: false })) });
+const all = (boards: OptBoard[]) => effectsOf(boards).map((e) => e.key);
+const run = (boards: OptBoard[], points: number, over: Partial<OptInput> = {}): OptResult =>
+  optimize({ boards, points, order: all(boards), mins: {}, require: [], avoid: [], connect: false, ...over });
+const at = (r: OptResult, board: string) => r.steps.filter((s) => s.board === board).map((s) => `${s.row},${s.col}`);
+
+/** Every step sits orthogonally next to the start, an owned glyph or an earlier step of its board (by n). */
+function assertClickable(r: OptResult, boards: OptBoard[]) {
+  for (const b of boards) {
+    const have = new Set(b.nodes.filter((n) => n.kind === "start" || n.open).map((n) => `${n.row},${n.col}`));
+    for (const s of r.steps.filter((x) => x.board === b.name).sort((x, y) => x.n - y.n)) {
+      const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dr, dc]) => have.has(`${s.row + dr},${s.col + dc}`));
+      assert.ok(near, `${b.name} ${s.row},${s.col} (#${s.n}) is not next to an open glyph`);
+      assert.ok(!have.has(`${s.row},${s.col}`), `${b.name} ${s.row},${s.col} taken twice`);
+      have.add(`${s.row},${s.col}`);
+    }
+  }
+}
+
+test("optimize: never diagonal, always connected in click order", () => {
+  const boards = [board("Nezekan")];
+  assertClickable(run(boards, 60, { connect: true }), boards);
+  const ariel = [cleared(board("Ariel"))];
+  assertClickable(run(ariel, 120, { connect: true }), ariel);
+});
+
+test("optimize: never over budget; costs and per-board points add up", () => {
+  const boards = [cleared(board("Nezekan")), cleared(board("Zikel"))];
+  for (const points of [0, 1, 5, 20, 57, 300]) {
+    const r = run(boards, points, { connect: true });
+    assert.ok(r.spent <= points, `${points}`);
+    assert.equal(r.spent, r.steps.reduce((s, x) => s + x.cost, 0));
+    assert.equal(Object.values(r.perBoard).reduce((a, b) => a + b, 0), r.spent);
+  }
+  assert.equal(run(boards, 300, { connect: true }).spent, 268); // everything: 134 + 134
+});
+
+test("optimize: owned glyphs are free and never steps", () => {
+  const b = board("Nezekan");
+  const r = run([b], 40, { connect: true });
+  const owned = new Set(b.nodes.filter((n) => n.open).map((n) => `${n.row},${n.col}`));
+  assert.ok(r.steps.length > 0);
+  for (const k of at(r, "Nezekan")) assert.ok(!owned.has(k), k);
+  assert.ok(r.spent <= 40 && r.spent <= 134 - b.nodes.filter((n) => n.open).reduce((s, n) => s + n.cost, 0));
+});
+
+test("optimize: nothing to spend or nothing ticked = no steps", () => {
+  const b = [cleared(board("Ariel"))];
+  assert.equal(run(b, 0).steps.length, 0);
+  assert.equal(run(b, 50, { order: [] }).steps.length, 0);
+});
+
+test("optimize: Avoid is never taken", () => {
+  const b = [cleared(board("Ariel"))];
+  const first = run(b, 30, { connect: true });
+  const [row, col] = at(first, "Ariel")[0].split(",").map(Number);
+  const r = run(b, 30, { connect: true, avoid: [{ board: "Ariel", row, col }] });
+  assert.ok(!at(r, "Ariel").includes(`${row},${col}`));
+  assertClickable(r, b);
+});
+
+test("optimize: connect off = only glyphs with a ticked effect (NotMeter: Critical Hit alone on Ariel, nothing owned, gives no path)", () => {
+  const b = [cleared(board("Ariel"))];
+  assert.equal(run(b, 20, { order: ["Critical Hit|false"] }).steps.length, 0);
+  const tickedOnly = run(b, 40, { order: ["PvE Attack|false", "PvE Defense|false"] });
+  assert.ok(tickedOnly.steps.length > 0);
+  const node = (s: { row: number; col: number }) => b[0].nodes.find((n) => n.row === s.row && n.col === s.col)!;
+  for (const s of tickedOnly.steps) assert.ok(node(s).effects.some((e) => e.name === "PvE Attack" || e.name === "PvE Defense"));
+});
+
+test("optimize: connect on crosses other glyphs to reach a ticked one", () => {
+  const b = [cleared(board("Ariel"))];
+  const r = run(b, 40, { order: ["Critical Hit|false"], connect: true });
+  assert.ok(r.added.some((l) => l.name === "Critical Hit"));
+  assertClickable(r, b);
+});
+
+test("optimize: higher priority wins at equal cost", () => {
+  const b = [tiny("T", ["aSb"])];
+  assert.deepEqual(at(run(b, 1, { order: ["b|false", "a|false"] }), "T"), ["1,3"]);
+  assert.deepEqual(at(run(b, 1, { order: ["a|false", "b|false"] }), "T"), ["1,1"]);
+});
+
+test("optimize: cheap glyphs per point beat far ones (Ariel, 20 points, everything ticked)", () => {
+  const b = [cleared(board("Ariel"))];
+  const r = run(b, 20);
+  assert.ok(r.steps.length >= 15, `${r.steps.length} glyphs`); // NotMeter took 18
+  assert.ok(r.spent <= 20);
+});
+
+test("optimize: Require reached first, even far and through unticked glyphs with connect off", () => {
+  // S a a a x: x is required, only "b" is ticked, the a's must be crossed.
+  const b = [tiny("T", ["Saaax", "b...."])];
+  const r = run(b, 5, { order: ["b|false"], require: [{ board: "T", row: 1, col: 5 }] });
+  assert.deepEqual(at(r, "T").slice(0, 4), ["1,2", "1,3", "1,4", "1,5"]);
+  assert.ok(at(r, "T").includes("2,1")); // the point left goes to value
+  assert.deepEqual(r.unmet, []);
+});
+
+test("optimize: an unreachable or too dear Require is reported, the rest still optimized", () => {
+  const b = [tiny("T", ["Saaax", "b...."])];
+  const r = run(b, 2, { order: ["b|false"], require: [{ board: "T", row: 1, col: 5 }] });
+  assert.deepEqual(r.unmet, [{ kind: "require", ref: { board: "T", row: 1, col: 5 } }]);
+  assert.ok(at(r, "T").includes("2,1"));
+});
+
+test("optimize: an Avoided Require is reported, never taken", () => {
+  const b = [tiny("T", ["Sx"])];
+  const ref = { board: "T", row: 1, col: 2 };
+  const r = run(b, 5, { require: [ref], avoid: [ref] });
+  assert.deepEqual(r.unmet, [{ kind: "avoid-require", ref }]);
+  assert.equal(r.steps.length, 0);
+});
+
+test("optimize: minimums before value", () => {
+  // a is 1st but b needs 2 glyphs: with 3 points, two b's first, then one a.
+  const b = [tiny("T", ["aaSbb"])];
+  const r = run(b, 3, { order: ["a|false", "b|false"], mins: { "b|false": 2 } });
+  assert.deepEqual(new Set(at(r, "T")), new Set(["1,4", "1,5", "1,2"]));
+  assert.deepEqual(r.unmet, []);
+});
+
+test("optimize: a minimum on an unticked effect is met (connect off)", () => {
+  const b = [tiny("T", ["aaSbb"])];
+  const r = run(b, 2, { order: ["a|false"], mins: { "b|false": 2 } });
+  assert.deepEqual(at(r, "T"), ["1,4", "1,5"]);
+});
+
+test("optimize: owned glyphs count for minimums; a minimum over what exists is reported", () => {
+  const t = tiny("T", ["aaSbb"]);
+  t.nodes.find((n) => n.col === 4)!.open = true;
+  const r = run([t], 1, { order: ["a|false"], mins: { "b|false": 2 } });
+  assert.deepEqual(at(r, "T"), ["1,5"]);
+  const over = run([tiny("T", ["aaSbb"])], 9, { mins: { "b|false": 3 } });
+  assert.deepEqual(over.unmet, [{ kind: "min", effect: "b|false", have: 2, want: 3 }]);
+});
+
+test("optimize: splits the 4-board pool", () => {
+  const pool = POOLS[0].map((n) => cleared(board(n)));
+  const r = run(pool, 120, { connect: true });
+  assert.ok(r.spent <= 120 && r.spent >= 115);
+  assert.ok(Object.values(r.perBoard).filter((v) => v > 0).length > 1, JSON.stringify(r.perBoard));
+  assertClickable(r, pool);
+});
+
+test("optimize: one board only uses that board", () => {
+  const r = run([cleared(board("Zikel"))], 50, { connect: true });
+  assert.deepEqual(Object.keys(r.perBoard), ["Zikel"]);
+  assert.ok(r.steps.every((s) => s.board === "Zikel"));
 });
