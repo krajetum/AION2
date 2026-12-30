@@ -270,7 +270,7 @@ export function keepFor(c: Found | null, me: { name: string; serverId: number } 
 
 **Tasks**
 - [x] **T5.1** Move `keepFor` to `ui/parts/keep.ts`, Players uses it — files: `src/ui/parts/keep.ts`, `src/ui/pages/Players.svelte` — proves: browser check that Keep still works on Players.
-- [ ] **T5.2** `GearOptimizer.svelte` — files: `src/ui/pages/GearOptimizer.svelte`, `App.svelte` — proves: browser check above.
+- [x] **T5.2** `GearOptimizer.svelte` — files: `src/ui/pages/GearOptimizer.svelte`, `App.svelte` — proves: browser check above.
 
 ## Risks
 - **The path quality looks wrong to the player** → constants in `rankWeight` / `nodeValue`, fixture tests for the agreed cases, a tuning round with the player after T2.3 (the plan's open question).
