@@ -90,7 +90,7 @@ pub fn pick_place(kept: Option<(i32, i32)>, size: Option<(i32, i32)>, on_screen:
 **Tasks**
 - [x] **T1.1** `guideSquares` + `DvGuide` (test first) — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: "guideSquares…"
 - [x] **T1.2** `ui/guide.ts` `gripAt`, `pressOutcome`, constants (tests first) — files: `src/ui/guide.ts`, `guide.test.ts` — proves: the two tests
-- [ ] **T1.3** Rust places: `set_board`, `guide_key`, `pick_place` (tests first), `follow` remembering under the board — files: `src-tauri/src/places.rs` — proves: the places tests
+- [x] **T1.3** Rust places: `set_board`, `guide_key`, `pick_place` (tests first), `follow` remembering under the board — files: `src-tauri/src/places.rs` — proves: the places tests
 - [ ] **T1.4** Rust window: `DVGUIDE` in `Auto` / `Visible` / `any()` / the loop / the edit branch (test first), `build`, `set_click_through`, the watch thread with `on_border` (test first), `dv_guide` / `dv_guide_state` registered in `lib.rs`, `dvguide` in `capabilities/default.json` — files: `meter.rs`, `lib.rs`, `capabilities/default.json` — proves: the meter tests + `cargo build`
 - [ ] **T1.5** `ui/DvGuideOverlay.svelte`, `main.ts` `#dvguide`, `infra/meter.ts` `dvGuide` / `onDvGuide` (Tauri event + state; localStorage in the browser), the `style.css` override — files: those — proves: svelte-check + browser check of `#dvguide`
 
