@@ -101,7 +101,7 @@ pub fn pick_place(kept: Option<(i32, i32)>, size: Option<(i32, i32)>, on_screen:
 
 **Tasks**
 - [x] **T2.1** the button, the effect and the hint — files: `src/ui/pages/Daevanion.svelte` — proves: browser check
-- [ ] **T2.2** CLAUDE.md lines — files: `CLAUDE.md`
+- [x] **T2.2** CLAUDE.md lines — files: `CLAUDE.md`
 
 ## Risks
 - `WS_EX_TRANSPARENT` on a WebView2 window → check on the player's PC; fallback: the two-window ring (`SetWindowRgn`) noted in ADR-2
