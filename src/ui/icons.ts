@@ -4,13 +4,13 @@ import type { Component } from "svelte";
 import {
   Bell, BookOpen, CalendarDays, CalendarRange, ChartColumn, ChevronRight, Coins, Crown, Download, Hammer, House,
   Map as MapIcon, MapPin, Move, Newspaper, PanelRight, PawPrint, Play, ScrollText, Search, Settings, Sparkles, Sun, Swords,
-  Timer, Trophy, Upload, Users, UserSearch, Volume2, VolumeX, X,
+  Timer, Trophy, Upload, Users, UserSearch, Volume2, VolumeX, Waypoints, X,
   Activity, Brain, CircleDot, Clover, Compass, Crosshair, Droplet, Dumbbell, Eye, Feather, Flame, Footprints, Gauge, Gem,
   Hand, HardHat, Heart, Hourglass, Link, Moon, Orbit, Scroll, Shield, ShieldHalf, Shirt, Sparkle, Star, Sword, Target, WandSparkles, Wind, Zap,
 } from "@lucide/svelte";
 
 export const ICON: Record<string, Component> = {
-  home: House, daily: Sun, weekly: CalendarDays, monthly: CalendarRange, plan: Timer, season: Coins,
+  home: House, daily: Sun, weekly: CalendarDays, monthly: CalendarRange, plan: Timer, daevanion: Waypoints, gearopt: Shirt, season: Coins,
   crafting: Hammer, bell: Bell, bosses: Crown, arena: Swords, map: MapIcon, pets: PawPrint, dps: ChartColumn,
   fights: ScrollText, enhance: Sparkles, players: UserSearch, guild: Users, wiki: BookOpen, trophies: Trophy,
   news: Newspaper, settings: Settings, credits: Heart, download: Download, upload: Upload, pin: MapPin, search: Search,

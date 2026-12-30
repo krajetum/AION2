@@ -65,8 +65,8 @@ export class CharacterSheet {
   /** Pieces to reroll and arcana with skills missing or levels wasted: the Upgrades tab's badge. */
   readonly toImprove: number = $derived(this.upgrades.todo.length + this.upgrades.arcana.filter((x) => x.plan.missing.length || x.plan.wasted.length).length);
 
-  /** Starts every request, once. */
-  load() {
+  /** Starts every request, once. `gear: false` = the profile and its boards only (Plan › Daevanion optimizer: no equipment or piece requests). */
+  load({ gear = true }: { gear?: boolean } = {}) {
     if (this.#started) return;
     this.#started = true;
     const { characterId: id, serverId: server } = this.found;
@@ -77,6 +77,7 @@ export class CharacterSheet {
       for (const b of p.boards ?? []) if (b.id) boardOf(id, server, b.id).then(
         (v) => { if (this.#live) this.boards[b.id] = v; }, (e) => { if (this.#live) { this.boards[b.id] = null; this.boardsError = text(e); } });
     }, (e) => { if (this.#live) this.error = text(e); }).finally(() => { if (this.#live) this.loading = false; });
+    if (!gear) return;
     equipmentOf(id, server).then((v) => {
       if (!this.#live) return;
       this.eq = v;

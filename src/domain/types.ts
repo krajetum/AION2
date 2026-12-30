@@ -123,6 +123,7 @@ export interface AppData {
   keptLines: import("./keep.ts").KeptLines; // Players › Upgrades: lines the player keeps, per character and slot (src/domain/keep.ts)
   bossDefaulted: number[];               // bosses already armed once by default (BOSS_CHANNELS `armed`): not again after the player turns one off
   bossNames: Record<string, string>;     // world-map boss id → the player's name for a boss the game data doesn't name
+  daevanionPresets: import("./daevanion.ts").DaevanionPreset[]; // Plan › Daevanion optimizer: the player's named setups, per class (src/domain/daevanion.ts)
   bossFavorites: string[];               // starred boss ids, in the player's order (Field bosses › Favourites, src/domain/bosses.ts)
   bossSpots: import("./bosses.ts").BossSpots; // boss id → its last position seen in game (the Map button)
   arena: ArenaLog;                    // arena matchup log (src/domain/arena.ts)

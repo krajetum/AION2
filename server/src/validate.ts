@@ -406,18 +406,22 @@ export function parseServerId(s: string): number | null {
   return isInt(n) && n > 0 ? n : null;
 }
 
-/** Raid plan: a week of hours (7 x 24, Monday 00:00 first, server time), one bit each, as 42 hex digits (domain/raidplan.ts). */
+/** Raid plan: a week of hours (7 x 24, server time; every week's Monday 00:00 first, a Wednesday-keyed week Wednesday 00:00 first), one bit each, as 42 hex digits (domain/raidplan.ts). */
 export const WEEK_HOURS = 168;
 export const SLOTS_HEX = WEEK_HOURS / 4;
-export const MAX_WEEKS = 4; // "only this week" entries kept per member: this week and the next 3 (the app's calendar, PLAN_WEEKS)
+// "only this week" entries kept per member: the app's calendar shows this week and the next 3 (PLAN_WEEKS), keyed by the
+// reset week's Wednesday since 2026-12-29; older apps keep Monday keys, so both can be there at once.
+export const MAX_WEEKS = 8;
 const DAY_MS = 86_400_000;
 const isSlots = (v: unknown): v is string => typeof v === "string" && v.length === SLOTS_HEX && /^[0-9a-fA-F]+$/.test(v);
 const WEEK_RE = /^\d{4}-\d{2}-\d{2}$/;
-/** A week's Monday as the app sends it: a real date from last week to 3 weeks ahead (the zone's offset doesn't matter here). */
+/** A week's first day as the app sends it: a Monday (apps before 2026-12-29) or a Wednesday (the reset week, slots from
+ *  Wednesday 00:00), a real date from last week to 3 weeks ahead (the zone's offset doesn't matter here). */
+const WEEK_DAYS = new Set([1, 3]);
 const isWeek = (v: unknown, now: number): v is string => {
   if (typeof v !== "string" || !WEEK_RE.test(v)) return false;
   const t = Date.parse(v + "T00:00:00Z");
-  return Number.isFinite(t) && new Date(t).getUTCDay() === 1 && t >= now - 8 * DAY_MS && t <= now + 22 * DAY_MS;
+  return Number.isFinite(t) && WEEK_DAYS.has(new Date(t).getUTCDay()) && t >= now - 8 * DAY_MS && t <= now + 22 * DAY_MS;
 };
 export interface AvailabilityPost { install: string; slots: string | null; week: { start: string; slots: string | null } | null }
 /** Every week's hours (`slots`), and/or one week's (`week`: its hours, or null = back to every week's). */

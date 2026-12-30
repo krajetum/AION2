@@ -72,6 +72,8 @@
   --muted-foreground: #b4c2d7; --faint-foreground: #9babc3;
   --primary: #8fd3ff; --primary-fill: #2a6fa8; --ring: #8fd3ff; --sidebar-primary: #8fd3ff;
   --gold: #f2b84b; --gold-bg: #3d2c0d; --gold-ink: #f3cb8a;
+  /* Daevanion glyph grades as the game colours them (Plan › Daevanion optimizer): grey 1 point, green 2, blue 3, orange 4. */
+  --grade-start: #e8e3d3; --grade-common: #8b9099; --grade-rare: #3fae5b; --grade-legend: #3b82f6; --grade-unique: #f59e0b;
 }
 /* Halloween: dusk purple, pumpkin orange. Colours only. */
 :root[data-season="halloween"] {

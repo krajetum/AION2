@@ -17,7 +17,7 @@ interface DemoPiece {
 }
 interface DemoChar {
   className: string; level: number; cp: number; itemLevel: number; title: string;
-  stats: [string, number, string[]][]; boards: [id: number, name: string, open: number, total: number, stats: string[], skills: string[]][];
+  stats: [string, number, string[]][]; boards: [id: number, name: string, open: number, size: number, stats: string[], skills: string[]][]; // size = the grid's side (11 / 15)
   pieces: DemoPiece[]; active: [string, number][]; passive: [string, number][]; stigma: [string, number, boolean][];
   pet: [string, number] | null; wing: [string, string] | null;
 }
@@ -29,9 +29,9 @@ const ALT: DemoChar = {
     ["Constitution", 356, ["HP +3,560"]], ["Willpower", 240, ["MP +480"]], ["Mystic Resonance", 17, ["Demo stat no icon maps"]],
   ],
   boards: [
-    [11, "Nezakan", 52, 80, ["Attack Bonus +30", "Critical Hit +45"], ["Overhead Slam +1"]],
-    [12, "Zikel", 31, 80, ["Combat Speed +3%", "Multi-hit Chance +4,5%"], []],
-    [13, "Vaizel", 0, 80, [], []],
+    [11, "Nezekan", 40, 11, ["Attack Bonus +30", "Critical Hit +45"], ["Overhead Slam +1"]],
+    [12, "Zikel", 20, 11, ["Combat Speed +3%", "Multi-hit Chance +4,5%"], []],
+    [15, "Ariel", 6, 15, ["PvE Attack +9"], []],
   ],
   pieces: [
     { slot: 1, slotName: "MainHand", name: "Demo Greatsword", grade: "Unique", enchant: 15, exceed: 2, main: [["Attack", "412"]],
@@ -70,7 +70,7 @@ const ALT: DemoChar = {
 const DEMORA: DemoChar = {
   ...ALT, level: 44, cp: 42_000, itemLevel: 1880, title: "Demo profile",
   stats: ALT.stats.slice(0, 5).map(([n, v, e]) => [n, Math.round(v * 0.85), e]),
-  boards: [[11, "Nezakan", 40, 80, ["Attack Bonus +20"], []], [12, "Zikel", 12, 80, ["Combat Speed +1%"], []]],
+  boards: [[11, "Nezekan", 30, 11, ["Attack Bonus +20"], []], [12, "Zikel", 12, 11, ["Combat Speed +1%"], []]],
   pieces: ALT.pieces.filter((p) => !["Bracelet1", "Arcana2"].includes(p.slotName))
     .map((p) => ({ ...p, name: p.name.replace("Demo", "Demora's"), enchant: Math.max(0, p.enchant - 3), exceed: 0 })),
   active: ALT.active.map(([n, l]) => [n, Math.max(1, l - 3)]),
@@ -102,7 +102,7 @@ function info(q: URLSearchParams) {
       serverName: serverName(DEMO_SERVER), raceName: "Elyos", titleName: c.title },
     stat: { statList: [{ type: "ItemLevel", name: "Item Level", value: c.itemLevel },
       ...c.stats.map(([name, value, effects]) => ({ type: name, name, value, statSecondList: effects }))] },
-    daevanion: { boardList: c.boards.map(([id, name, open, total]) => ({ id, name, openNodeCount: open, totalNodeCount: total })) },
+    daevanion: { boardList: c.boards.map(([id, name, open, size]) => ({ id, name, openNodeCount: open, totalNodeCount: layout(name, size, open).length })) },
   };
 }
 
@@ -132,12 +132,33 @@ function item(q: URLSearchParams) {
   };
 }
 
+// A made-up board in the site's shape: a lattice around the start at 8,8 (every even row and column of the grid,
+// so every node connects orthogonally), every grade (Uniques at the centre lines' ends), a two-effect Rare, a skill on the Legends; the `open` nodes
+// nearest the start are open, so they stay connected to it.
+const DEMO_STATS = ["Attack Bonus +3", "Critical Hit +5", "HP +100", "Defense Bonus +30", "Critical Hit Resist +5"];
+function layout(name: string, size: number, open: number) {
+  const lo = 8 - (size - 1) / 2, hi = 8 + (size - 1) / 2;
+  const cells: { row: number; col: number; d: number }[] = [];
+  for (let row = lo; row <= hi; row++) for (let col = lo; col <= hi; col++)
+    if (row % 2 === 0 || col % 2 === 0) cells.push({ row, col, d: Math.abs(row - 8) + Math.abs(col - 8) });
+  const near = [...cells].sort((a, b) => a.d - b.d || a.row - b.row || a.col - b.col).slice(1, open + 1).map((c) => `${c.row},${c.col}`);
+  return cells.map(({ row, col }, i) => {
+    const start = row === 8 && col === 8, corner = (row === 8 && (col === lo || col === hi)) || (col === 8 && (row === lo || row === hi)); // the centre lines' ends
+    const grade = start ? "None" : corner ? "Unique" : (row * col) % 11 === 0 ? "Legend" : (row + col) % 7 === 0 ? "Rare" : "Common";
+    const effectList = start ? [{ desc: "" }] : grade === "Unique" ? [{ desc: "Combat Speed +1.5%" }]
+      : grade === "Legend" ? [{ desc: "Overhead Slam +1" }]
+      : grade === "Rare" ? [{ desc: DEMO_STATS[0] }, { desc: DEMO_STATS[1] }] : [{ desc: DEMO_STATS[(row + col * 3) % DEMO_STATS.length] }];
+    return { nodeId: i + 1, row, col, grade, type: start ? "Start" : grade === "Legend" ? "SkillLevel" : "Stat",
+      name: start ? `${name} - Start` : effectList[0].desc.replace(/ [+-].*$/, ""), icon: "", effectList, open: near.includes(`${row},${col}`) ? 1 : 0 };
+  });
+}
+
 function board(q: URLSearchParams) {
   const b = charOf(q).boards.find((x) => x[0] === Number(q.get("boardId")));
   if (!b) throw new Error("no demo answer");
-  const [, , open, total, stats, skills] = b;
+  const [, name, open, size, stats, skills] = b;
   return {
-    nodeList: Array.from({ length: total }, (_, i) => ({ type: "Stat", open: i < open ? 1 : 0 })),
+    nodeList: layout(name, size, open),
     openStatEffectList: stats.map((desc) => ({ desc })), openSkillEffectList: skills.map((desc) => ({ desc })),
   };
 }

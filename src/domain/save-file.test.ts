@@ -205,3 +205,16 @@ test("save file: the boss overlay is off with a 5 min lead; bossOverlayLead othe
   assert.equal(withLead(7), 5);
   assert.equal(withLead("10"), 5);
 });
+
+test("save file: old save gets empty Daevanion presets", () => {
+  assert.deepEqual(defaultData().daevanionPresets, []);
+  const old = defaultData() as unknown as Record<string, unknown>;
+  delete old.daevanionPresets;
+  assert.deepEqual(normalize(old).daevanionPresets, []);
+});
+
+test("save file: malformed Daevanion presets dropped", () => {
+  const good = { name: "PvE", className: "Templar", points: { Ariel: 36 }, mode: "board", order: { Ariel: ["HP|false"] }, mins: {}, require: [], avoid: [], connect: false };
+  assert.deepEqual(normalize({ ...defaultData(), daevanionPresets: [good, { name: "" }, "x"] }).daevanionPresets, [good]);
+  assert.deepEqual(normalize({ ...defaultData(), daevanionPresets: "junk" }).daevanionPresets, []);
+});
