@@ -105,6 +105,7 @@ export interface MeterUpdate {
   missions?: import("./missions.ts").MeterMissions | null; // duty board, redeems, purchases, today's mob Kina (src/domain/missions.ts)
   cooldowns?: import("./skill-tracker.ts").Cooldown[]; // your skills' last casts with their cooldown (the meter's cooldowns.rs)
   buffTimers?: import("./skill-tracker.ts").BuffTimer[]; // your timed buffs on now (the meter's buff_timers.rs)
+  fighting?: boolean; // you dealt or took damage within the DPS idle seconds (meter.rs `with_fighting`); false while not connected
   lostPackets?: number; // thrown away since the start: the parser fell behind (crowded fights)
   demo?: boolean; // browser preview only
 }
@@ -112,6 +113,9 @@ export interface MeterUpdate {
 /** The Odyle energy the game sent, if it is this character's. */
 export const odyleFor = (u: MeterUpdate | undefined, charName: string | undefined) =>
   u?.odyle?.owner && charName && sameName(u.odyle.owner, charName) ? u.odyle : undefined;
+
+/** The DPS header's combat line. */
+export const combatText = (fighting: boolean | undefined): "In combat" | "Out of combat" => fighting ? "In combat" : "Out of combat";
 
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -237,3 +241,23 @@ export function fileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
+
+/** The DPS header's line: the meter's status while not connected (no capture, waiting for the game…), else in combat or not. */
+export const headText = (u: MeterUpdate | undefined): string =>
+  u && u.status !== "connected" ? STATUS_TEXT[u.status] ?? u.status : combatText(u?.fighting);
+
+export interface HpLine { left: number; text: string; pct: string }
+/** The target row: HP left 0..1, "current / max" (short past a million) and the % left with one decimal ("21.6%", "100%"); null without a max HP. */
+export function hpLine(t: Target): HpLine | null {
+  const left = hpLeft(t);
+  if (left == null) return null;
+  const cur = Math.round(left * t.maxHp), big = t.maxHp >= 1e6;
+  const n = (x: number) => big ? short(x) : x.toLocaleString("en-US");
+  return { left, text: `${n(cur)} / ${n(t.maxHp)}`, pct: `${(Math.round(left * 1000) / 10).toFixed(1).replace(/\.0$/, "")}%` };
+}
+
+/** A player's combat power next to the name ("265.8K"); none when the game sent none (players outside your party). */
+export const cpText = (cp: number): string | null => cp > 0 ? short(cp) : null;
+
+/** Odyle energy as the header shows it: "basic (+charged)". */
+export const odyleText = (o: Odyle | null | undefined): string | null => o ? `${o.basic} (+${o.charged})` : null;
