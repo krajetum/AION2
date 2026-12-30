@@ -161,7 +161,7 @@ fn snapshot_in(s: &mut State, now_ms: i64) -> Vec<Timer> {
     for (abnormal, mut v) in by {
         v.sort_by_key(|(_, l)| std::cmp::Reverse(l.end(gap)));
         // Past the game's limit the oldest stacks were pushed out with no record: dropped here.
-        let limit = stack_limits().get(&abnormal).copied().unwrap_or(u32::MAX).max(1) as usize;
+        let limit = stack_limits().get(&abnormal).copied().or_else(|| crate::buffs::our_stack_limit(abnormal)).unwrap_or(u32::MAX).max(1) as usize;
         for (i, _) in v.iter().skip(limit) {
             s.on.remove(i);
         }
@@ -348,5 +348,33 @@ mod tests {
 
     fn applied(entity: i32, instance: i32, abnormal: u32, length: i64, end: i64) -> Applied {
         Applied { entity, instance, abnormal, length_ms: Some(length), end_ms: Some(end), caster: entity, level: 1, skill: None, restarted: false }
+    }
+
+    /// The recording of 2026-12-29 (a Templar's Judgment): each hit adds an instance of abnormal 122400301 (3 s) and renews
+    /// the others to 3 s after it; four held at 6.6 s, all ending together. Named by us (not in the game's table), max 4.
+    #[test]
+    fn judgment_damage_stacks_from_the_recording() {
+        const FRAMES: &[(i64, &str)] = &[
+            (3490, "342a38a63501138d012dae4b07b80b0000000000003595d0c2a2010000a63501fad1ba00001c1f9ac78cba04c800ed0d47"),
+            (4030, "332b38a635138d012dae4b07100e0000000000008d97d0c2a2010000a63501fad1ba00001c1f9ac78cba04c800ed0d47"),
+            (4030, "342a38a635011391012dae4b07b80b0000000000008d97d0c2a2010000a63501fad1ba00001c1f9ac78cba04c800ed0d47"),
+            (5114, "332b38a635138d012dae4b075c12000000000000d99bd0c2a2010000a63501fad1ba00001c1f9ac78cba04c800ed0d47"),
+            (5114, "332b38a6351391012dae4b070410000000000000d99bd0c2a2010000a63501fad1ba00001c1f9ac78cba04c800ed0d47"),
+            (5114, "342a38a635011396012dae4b07b80b000000000000d99bd0c2a2010000a63501fad1ba00001c1f9ac78cba04c800ed0d47"),
+            (6626, "332b38a635138d012dae4b073818000000000000b5a1d0c2a2010000a63501fad1ba00001c1f9ac78cba04c800ed0d47"),
+            (6626, "332b38a6351391012dae4b07e015000000000000b5a1d0c2a2010000a63501fad1ba00001c1f9ac78cba04c800ed0d47"),
+            (6627, "332b38a6351396012dae4b079411000000000000b5a1d0c2a2010000a63501fad1ba00001c1f9ac78cba04c800ed0d47"),
+            (6627, "342a38a63501139a012dae4b07b80b000000000000b5a1d0c2a2010000a63501fad1ba00001c1f9ac78cba04c800ed0d47"),
+        ];
+        let mut s = State::default();
+        for &(ms, h) in FRAMES {
+            observe_in(&mut s, &hex(h), 6822, ms);
+        }
+        let got = snapshot_in(&mut s, 6_627);
+        let j = got.iter().find(|t| t.abnormal == 122_400_301).expect("the stacks");
+        assert_eq!(j.stacks, 4);
+        assert!((j.end_ms - 6_627 - 3_000).abs() < 100, "3 s after the last hit: {}", j.end_ms);
+        assert_eq!(crate::buffs::buff_name(j.abnormal, j.skill), "Judgment Damage Stacks");
+        assert_eq!(crate::buffs::our_stack_limit(122_400_301), Some(4));
     }
 }

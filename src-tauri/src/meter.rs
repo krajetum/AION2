@@ -247,6 +247,22 @@ fn recent(last_ms: i64, now_ms: i64, idle: Duration) -> bool {
     last_ms > 0 && (idle.is_zero() || now_ms - last_ms < idle.as_millis() as i64)
 }
 
+/// With the DPS idle reset off (0), "In combat" on the DPS header lasts this long after your last hit (the squares keep `recent`).
+const COMBAT_TEXT: Duration = Duration::from_secs(15);
+
+/// The DPS header's "In combat": your last hit within the idle seconds, or `COMBAT_TEXT` when the idle reset is off.
+fn fighting_now(last_ms: i64, now_ms: i64, idle: Duration) -> bool {
+    recent(last_ms, now_ms, if idle.is_zero() { COMBAT_TEXT } else { idle })
+}
+
+/// The emitted update with "fighting" (`MeterUpdate.fighting`); false while not connected: the last hit outlives the game.
+fn with_fighting(mut v: serde_json::Value, fighting: bool, connected: bool) -> serde_json::Value {
+    if let Some(o) = v.as_object_mut() {
+        o.insert("fighting".into(), serde_json::Value::Bool(fighting && connected));
+    }
+    v
+}
+
 /// Starts capturing (once; later calls only return the current update). The main window calls
 /// it at startup: boss timers, Odyle energy, character detection and the arena log need it.
 ///
@@ -293,17 +309,19 @@ fn start(app: AppHandle) -> Update {
                     front_checked = Instant::now();
                     aion2_meter::platform::window_detector::is_aion2_foreground()
                 });
-                let (step, want) = {
+                let (step, want, fighting) = {
                     let state = app.state::<MeterState>();
                     let mut a = state.auto.lock().expect("meter state poisoned");
                     let step = watch(&mut a, fight_total(&u), u.paused, Instant::now());
-                    a.fighting = recent(aion2_meter::combat_activity::last_hit_ms(), aion2_meter::clock::now_ms(), a.idle);
+                    let (last_hit, now) = (aion2_meter::combat_activity::last_hit_ms(), aion2_meter::clock::now_ms());
+                    a.fighting = recent(last_hit, now, a.idle);
+                    let fighting = fighting_now(last_hit, now, a.idle);
                     a.cube_near = cube_news(&u.cubes, aion2_meter::clock::now_ms());
                     a.souls_near = aion2_meter::clock::now_ms() < a.souls_until;
                     if let Some(f) = front {
                         a.front = f;
                     }
-                    (step, a.visible())
+                    (step, a.visible(), fighting)
                 };
                 if let Step::Idle(true) = step {
                     e.reset();
@@ -335,7 +353,7 @@ fn start(app: AppHandle) -> Update {
                     crate::skill_squares::sync(&app, false, false);
                 }
                 crate::places::flush();
-                let v = serde_json::to_value(&u).unwrap_or_default();
+                let v = with_fighting(serde_json::to_value(&u).unwrap_or_default(), fighting, u.status == "connected");
                 if last.as_ref() != Some(&v) || sent.elapsed() >= RESEND {
                     let _ = app.emit("meter-update", &v);
                     last = Some(v);
@@ -1052,5 +1070,22 @@ mod tests {
         assert!(recent(5_000, 10_000, Duration::from_secs(15)));
         assert!(!recent(5_000, 21_000, Duration::from_secs(15)), "idle time passed");
         assert!(recent(5_000, 99_000_000, Duration::ZERO), "idle 0: never over");
+    }
+
+    #[test]
+    fn with_fighting_adds_the_flag_false_when_not_connected() {
+        let v = serde_json::json!({ "status": "connected" });
+        assert_eq!(with_fighting(v.clone(), true, true)["fighting"], true);
+        assert_eq!(with_fighting(v.clone(), false, true)["fighting"], false);
+        assert_eq!(with_fighting(v, true, false)["fighting"], false, "the last hit outlives the game");
+    }
+
+    #[test]
+    fn fighting_now_idle_seconds_and_15_s_with_idle_0() {
+        assert!(fighting_now(5_000, 10_000, Duration::from_secs(15)));
+        assert!(!fighting_now(5_000, 21_000, Duration::from_secs(15)));
+        assert!(fighting_now(5_000, 19_000, Duration::ZERO), "idle 0: 15 s for the text");
+        assert!(!fighting_now(5_000, 21_000, Duration::ZERO), "idle 0 no longer means in combat forever");
+        assert!(!fighting_now(0, 10_000, Duration::ZERO), "no hit seen");
     }
 }

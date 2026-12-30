@@ -243,12 +243,9 @@ input[type="time"] { font-variant-numeric: tabular-nums; }
 
 /* --p (a share, 0..1) registered as a number: bars drawn as gradients can glide to their new length. */
 @property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
-.ov-rows li { transition: --p 400ms linear; }
 
  
 
-.bar.hp { height: 8px; border-radius: var(--r-sm); margin-bottom: 6px; }
-.bar.hp i { background: var(--negative); }
 
  
 
@@ -265,15 +262,6 @@ body.overlay .status { display: none; }
 .ov-head b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-head button { height: 24px; width: 24px; padding: 0; display: inline-grid; place-items: center; background: transparent; color: var(--muted-foreground); }
 .ov-head button svg { width: 14px; height: 14px; }
-.ov-rows { list-style: none; margin: 4px 0 0; padding: 0; }
-.ov-rows li { display: grid; grid-template-columns: 1fr auto 36px; gap: 8px; padding: 3px 6px; margin-bottom: 2px; border-radius: var(--r-sm);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 22%, transparent) calc(var(--p) * 100%), color-mix(in srgb, var(--surface) var(--ov-alpha, 90%), transparent) 0); }
-.ov-rows li.you .name { color: var(--gold); font-weight: 600; }
-.ov-rows .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-rows .dim { color: var(--faint); text-align: right; }
-.ov-rows li.heal { background: linear-gradient(90deg, color-mix(in srgb, var(--teal) 26%, transparent) calc(var(--p) * 100%), color-mix(in srgb, var(--surface) var(--ov-alpha, 90%), transparent) 0); }
-.ov-rows li.taken { background: linear-gradient(90deg, color-mix(in srgb, var(--negative) 24%, transparent) calc(var(--p) * 100%), color-mix(in srgb, var(--surface) var(--ov-alpha, 90%), transparent) 0); }
-.ov-view { display: block; margin: 4px 0 0; color: var(--faint); font-size: var(--fs-xs); }
 
 /* ---------- season steps ---------- */
 .pips { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
@@ -286,12 +274,7 @@ body.overlay .status { display: none; }
 .sheet.season .of { color: var(--faint); }
 .est { color: var(--warn-ink); margin-right: 2px; cursor: help; }
 
-.cls-icon { display: inline-block; width: 22px; height: 23px; margin-right: 8px; vertical-align: middle; object-fit: contain; }
-.cls-icon.none { width: 22px; }
 
-.ov-rows .cls-icon { width: 16px; height: 17px; margin-right: 6px; vertical-align: -3px; }
-.ov-rows li:not(.heal):not(.taken) { background: linear-gradient(90deg, color-mix(in srgb, var(--cls, var(--gold)) 30%, transparent) calc(var(--p) * 100%), color-mix(in srgb, var(--surface) var(--ov-alpha, 90%), transparent) 0); }
-.ov-rows li { border-left: 3px solid var(--cls, transparent); }
 
 /* ---------- event overlay ---------- */
 .ev-rows { list-style: none; margin: 4px 0 0; padding: 0; font-size: var(--fs-md); }

@@ -13,3 +13,5 @@ Feature ideas the player turned down. Don't propose them again (or a close varia
 | 2026-12-09 | **PvP Log count tiles** (Matches, Kills, Assists, Deaths with "today") above the two histories (offered in the redesign mockup, not picked) | UI (`Arena.svelte`) |
 | 2026-12-09 | **Match size in the label** ("Arena · 5v5", "Battlefield · 10v10" from the opponents count) (offered in the redesign mockup, not picked) | UI (`Arena.svelte`) |
 | 2026-12-09 | **Opened match as a panel under the table** instead of the row expanding inline, with a compact 2-column player list (offered in the redesign mockup, not picked: full table inline kept) | UI (`Arena.svelte`) |
+| 2026-12-30 | **Daevanion build share code / QR** (NotMeter's "Share" / "Import" text code to pass builds around): only local presets wanted | UI (Plan › Daevanion optimizer) |
+| 2026-12-30 | **Auto-saved optimizer setup per character** (last choices remembered without asking): named presets wanted instead | UI (Plan › Daevanion optimizer) |

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addWeeks, isPickable, PLAN_WEEKS, weekOfDate, weekTag, bestDays, callupFor, dayWindow, parseAvailability, CALLUP_LEADS, hourKind, NO_CLASS, withClasses, blockOf, classesOf, decodeWeek, emptyWeek, encodeWeek, freeBySlot, hoursFor, setDay, setRange, slotNow, slotOf, slotStart, unblocked, weekOf, WEEK_HOURS, type MemberAvailability } from "./raidplan.ts";
+import { resetLines, viewHours, viewUsual, ownView, viewPost, RESET_DAY, VIEW_DAYS, VIEW_DAY_NAMES, VIEW_BLOCKED, toView, fromView, rotateToView, rotateFromView, resetWeekOf, resetWeekOfDate, isPickableReset, viewSlotNow, addWeeks, isPickable, PLAN_WEEKS, weekOfDate, weekTag, bestDays, callupFor, dayWindow, parseAvailability, CALLUP_LEADS, hourKind, NO_CLASS, withClasses, blockOf, classesOf, decodeWeek, emptyWeek, encodeWeek, freeBySlot, hoursFor, setDay, setRange, slotNow, slotOf, slotStart, unblocked, weekOf, WEEK_HOURS, type MemberAvailability } from "./raidplan.ts";
 
 const B = [
   { day: 2, from: 9, to: 15, label: "Maintenance" },
@@ -159,4 +159,128 @@ test("isPickable: thisWeek's Monday and the Sunday 3 weeks on are pickable; the 
 test("weekTag: this week / next week / in 2 weeks / in 3 weeks", () => {
   const w = "2026-12-07";
   assert.deepEqual([0, 1, 2, 3].map((n) => weekTag(addWeeks(w, n), w)), ["this week", "next week", "in 2 weeks", "in 3 weeks"]);
+});
+
+// ---------- the reset week: Wednesday first (2026-12-29) ----------
+
+test("view days start on the reset day: Wednesday … Tuesday", () => {
+  assert.equal(RESET_DAY, 2);
+  assert.deepEqual([...VIEW_DAYS], ["Wed", "Thu", "Fri", "Sat", "Sun", "Mon", "Tue"]);
+  assert.deepEqual([...VIEW_DAY_NAMES], ["Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday"]);
+  assert.deepEqual([0, 1, 2, 6].map(toView), [5, 6, 0, 4]);
+  assert.deepEqual([0, 5, 6].map(fromView), [2, 0, 1]);
+});
+
+test("VIEW_BLOCKED: Wednesday maintenance on view day 0, the sieges on Thursday and Saturday", () => {
+  assert.deepEqual(VIEW_BLOCKED.map((b) => [b.day, b.from, b.label]), [[0, 9, "Maintenance"], [1, 21, "Siege"], [3, 21, "Siege"]]);
+  assert.equal(blockOf(slotOf(0, 10), VIEW_BLOCKED), "Maintenance");
+});
+
+test("rotateToView: Monday-first every-week hours land on their weekday's view column, and back", () => {
+  const w = emptyWeek();
+  w[slotOf(0, 20)] = true; // Monday 20:00
+  w[slotOf(2, 8)] = true;  // Wednesday 08:00
+  const v = rotateToView(w);
+  assert.equal(v[slotOf(5, 20)], true, "Monday = view day 5");
+  assert.equal(v[slotOf(0, 8)], true, "Wednesday = view day 0");
+  assert.equal(v.filter(Boolean).length, 2);
+  assert.deepEqual(rotateFromView(v), w);
+});
+
+test("resetWeekOfDate / resetWeekOf: Monday and Tuesday belong to the Wednesday before", () => {
+  assert.equal(resetWeekOfDate("2026-12-30"), "2026-12-30"); // Wednesday
+  assert.equal(resetWeekOfDate("2027-01-03"), "2026-12-30"); // Sunday
+  assert.equal(resetWeekOfDate("2027-01-04"), "2026-12-30"); // Monday
+  assert.equal(resetWeekOfDate("2027-01-05"), "2026-12-30"); // Tuesday
+  assert.equal(resetWeekOfDate("2027-01-06"), "2027-01-06");
+  assert.equal(resetWeekOf(Date.UTC(2027, 0, 5, 22, 30)), "2026-12-30", "Tuesday 23:30 in Paris");
+  assert.equal(resetWeekOf(Date.UTC(2027, 0, 5, 23, 30)), "2027-01-06", "Wednesday 00:30 in Paris");
+});
+
+test("isPickableReset offers this reset week + 3", () => {
+  const w = "2026-12-30";
+  assert.equal(isPickableReset("2026-12-30", w), true);
+  assert.equal(isPickableReset("2027-01-26", w), true, "Tuesday of the 4th");
+  assert.equal(isPickableReset("2027-01-27", w), false, "the 5th");
+  assert.equal(isPickableReset("2026-12-29", w), false, "last week's Tuesday");
+  assert.equal(weekTag("2027-01-13", w), "in 2 weeks");
+});
+
+test("viewSlotNow: the hour now within the reset week, Monday on view day 5", () => {
+  assert.equal(viewSlotNow("2026-12-30", Date.UTC(2027, 0, 4, 19, 30)), slotOf(5, 20), "Monday 20:30 in Paris");
+  assert.equal(viewSlotNow("2026-12-30", Date.UTC(2026, 11, 29, 19)), -1, "the Tuesday before");
+});
+
+const hexOf = (slots: number[]) => { const w = emptyWeek(); slots.forEach((i) => (w[i] = true)); return encodeWeek(w); };
+const EVERY = hexOf([slotOf(0, 20), slotOf(2, 20)]); // every week: Monday and Wednesday 20:00 (Monday-first)
+
+test("viewHours: every week rotated, an own Wednesday entry in view order, old Monday entries' parts", () => {
+  const wed = "2027-01-06";
+  assert.deepEqual(viewUsual({ slots: EVERY }), rotateToView(decodeWeek(EVERY)));
+  assert.equal(viewHours({ slots: EVERY, weeks: {} }, wed)[slotOf(5, 20)], true, "Monday 20:00 on view day 5");
+  const own = hexOf([slotOf(6, 21)]); // view order: Tuesday 21:00
+  assert.deepEqual(viewHours({ slots: EVERY, weeks: { [wed]: own } }, wed), decodeWeek(own));
+  // Old entries: the Monday before (2027-01-04) gives Wednesday-Sunday, the Monday after (2027-01-11) Monday-Tuesday.
+  const before = hexOf([slotOf(0, 10), slotOf(4, 18)]), after = hexOf([slotOf(1, 7), slotOf(3, 7)]);
+  const legacy = viewHours({ slots: EVERY, weeks: { "2027-01-04": before, "2027-01-11": after } }, wed);
+  assert.deepEqual(legacy.flatMap((v, i) => (v ? [i] : [])), [slotOf(2, 18), slotOf(6, 7)], "Friday 18 from the first, Tuesday 7 from the second; their other days not this week's");
+});
+
+test("ownView: hours that differ from every week's, whatever key holds them", () => {
+  const wed = "2027-01-06";
+  assert.equal(ownView({ slots: EVERY, weeks: {} }, wed), false);
+  assert.equal(ownView({ slots: EVERY, weeks: { [wed]: encodeWeek(rotateToView(decodeWeek(EVERY))) } }, wed), false, "an entry equal to every week's");
+  assert.equal(ownView({ slots: EVERY, weeks: { [wed]: hexOf([3]) } }, wed), true);
+  assert.equal(ownView({ slots: EVERY, weeks: { "2027-01-11": hexOf([slotOf(1, 7)]) } }, wed), true, "an old Monday entry's Tuesday");
+  assert.equal(ownView({ slots: EVERY, weeks: { "2027-01-11": hexOf([slotOf(0, 20), slotOf(2, 7)]) } }, wed), false, "its Monday-Tuesday as usual, its Wednesday is next week's");
+});
+
+test("viewPost only this week is one Wednesday entry that viewHours reads back; it touches only its own key", () => {
+  const wed = "2027-01-06", hours = emptyWeek();
+  hours[slotOf(5, 19)] = true; hours[slotOf(6, 20)] = true; // Monday 19, Tuesday 20
+  const a = { slots: EVERY, weeks: { "2027-01-13": hexOf([1]) } };
+  const p = viewPost(a, wed, hours, false);
+  assert.deepEqual(Object.keys(p), ["week"]);
+  assert.equal(p.week!.start, wed);
+  assert.deepEqual(viewHours({ ...a, weeks: { ...a.weeks, [wed]: encodeWeek(p.week!.slots!) } }, wed), hours);
+});
+
+test("viewPost repeat: every week rotated back, the own Wednesday entry cleared, none sent when there was none", () => {
+  const wed = "2027-01-06", hours = rotateToView(decodeWeek(hexOf([slotOf(4, 21)]))); // Friday 21
+  const p = viewPost({ slots: EVERY, weeks: { [wed]: hexOf([3]) } }, wed, hours, true);
+  assert.deepEqual(p.slots, decodeWeek(hexOf([slotOf(4, 21)])), "Monday-first for the Worker");
+  assert.deepEqual(p.week, { start: wed, slots: null });
+  assert.equal(viewPost({ slots: EVERY, weeks: {} }, wed, hours, true).week, undefined);
+  // An old Monday entry still differing: the reset week keeps what was saved under its Wednesday, so the view shows it.
+  const old = viewPost({ slots: EVERY, weeks: { "2027-01-11": hexOf([slotOf(1, 7)]) } }, wed, hours, true);
+  assert.deepEqual(old.week, { start: wed, slots: hours });
+});
+
+test("freeBySlot / bestDays read through viewHours; callupFor names the view's day", () => {
+  const wed = "2027-01-06";
+  const m = { name: "A", className: "Cleric", serverId: null, slots: EVERY, weeks: {}, updatedMs: 0 } as MemberAvailability;
+  assert.deepEqual(freeBySlot([m], wed, viewHours)[slotOf(5, 20)].map((w) => w.name), ["A"]);
+  const days = bestDays([m], wed, viewHours);
+  assert.deepEqual(days.map((d) => d.day).sort(), [0, 5]);
+  const c = callupFor(dayWindow(freeBySlot([], wed, viewHours), 5, 20, 22), wed, Date.UTC(2027, 0, 1), undefined, VIEW_DAY_NAMES)!;
+  assert.match(c.message, /^Raid: Monday 20:00/);
+});
+
+test("resetLines: 07:00 UTC is 08:00 in Paris in winter, the weekly one on Wednesday", () => {
+  const lines = resetLines("2026-12-30");
+  assert.equal(lines.length, 7);
+  assert.deepEqual(lines.map((l) => [l.day, l.at, l.weekly]), [[0, 8, true], [1, 8, false], [2, 8, false], [3, 8, false], [4, 8, false], [5, 8, false], [6, 8, false]]);
+});
+
+test("resetLines: 09:00 in a summer week; a reset at :30 sits inside its hour", () => {
+  assert.deepEqual(resetLines("2027-07-07").map((l) => l.at), [9, 9, 9, 9, 9, 9, 9]);
+  const cfg = { timeZone: "UTC", daily: { hour: 7, minute: 30 }, weekly: { weekday: 3, hour: 7, minute: 30 }, monthly: { day: 1, hour: 7, minute: 0 }, cloudMerchantMinute: 0 };
+  assert.equal(resetLines("2026-12-30", "Europe/Paris", cfg)[0].at, 8.5);
+});
+
+test("resetLines: the day comes from the reset instant in the plan's zone (23:30 UTC on Wednesday = Thursday 00:30 in Paris)", () => {
+  const cfg = { timeZone: "UTC", daily: { hour: 23, minute: 30 }, weekly: { weekday: 3, hour: 23, minute: 30 }, monthly: { day: 1, hour: 7, minute: 0 }, cloudMerchantMinute: 0 };
+  const lines = resetLines("2026-12-30", "Europe/Paris", cfg);
+  assert.deepEqual(lines.find((l) => l.weekly), { day: 1, at: 0.5, weekly: true });
+  assert.equal(lines.length, 7);
 });
