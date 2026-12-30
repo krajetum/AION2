@@ -68,7 +68,7 @@ export function headText(u: MeterUpdate | undefined): string; // STATUS_TEXT whi
 
 **Tasks**
 - [x] **T1.1** `MeterUpdate.fighting?`, `combatText` (test first), demo sends `fighting: !paused` and its Odyle owner = the demo profile — files: `src/domain/meter.ts`, `meter.test.ts`, `src/infra/meter.ts` — proves: "combatText"
-- [ ] **T1.2** `with_fighting` / `fighting_now` (tests first) and the loop emits through them (the lock block returns `a.fighting`'s inputs with `step`, no Win32 call under `auto`) — files: `src-tauri/src/meter.rs` — proves: the two Rust tests + `cargo build`
+- [x] **T1.2** `with_fighting` / `fighting_now` (tests first) and the loop emits through them (the lock block returns `a.fighting`'s inputs with `step`, no Win32 call under `auto`) — files: `src-tauri/src/meter.rs` — proves: the two Rust tests + `cargo build`
 
 ### F2. The overlay's new look
 **Interfaces**
