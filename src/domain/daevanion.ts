@@ -1,7 +1,7 @@
 // Daevanion optimizer (Plan › Daevanion optimizer, `daevanion-optimizer.plan.md` / `.design.md`): which glyphs to open next
 // on a class's boards for the stats and skills the player wants, with the points they have left. Boards come from the
 // official site (`armory.ts` `parseBoard` nodes); everything here is pure.
-import { addLines, type BoardNode, type StatLine } from "./armory.ts";
+import { addLines, parseNode, type BoardNode, type StatLine } from "./armory.ts";
 
 /** Boards sharing one pool of points: the four Lords share the crystals' points, the others have their own (by board name: ids differ per class). */
 export const POOLS: string[][] = [["Nezekan", "Zikel", "Vaizel", "Triniel"], ["Ariel"], ["Azphel"], ["Marchutan"]];
@@ -65,10 +65,11 @@ export interface OptInput {
   require: NodeRef[]; avoid: NodeRef[];
   connect: boolean;               // true = any glyph not avoided may connect; false = only glyphs with a ticked effect (and Require paths)
   typical?: Map<string, number>;  // effect key → usual value per glyph (the page passes every board of the class); default: these boards'
+  owned?: NodeRef[];              // glyphs owned by hand (NotMeter's Owned): free like open ones; paths start only from those connected to the start
 }
 export interface Step extends NodeRef { cost: number; n: number } // n = 1-based click order on its board
 export type Unmet = { kind: "min"; effect: string; have: number; want: number } | { kind: "require"; ref: NodeRef } | { kind: "avoid-require"; ref: NodeRef };
-export interface OptResult { steps: Step[]; perBoard: Record<string, number>; spent: number; added: StatLine[]; unmet: Unmet[] }
+export interface OptResult { steps: Step[]; perBoard: Record<string, number>; spent: number; added: StatLine[]; unmet: Unmet[]; loose: NodeRef[] }
 
 const cell = (row: number, col: number) => `${row},${col}`;
 const NEAR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -76,22 +77,42 @@ const NEAR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 /** One board while the engine works on it: its glyphs by place and the ones taken (start + owned + chosen). */
 class Grid {
   readonly at = new Map<string, BoardNode>();
-  readonly taken = new Set<string>();
-  readonly owned = new Set<string>();
+  readonly taken = new Set<string>();   // owned + steps
+  readonly owned = new Set<string>();   // start + open + owned by hand
   readonly board: OptBoard;
-  constructor(board: OptBoard) {
+  private start = "";
+  constructor(board: OptBoard, byHand: Set<string> = new Set()) {
     this.board = board;
     for (const n of board.nodes) {
       const k = cell(n.row, n.col);
       this.at.set(k, n);
-      if (n.kind === "start" || n.open) { this.taken.add(k); this.owned.add(k); }
+      if (n.kind === "start") this.start = k;
+      if (n.kind === "start" || n.open || byHand.has(k)) { this.taken.add(k); this.owned.add(k); }
     }
+    this.looseAtStart = this.loose();
   }
+  /** Owned glyphs not connected to the start through owned glyphs, as the game would see them (before any step). */
+  readonly looseAtStart: string[];
+  /** The taken glyphs connected to the start through taken glyphs: where a path may grow from. */
+  seeds(): Set<string> {
+    const seen = new Set<string>(this.start ? [this.start] : this.owned), todo = [...seen]; // no start (a live board read oddly): owned glyphs seed
+    while (todo.length) {
+      const [r, c] = todo.pop()!.split(",").map(Number);
+      for (const [dr, dc] of NEAR) {
+        const k = cell(r + dr, c + dc);
+        if (this.taken.has(k) && !seen.has(k)) { seen.add(k); todo.push(k); }
+      }
+    }
+    return seen;
+  }
+  /** Owned glyphs not connected to the start (they count, but no path starts from them). */
+  loose(): string[] { const s = this.seeds(); return [...this.owned].filter((k) => !s.has(k)); }
   /** Cheapest way (the cost of every glyph entered) from the taken glyphs to every glyph `ok` lets through. */
   reach(ok: (n: BoardNode, k: string) => boolean): { dist: Map<string, number>; prev: Map<string, string> } {
     const dist = new Map<string, number>(), prev = new Map<string, string>(), done = new Set<string>();
     const queue: [number, string][] = [];
-    for (const k of this.taken) { dist.set(k, 0); queue.push([0, k]); }
+    const seeds = this.seeds();
+    for (const k of seeds) { dist.set(k, 0); queue.push([0, k]); }
     while (queue.length) {
       let best = 0;
       for (let i = 1; i < queue.length; i++) if (queue[i][0] < queue[best][0]) best = i;
@@ -102,8 +123,8 @@ class Grid {
       const [r, c] = k.split(",").map(Number);
       for (const [dr, dc] of NEAR) {
         const nk = cell(r + dr, c + dc), n = this.at.get(nk);
-        if (!n || done.has(nk) || this.taken.has(nk) || !ok(n, nk)) continue;
-        const nd = d + n.cost;
+        if (!n || done.has(nk) || seeds.has(nk) || (!this.taken.has(nk) && !ok(n, nk))) continue;
+        const nd = d + (this.taken.has(nk) ? 0 : n.cost); // a loose owned glyph is crossed for free once reached
         if (nd < (dist.get(nk) ?? Infinity)) { dist.set(nk, nd); prev.set(nk, k); queue.push([nd, nk]); }
       }
     }
@@ -112,7 +133,7 @@ class Grid {
   /** The glyphs to open to reach `k`, from the taken side outward. */
   path(prev: Map<string, string>, k: string): string[] {
     const out: string[] = [];
-    for (let x: string | undefined = k; x && !this.taken.has(x); x = prev.get(x)) out.unshift(x);
+    for (let x: string | undefined = k; x !== undefined; x = prev.get(x)) if (!this.taken.has(x)) out.unshift(x); // seeds have no prev
     return out;
   }
 }
@@ -126,7 +147,8 @@ export function optimize(input: OptInput): OptResult {
   const minKeys = [...order.filter((k) => mins[k] > 0), ...Object.keys(mins).filter((k) => mins[k] > 0 && !order.includes(k))];
   for (const k of minKeys) if (!weights.has(k)) weights.set(k, rankWeight(order.length, order.length + 1));
   const ref = (b: string, k: string) => `${b}|${k}`;
-  const grids = boards.filter((b) => b.nodes.length).map((b) => new Grid(b));
+  const byHand = (name: string) => new Set((input.owned ?? []).filter((r) => r.board === name).map((r) => cell(r.row, r.col)));
+  const grids = boards.filter((b) => b.nodes.length).map((b) => new Grid(b, byHand(b.name)));
   const here = (r: NodeRef) => grids.some((g) => g.board.name === r.board); // marks on other boards (another pool) are not this run's
   const requires = input.require.filter(here), avoids = input.avoid.filter(here);
   const avoid = new Set(avoids.map((r) => ref(r.board, cell(r.row, r.col))));
@@ -153,7 +175,7 @@ export function optimize(input: OptInput): OptResult {
     for (const g of grids) {
       const { dist, prev } = g.reach(allowed(g, false));
       for (const [k, cost] of dist) {
-        if (cost === 0 || cost > left || !target(g.at.get(k)!)) continue;
+        if (cost === 0 || g.taken.has(k) || cost > left || !target(g.at.get(k)!)) continue; // a taken glyph adds nothing
         const path = g.path(prev, k), v = path.reduce((s, p) => s + valueOf(g.at.get(p)!), 0), ratio = v / cost;
         if (!pick || ratio > pick.ratio + 1e-9 || (Math.abs(ratio - pick.ratio) <= 1e-9 && (v > pick.value + 1e-9 || (Math.abs(v - pick.value) <= 1e-9 && cost < pick.cost))))
           pick = { g, path, ratio, value: v, cost };
@@ -230,7 +252,8 @@ export function optimize(input: OptInput): OptResult {
     break;
   }
 
-  return finish(boards, grids, clickOrder(grids, steps), unmet);
+  return { ...finish(boards, grids, clickOrder(grids, steps), unmet),
+    loose: grids.flatMap(looseRefs) };
 }
 
 /** Rounds of the improvement pass. */
@@ -251,16 +274,16 @@ function weakestLeaf(grids: Grid[], steps: Step[], may: (s: Step) => boolean, sc
 }
 
 /** Every taken glyph of the grid reachable from its owned ones through taken glyphs. */
+const looseRefs = (g: Grid): NodeRef[] => g.looseAtStart.map((k) => { const [row, col] = k.split(",").map(Number); return { board: g.board.name, row, col }; });
+
+/** Glyphs owned (by the character or by hand) that aren't connected to their board's start, on every board given. */
+export function looseOwned(boards: OptBoard[], owned: NodeRef[] = []): NodeRef[] {
+  return boards.flatMap((b) => looseRefs(new Grid(b, new Set(owned.filter((r) => r.board === b.name).map((r) => cell(r.row, r.col))))));
+}
+
 function connected(g: Grid): boolean {
-  const seen = new Set(g.owned), todo = [...g.owned];
-  while (todo.length) {
-    const [r, c] = todo.pop()!.split(",").map(Number);
-    for (const [dr, dc] of NEAR) {
-      const k = cell(r + dr, c + dc);
-      if (g.taken.has(k) && !seen.has(k)) { seen.add(k); todo.push(k); }
-    }
-  }
-  return seen.size === g.taken.size;
+  const seen = g.seeds();
+  return [...g.taken].every((k) => g.owned.has(k) || seen.has(k)); // every step still connected to the start
 }
 
 /** The steps by board (in the boards' order), each board's renumbered so every glyph is next to one opened before it
@@ -268,13 +291,24 @@ function connected(g: Grid): boolean {
 function clickOrder(grids: Grid[], steps: Step[]): Step[] {
   const out: Step[] = [];
   for (const g of grids) {
-    const have = new Set(g.owned);
+    const have = new Set<string>();
+    const flood = (from: string) => { // a glyph opened: it and the owned glyphs it connects
+      const todo = [from];
+      have.add(from);
+      while (todo.length) {
+        const [r, c] = todo.pop()!.split(",").map(Number);
+        for (const [dr, dc] of NEAR) { const k = cell(r + dr, c + dc); if (g.owned.has(k) && !have.has(k)) { have.add(k); todo.push(k); } }
+      }
+    };
+    const start = g.board.nodes.find((n) => n.kind === "start");
+    if (start) flood(cell(start.row, start.col));
+    else for (const k of g.owned) if (!have.has(k)) flood(k); // no start (a live board read oddly): the owned glyphs
     const todo = steps.filter((s) => s.board === g.board.name);
     while (todo.length) {
       const i = todo.findIndex((s) => NEAR.some(([dr, dc]) => have.has(cell(s.row + dr, s.col + dc))));
       if (i < 0) break; // can't happen: the chosen glyphs are connected
       const [s] = todo.splice(i, 1);
-      have.add(cell(s.row, s.col));
+      flood(cell(s.row, s.col));
       out.push({ ...s, n: out.filter((x) => x.board === g.board.name).length + 1 });
     }
   }
@@ -286,7 +320,7 @@ function finish(boards: OptBoard[], grids: Grid[], steps: Step[], unmet: Unmet[]
   for (const b of boards) perBoard[b.name] = 0;
   for (const s of steps) perBoard[s.board] += s.cost;
   const node = (s: Step) => grids.find((g) => g.board.name === s.board)!.at.get(cell(s.row, s.col))!;
-  return { steps, perBoard, spent: steps.reduce((a, s) => a + s.cost, 0), added: addLines(steps.map((s) => node(s).effects)), unmet };
+  return { steps, perBoard, spent: steps.reduce((a, s) => a + s.cost, 0), added: addLines(steps.map((s) => node(s).effects)), unmet, loose: [] };
 }
 
 // ---- presets (AppData.daevanionPresets): named setups per class; node marks by board name + place ----
@@ -298,6 +332,7 @@ export interface DaevanionPreset {
   order: Record<string, string[]>;  // poolKey → ticked effect keys in priority order (pools share some effects, each keeps its own order)
   mins: Record<string, Record<string, number>>; // poolKey → effect key → minimum glyphs
   require: NodeRef[]; avoid: NodeRef[]; connect: boolean;
+  owned: NodeRef[];                 // glyphs owned by hand (old presets: none)
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -315,7 +350,7 @@ export function cleanPresets(raw: unknown): DaevanionPreset[] {
       order: Object.fromEntries(Object.entries(isObj(p.order) ? p.order : {}).filter(([, v]) => Array.isArray(v))
         .map(([k, v]) => [k, (v as unknown[]).filter((x): x is string => typeof x === "string")])),
       mins: Object.fromEntries(Object.entries(isObj(p.mins) ? p.mins : {}).filter(([, v]) => isObj(v)).map(([k, v]) => [k, counts(v)])),
-      require: refs(p.require), avoid: refs(p.avoid), connect: p.connect === true,
+      require: refs(p.require), avoid: refs(p.avoid), connect: p.connect === true, owned: refs(p.owned),
     }));
 }
 
@@ -327,6 +362,46 @@ export const presetsFor = (list: DaevanionPreset[], className: string): Daevanio
 export function fitPreset(p: DaevanionPreset, boards: OptBoard[]): { preset: DaevanionPreset; dropped: number } {
   const has = new Set(boards.flatMap((b) => b.nodes.map((n) => `${b.name}|${cell(n.row, n.col)}`)));
   const keep = (l: NodeRef[]) => l.filter((r) => has.has(`${r.board}|${cell(r.row, r.col)}`));
-  const require = keep(p.require), avoid = keep(p.avoid);
-  return { preset: { ...p, require, avoid }, dropped: p.require.length - require.length + p.avoid.length - avoid.length };
+  const require = keep(p.require), avoid = keep(p.avoid), owned = keep(p.owned ?? []);
+  return { preset: { ...p, require, avoid, owned }, dropped: p.require.length - require.length + p.avoid.length - avoid.length + (p.owned ?? []).length - owned.length };
+}
+
+// ---- every class's boards, bundled (src/assets/daevanion-boards.json, scripts/daevanion-boards.mjs; daevanion-no-character.plan.md) ----
+export interface ClassBoards { name: string; checked: boolean; boards: OptBoard[] }
+export const BOARDS_PER_CLASS = 7;
+
+/** The bundled file → classes with 7 well-formed boards each (nodes through parseNode, one Start each, none open); others dropped. */
+export function loadBundled(raw: unknown): ClassBoards[] {
+  const list = isObj(raw) && Array.isArray(raw.classes) ? raw.classes : [];
+  const out: ClassBoards[] = [];
+  for (const c of list) {
+    if (!isObj(c) || typeof c.name !== "string" || !c.name.trim() || !Array.isArray(c.boards) || c.boards.length !== BOARDS_PER_CLASS) continue;
+    const boards = c.boards.map((b: any): OptBoard | null => {
+      if (!isObj(b) || typeof b.name !== "string" || !Array.isArray(b.nodeList)) return null;
+      const raw = b.nodeList.filter((n: any) => n?.type !== "None").map((n: any) => parseNode({ ...n, open: 0 }));
+      if (raw.some((n: BoardNode | null) => !n)) return null; // an unknown glyph: never a board with a hole in it
+      const nodes = raw as BoardNode[];
+      return nodes.filter((n: BoardNode) => n.kind === "start").length === 1 ? { name: b.name, nodes } : null;
+    });
+    if (boards.every((b): b is OptBoard => !!b)) out.push({ name: c.name.trim(), checked: c.checked === true, boards });
+  }
+  return out;
+}
+
+/** The tens a profile's board ids share (21..27 → 2), or null. */
+export function tensOf(boardIds: number[]): number | null {
+  const t = new Set(boardIds.map((id) => Math.floor(id / 10)));
+  return t.size === 1 ? [...t][0] : null;
+}
+
+/** The site and the meter say "Brawler"; players (and older names) say "Fighter". */
+export const CLASS_ALIASES: Record<string, string[]> = { brawler: ["fighter"], fighter: ["brawler"] };
+/** The Daevanion page's default class: the meter's job (any case, or an alias), else the stored one, else the first. */
+export function defaultClass(job: string | null | undefined, stored: string | null, classes: string[]): string | null {
+  const find = (n: string | null | undefined) => {
+    const k = (n ?? "").trim().toLowerCase();
+    if (!k) return null;
+    return classes.find((c) => c.toLowerCase() === k) ?? classes.find((c) => (CLASS_ALIASES[k] ?? []).includes(c.toLowerCase())) ?? null;
+  };
+  return find(job) ?? find(stored) ?? classes[0] ?? null;
 }

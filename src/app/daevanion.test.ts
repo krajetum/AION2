@@ -5,7 +5,7 @@ import type { DaevanionPreset } from "../domain/daevanion.ts";
 import { deletePreset, renamePreset, savePreset } from "./daevanion.ts";
 
 const p = (name: string, className = "Templar", points = 10): DaevanionPreset =>
-  ({ name, className, points: { Ariel: points }, mode: "pool", order: {}, mins: {}, require: [], avoid: [], connect: false });
+  ({ name, className, points: { Ariel: points }, mode: "pool", order: {}, mins: {}, require: [], avoid: [], connect: false, owned: [] });
 
 test("savePreset adds, and replaces the same name of the same class (any case) in place", () => {
   const d = defaultData();

@@ -55,6 +55,9 @@ It is distributed WITHOUT ANY WARRANTY; see `LICENSE` for the full text.
 - **Daevanion test fixture** (`src/domain/daevanion.fixture.json`): a Templar's 7 Daevanion boards as the official
   character site (aion2.plaync.com) sent them on 2026-12-30, trimmed to the nodes (no character id or names); game data © NCSOFT.
   Used only by the tests; excluded from this project's GPL-3.0 license and removed at NCSOFT's request.
+- **Daevanion boards** (`src/assets/daevanion-boards.json`): every class's 7 Daevanion boards (layout only: places, grades,
+  effects, icon links) as the official character site (aion2.plaync.com) sent them on 2026-12-30, built by
+  `scripts/daevanion-boards.mjs`; game data © NCSOFT, excluded from this project's GPL-3.0 license and removed at NCSOFT's request.
 
 ## Not affiliated with NCSOFT
 
