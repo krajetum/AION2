@@ -321,3 +321,28 @@ test("defaultClass: job, alias Brawler/Fighter, stored, first, none", () => {
   assert.equal(defaultClass("Sorcerer", null, names), "Gladiator");
   assert.equal(defaultClass("x", null, []), null);
 });
+
+const BUNDLED = loadBundled(JSON.parse(readFileSync(new URL("../assets/daevanion-boards.json", import.meta.url), "utf8")));
+
+test("bundled boards: every class has 7 boards with the pool's names, nothing open, costs add up", () => {
+  const names = ["Nezekan", "Zikel", "Vaizel", "Triniel", "Ariel", "Azphel", "Marchutan"];
+  assert.deepEqual(BUNDLED.map((c) => c.name), ["Gladiator", "Templar", "Ranger", "Assassin", "Spiritmaster", "Sorcerer", "Cleric", "Chanter", "Brawler"]);
+  for (const c of BUNDLED) {
+    assert.ok(c.checked, c.name);
+    assert.deepEqual(c.boards.map((b) => b.name), names, c.name);
+    for (const b of c.boards) {
+      const start = b.nodes.filter((n) => n.kind === "start");
+      assert.deepEqual(start.map((n) => [n.row, n.col]), [[8, 8]], `${c.name} ${b.name}`);
+      assert.ok(b.nodes.every((n) => !n.open), `${c.name} ${b.name} open`);
+      assert.ok(b.nodes.reduce((s, n) => s + n.cost, 0) > 0);
+    }
+  }
+  const templar = BUNDLED.find((c) => c.name === "Templar")!;
+  assert.deepEqual(templar.boards.map((b) => b.nodes.reduce((s, n) => s + n.cost, 0)), [134, 134, 134, 168, 232, 232, 232]);
+});
+
+test("bundled Templar matches the official fixture", () => {
+  const templar = BUNDLED.find((c) => c.name === "Templar")!;
+  const shape = (b: OptBoard) => b.nodes.map((n) => `${n.row},${n.col},${n.grade},${n.kind},${n.effects.map((e) => e.name + e.value).join("/")}`).sort();
+  assert.deepEqual(templar.boards.map(shape), BOARDS.map(shape));
+});

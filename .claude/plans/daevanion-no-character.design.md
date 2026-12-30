@@ -81,7 +81,7 @@ scripts/daevanion-boards.mjs --char <characterId> --server <serverId> [--region 
 **Tasks**
 - [x] **T1.1** `loadBundled`, `tensOf`, `defaultClass` + tests on a small inline file — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: "loadBundled drops a malformed class", "tensOf…", "defaultClass: job, alias Brawler/Fighter, stored, first, none".
 - [x] **T1.2** `scripts/daevanion-boards.mjs` (Node 24, fetch, no deps) — files: the script — proves: run on the player's PC, or the same steps in the browser pane with the player's yes; the output passes T1.3.
-- [ ] **T1.3** The file + NOTICE.md + the data tests — files: `src/assets/daevanion-boards.json`, `NOTICE.md`, `daevanion.test.ts` — proves: "every class has 7 boards…", "bundled Templar matches the official fixture".
+- [x] **T1.3** The file + NOTICE.md + the data tests — files: `src/assets/daevanion-boards.json`, `NOTICE.md`, `daevanion.test.ts` — proves: "every class has 7 boards…", "bundled Templar matches the official fixture".
 
 ### F2. Class first, character optional
 **Interfaces**
@@ -151,6 +151,9 @@ export interface DaevanionPreset { /* … */ owned: NodeRef[] }
 - **File size (~0.9 MB)** → a lazy chunk, only on this page.
 - **The browser pane can't run the script (CORS on cross-endpoint reads)** → the Node script on the player's PC is the main path; the pane only as a fallback (same origin, as for the fixture).
 - **The workspace can't reach the site** → run the script on the player's PC, or the same steps in the browser pane with the player's yes (as for the fixture).
+
+## Build changes
+- 2026-12-30, T1.2/T1.3: the file was built by the script's steps run in the player's browser pane (same origin + the search API allows it), saved with the player's yes; the search answer carries `pcId` (the class), so one profile per class sufficed (85 requests). The site names tens 9 "Brawler" (the meter's name too), not "Fighter": the official name is used, every class `checked: true`, no `--name` needed. The file is ~1.6 MB (icon links kept), a lazy chunk.
 
 ## Plan changes
 With the player's choice (91-97 included as "Fighter") and the review (2026-12-30):
