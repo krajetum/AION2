@@ -88,7 +88,7 @@ pub fn pick_place(kept: Option<(i32, i32)>, size: Option<(i32, i32)>, on_screen:
 - desktop checks for the player (listed in the PR): a click inside reaches the game; resize from each edge and corner; long-press move; a short click on the border does nothing; the game keeps the focus throughout; hidden on alt-tab; each board back at its own place
 
 **Tasks**
-- [ ] **T1.1** `guideSquares` + `DvGuide` (test first) — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: "guideSquares…"
+- [x] **T1.1** `guideSquares` + `DvGuide` (test first) — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: "guideSquares…"
 - [ ] **T1.2** `ui/guide.ts` `gripAt`, `pressOutcome`, constants (tests first) — files: `src/ui/guide.ts`, `guide.test.ts` — proves: the two tests
 - [ ] **T1.3** Rust places: `set_board`, `guide_key`, `pick_place` (tests first), `follow` remembering under the board — files: `src-tauri/src/places.rs` — proves: the places tests
 - [ ] **T1.4** Rust window: `DVGUIDE` in `Auto` / `Visible` / `any()` / the loop / the edit branch (test first), `build`, `set_click_through`, the watch thread with `on_border` (test first), `dv_guide` / `dv_guide_state` registered in `lib.rs`, `dvguide` in `capabilities/default.json` — files: `meter.rs`, `lib.rs`, `capabilities/default.json` — proves: the meter tests + `cargo build`
