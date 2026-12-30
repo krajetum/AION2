@@ -249,7 +249,7 @@ export function renamePreset(data: AppData, className: string, from: string, to:
 
 **Tasks**
 - [x] **T4.1** Tabs + sidebar entries + page switch + icons (empty pages) — files: `src/ui/state.svelte.ts` (`Tab`, `TABS`, `GROUPS`), `src/ui/format.ts` (`PAGE: Record<Tab, …>`), `src/ui/icons.ts` (`ICON`), `src/ui/App.svelte` (page switch; `badge()` returns "" for both, not the cadence count), `src/ui/parts/Palette.svelte` if it lists pages — proves: `npx tsc --noEmit` + `npm run check`, browser check that both entries appear under Plan with no "0/0" badge and open from the palette.
-- [ ] **T4.2** `CharacterPicker.svelte` + localStorage list, and `CharacterSheet.load({ gear })` — files: `src/ui/parts/CharacterPicker.svelte`, `src/ui/parts/sheet.svelte.ts` — proves: browser check (Demo Alt from the meter demo, a typed name added to the list).
+- [x] **T4.2** `CharacterPicker.svelte` + localStorage list, and `CharacterSheet.load({ gear })` — files: `src/ui/parts/CharacterPicker.svelte`, `src/ui/parts/sheet.svelte.ts` — proves: browser check (Demo Alt from the meter demo, a typed name added to the list).
 - [ ] **T4.3** `DaevanionGrid.svelte` + `EffectList.svelte` — files: `src/ui/parts/…` — proves: browser check on Demo Alt boards.
 - [ ] **T4.4** `Daevanion.svelte` wiring (inputs, results, marks, presets through `app/daevanion.ts`) — files: `src/ui/pages/Daevanion.svelte` — proves: the browser checks above, `npm run check`.
 
