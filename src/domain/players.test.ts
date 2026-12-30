@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanRecent, mergeRecent, pageOf, pageWith, pushRecent, sameCharacter } from "./players.ts";
+import { cleanRecent, firstServer, mergeRecent, pageOf, pageWith, pushRecent, sameCharacter } from "./players.ts";
 
 const c = (n: number, server = 1304) => ({ characterId: `id${n}`, name: `Name${n}`, level: 40, serverId: server, serverName: "Kaisinel" });
 const list = Array.from({ length: 10 }, (_, i) => i);
@@ -48,4 +48,11 @@ test("mergeRecent: first list first, no duplicates", () => {
   const a = [c("x", 1), c("y", 1)], b = [c("y", 1), c("y", 2), c("z", 1)];
   assert.deepEqual(mergeRecent(a, b).map((f) => `${f.characterId}@${f.serverId}`), ["x@1", "y@1", "y@2", "z@1"]);
   assert.deepEqual(mergeRecent([], b), b);
+});
+
+test("review: firstServer takes the first id the server list holds", () => {
+  const servers = [{ id: 1001 }, { id: 1002 }];
+  assert.equal(firstServer([0, 2001, 1002, 1001], servers), 1002); // a pick from another region is skipped
+  assert.equal(firstServer([undefined, 9999], servers), 1001);     // unknown ids: the first server
+  assert.equal(firstServer([], []), 0);
 });

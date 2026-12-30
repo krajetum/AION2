@@ -6,7 +6,7 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { NativeSelect, NativeSelectOption } from "$lib/components/ui/native-select/index.js";
   import { pickFound, type Found } from "../../domain/armory.ts";
-  import { cleanRecent, mergeRecent, pushRecent, sameCharacter } from "../../domain/players.ts";
+  import { cleanRecent, firstServer, mergeRecent, PLAYERS_RECENT_KEY, pushRecent, sameCharacter } from "../../domain/players.ts";
   import { regionOf, serversIn } from "../../domain/servers.ts";
   import { searchPlayers } from "../../infra/armory.ts";
   import { ui } from "../state.svelte.ts";
@@ -17,14 +17,14 @@
   const read = (key: string) => { try { return cleanRecent(JSON.parse(localStorage.getItem(key) ?? "[]")); } catch { return []; } };
   let mine = $state<Found[]>(read(KEY));
   // The Players page's recent characters after ours (its list, read when the picker opens; never written from here).
-  const players = read("aion2-players-recent");
+  const players = read(PLAYERS_RECENT_KEY);
   const listed = $derived(mergeRecent(mine, players));
   const me = $derived(ui.meter?.profile?.name && ui.meter.profile.serverId && regionOf(ui.meter.profile.serverId)
     ? { name: ui.meter.profile.name, serverId: ui.meter.profile.serverId } : null);
   let name = $state(""), server = $state(0), busy = $state(false), error = $state("");
   const servers = $derived(serversIn(regionOf(me?.serverId ?? current?.serverId ?? listed[0]?.serverId ?? 0) || "eu"));
   // The player's pick, else the in-game character's, the opened one's, the newest listed one's, else the first.
-  const serverShown = $derived(server || me?.serverId || current?.serverId || listed[0]?.serverId || servers[0]?.id || 0);
+  const serverShown = $derived(firstServer([server, me?.serverId, current?.serverId, listed[0]?.serverId], servers));
 
   function open(c: Found) {
     mine = pushRecent(mine, c);

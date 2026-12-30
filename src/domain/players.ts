@@ -37,3 +37,11 @@ export function cleanRecent(raw: unknown): Found[] {
 export function mergeRecent(a: Found[], b: Found[]): Found[] {
   return [...a, ...b.filter((x) => !a.some((y) => sameCharacter(x, y)))];
 }
+
+/** The Players page's recent characters (localStorage; the optimizers' picker reads it too). */
+export const PLAYERS_RECENT_KEY = "aion2-players-recent";
+
+/** The first candidate the server list holds, else its first server (0 = none): a pick from another region never stays selected unseen. */
+export function firstServer(candidates: (number | undefined)[], servers: { id: number }[]): number {
+  return candidates.find((id) => id && servers.some((s) => s.id === id)) ?? servers[0]?.id ?? 0;
+}
