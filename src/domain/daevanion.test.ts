@@ -250,7 +250,7 @@ const PRESET: DaevanionPreset = {
   name: "PvE crit", className: "Templar", points: { "Nezekan+Zikel+Vaizel+Triniel": 120, Ariel: 36 }, mode: "pool",
   order: { "Nezekan+Zikel+Vaizel+Triniel": ["Critical Hit|false", "Attack Bonus|false"], Ariel: ["Attack Bonus|false"] },
   mins: { "Nezekan+Zikel+Vaizel+Triniel": { "Combat Speed|true": 2 } },
-  require: [{ board: "Nezekan", row: 3, col: 3 }], avoid: [{ board: "Ariel", row: 1, col: 3 }], connect: true,
+  require: [{ board: "Nezekan", row: 3, col: 3 }], avoid: [{ board: "Ariel", row: 1, col: 3 }], connect: true, owned: [],
 };
 
 test("presets: round trip through cleanPresets; malformed entries dropped", () => {
@@ -370,4 +370,13 @@ test("loose owned glyphs are listed and start no path", () => {
   const two = run([tiny("T", ["Sxyz"])], 2, { order: ["y|false"], owned: [{ board: "T", row: 1, col: 4 }], connect: true });
   assert.deepEqual(at(two, "T"), ["1,2", "1,3"]); // reached from the start; then z is connected
   assert.deepEqual(two.loose, []);
+});
+
+test("presets keep owned marks; old presets get none", () => {
+  const withOwned = { ...PRESET, owned: [{ board: "Nezekan", row: 3, col: 4 }] };
+  assert.deepEqual(cleanPresets(JSON.parse(JSON.stringify([withOwned])))[0].owned, withOwned.owned);
+  const old = JSON.parse(JSON.stringify(PRESET)); delete old.owned;
+  assert.deepEqual(cleanPresets([old])[0].owned, []);
+  const { preset, dropped } = fitPreset({ ...withOwned, require: [], avoid: [], owned: [...withOwned.owned, { board: "Nezekan", row: 1, col: 1 }] }, BOARDS);
+  assert.deepEqual([preset.owned, dropped], [withOwned.owned, 1]);
 });

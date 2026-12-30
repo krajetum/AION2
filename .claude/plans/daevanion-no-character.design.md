@@ -142,7 +142,7 @@ export interface DaevanionPreset { /* … */ owned: NodeRef[] }
 
 **Tasks**
 - [x] **T3.1** Engine: `OptInput.owned`, `OptResult.loose`, paths from connected owned glyphs only (`Grid` sources = start + owned reachable from it) — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: the three engine tests.
-- [ ] **T3.2** Presets: `owned` in `DaevanionPreset`, `cleanPresets`, `fitPreset` (dropped owned marks counted in `dropped`) — files: same, `src/app/daevanion.test.ts` fixture shape — proves: "presets keep owned marks; old presets get none".
+- [x] **T3.2** Presets: `owned` in `DaevanionPreset`, `cleanPresets`, `fitPreset` (dropped owned marks counted in `dropped`) — files: same, `src/app/daevanion.test.ts` fixture shape — proves: "presets keep owned marks; old presets get none".
 - [ ] **T3.3** UI: the Owned mode; owned-by-hand glyphs look owned on the grid, leave the points' max and the tab's costs (`costOf` / `maxPoints` read open + owned by hand); Reset; `current()` / `load()` carry `owned`; the loose list — files: `Daevanion.svelte`, `DaevanionGrid.svelte` — proves: the browser check.
 
 ## Risks

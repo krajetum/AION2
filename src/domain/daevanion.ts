@@ -321,6 +321,7 @@ export interface DaevanionPreset {
   order: Record<string, string[]>;  // poolKey → ticked effect keys in priority order (pools share some effects, each keeps its own order)
   mins: Record<string, Record<string, number>>; // poolKey → effect key → minimum glyphs
   require: NodeRef[]; avoid: NodeRef[]; connect: boolean;
+  owned: NodeRef[];                 // glyphs owned by hand (old presets: none)
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -338,7 +339,7 @@ export function cleanPresets(raw: unknown): DaevanionPreset[] {
       order: Object.fromEntries(Object.entries(isObj(p.order) ? p.order : {}).filter(([, v]) => Array.isArray(v))
         .map(([k, v]) => [k, (v as unknown[]).filter((x): x is string => typeof x === "string")])),
       mins: Object.fromEntries(Object.entries(isObj(p.mins) ? p.mins : {}).filter(([, v]) => isObj(v)).map(([k, v]) => [k, counts(v)])),
-      require: refs(p.require), avoid: refs(p.avoid), connect: p.connect === true,
+      require: refs(p.require), avoid: refs(p.avoid), connect: p.connect === true, owned: refs(p.owned),
     }));
 }
 
@@ -350,8 +351,8 @@ export const presetsFor = (list: DaevanionPreset[], className: string): Daevanio
 export function fitPreset(p: DaevanionPreset, boards: OptBoard[]): { preset: DaevanionPreset; dropped: number } {
   const has = new Set(boards.flatMap((b) => b.nodes.map((n) => `${b.name}|${cell(n.row, n.col)}`)));
   const keep = (l: NodeRef[]) => l.filter((r) => has.has(`${r.board}|${cell(r.row, r.col)}`));
-  const require = keep(p.require), avoid = keep(p.avoid);
-  return { preset: { ...p, require, avoid }, dropped: p.require.length - require.length + p.avoid.length - avoid.length };
+  const require = keep(p.require), avoid = keep(p.avoid), owned = keep(p.owned ?? []);
+  return { preset: { ...p, require, avoid, owned }, dropped: p.require.length - require.length + p.avoid.length - avoid.length + (p.owned ?? []).length - owned.length };
 }
 
 // ---- every class's boards, bundled (src/assets/daevanion-boards.json, scripts/daevanion-boards.mjs; daevanion-no-character.plan.md) ----
