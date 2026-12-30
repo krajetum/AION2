@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeShare, activeText, advancedStats, clock, hpText, fileSize, hpLeft, odyleFor, short, viewRows, type Fight, type MeterUpdate, type PlayerRow } from "./meter.ts";
+import { activeShare, activeText, advancedStats, clock, combatText, hpText, fileSize, hpLeft, odyleFor, short, viewRows, type Fight, type MeterUpdate, type PlayerRow } from "./meter.ts";
 
 test("Odyle energy only for the character it belongs to", () => {
   const u = { odyle: { basic: 30, charged: 840, owner: "Naicha" } } as MeterUpdate;
@@ -87,4 +87,10 @@ test("active time and HP text", () => {
   assert.equal(hpText(0.123), "12% HP left");
   assert.equal(hpText(0.001), "1% HP left");
   assert.equal(hpText(undefined), "");
+});
+
+test("combatText", () => {
+  assert.equal(combatText(true), "In combat");
+  assert.equal(combatText(false), "Out of combat");
+  assert.equal(combatText(undefined), "Out of combat");
 });

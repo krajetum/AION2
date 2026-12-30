@@ -105,6 +105,7 @@ export interface MeterUpdate {
   missions?: import("./missions.ts").MeterMissions | null; // duty board, redeems, purchases, today's mob Kina (src/domain/missions.ts)
   cooldowns?: import("./skill-tracker.ts").Cooldown[]; // your skills' last casts with their cooldown (the meter's cooldowns.rs)
   buffTimers?: import("./skill-tracker.ts").BuffTimer[]; // your timed buffs on now (the meter's buff_timers.rs)
+  fighting?: boolean; // you dealt or took damage within the DPS idle seconds (meter.rs `with_fighting`); false while not connected
   lostPackets?: number; // thrown away since the start: the parser fell behind (crowded fights)
   demo?: boolean; // browser preview only
 }
@@ -112,6 +113,9 @@ export interface MeterUpdate {
 /** The Odyle energy the game sent, if it is this character's. */
 export const odyleFor = (u: MeterUpdate | undefined, charName: string | undefined) =>
   u?.odyle?.owner && charName && sameName(u.odyle.owner, charName) ? u.odyle : undefined;
+
+/** The DPS header's combat line. */
+export const combatText = (fighting: boolean | undefined): "In combat" | "Out of combat" => fighting ? "In combat" : "Out of combat";
 
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 

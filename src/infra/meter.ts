@@ -269,7 +269,7 @@ function demoUpdate(): MeterUpdate {
   return {
     status: "connected", message: "Demo fight (browser preview, not real data)", port: null, device: null, pingMs: 42,
     paused: demo.paused, partyOnly: demo.partyOnly, view: demo.view, demo: true, cooldowns: demoCooldowns(Date.now()), buffTimers: demoBuffs(Date.now()),
-    bosses: DEMO_BOSSES, odyle: { basic: 30, charged: 840, owner: "Main" },
+    bosses: DEMO_BOSSES, odyle: { basic: 30, charged: 840, owner: "Demo Alt" }, fighting: !demo.paused,
     // The amounts after the shop of 2026-10-27 12:47.
     wallet: { owner: "Main", values: { "930100031": 5_061_092, "930100001": 0, "930100003": 225_824, "930100017": 35_085, "930100011": 235, "930100019": 10_620 }, atMs: DEMO_SEEN - 5 * 60_000,
       apGains: [{ amount: 1_200, mapId: 20, atMs: DEMO_SEEN - 50 * 60_000 }, { amount: 35, mapId: 20, atMs: DEMO_SEEN - 40 * 60_000 }, { amount: 800, mapId: 1110, atMs: DEMO_SEEN - 30 * 60_000 }] },
