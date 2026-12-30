@@ -286,3 +286,41 @@ function finish(boards: OptBoard[], grids: Grid[], steps: Step[], unmet: Unmet[]
   const node = (s: Step) => grids.find((g) => g.board.name === s.board)!.at.get(cell(s.row, s.col))!;
   return { steps, perBoard, spent: steps.reduce((a, s) => a + s.cost, 0), added: addLines(steps.map((s) => node(s).effects)), unmet };
 }
+
+// ---- presets (AppData.daevanionPresets): named setups per class; node marks by board name + place ----
+export type OptMode = "pool" | "board";
+export interface DaevanionPreset {
+  name: string; className: string;
+  points: Record<string, number>;   // poolKey → points
+  mode: OptMode; order: string[]; mins: Record<string, number>;
+  require: NodeRef[]; avoid: NodeRef[]; connect: boolean;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const counts = (v: unknown) => Object.fromEntries(Object.entries(isObj(v) ? v : {})
+  .filter(([, n]) => typeof n === "number" && Number.isFinite(n) && n > 0).map(([k, n]) => [k, Math.floor(n as number)]));
+const refs = (v: unknown): NodeRef[] => (Array.isArray(v) ? v : [])
+  .filter((r) => isObj(r) && typeof r.board === "string" && Number.isInteger(r.row) && Number.isInteger(r.col))
+  .map((r) => ({ board: r.board as string, row: r.row as number, col: r.col as number }));
+
+/** The save file's presets, well-formed only (a name and a class each). */
+export function cleanPresets(raw: unknown): DaevanionPreset[] {
+  return (Array.isArray(raw) ? raw : []).filter((p) => isObj(p) && typeof p.name === "string" && p.name.trim() && typeof p.className === "string" && p.className)
+    .map((p: any) => ({
+      name: p.name.trim(), className: p.className, points: counts(p.points), mode: p.mode === "board" ? "board" : "pool",
+      order: (Array.isArray(p.order) ? p.order : []).filter((k: unknown) => typeof k === "string"), mins: counts(p.mins),
+      require: refs(p.require), avoid: refs(p.avoid), connect: p.connect === true,
+    }));
+}
+
+/** A class's presets (any case), by name. */
+export const presetsFor = (list: DaevanionPreset[], className: string): DaevanionPreset[] =>
+  list.filter((p) => p.className.toLowerCase() === className.toLowerCase()).sort((a, b) => a.name.localeCompare(b.name));
+
+/** The preset with its Require / Avoid marks on glyphs these boards still have; `dropped` = marks removed. */
+export function fitPreset(p: DaevanionPreset, boards: OptBoard[]): { preset: DaevanionPreset; dropped: number } {
+  const has = new Set(boards.flatMap((b) => b.nodes.map((n) => `${b.name}|${cell(n.row, n.col)}`)));
+  const keep = (l: NodeRef[]) => l.filter((r) => has.has(`${r.board}|${cell(r.row, r.col)}`));
+  const require = keep(p.require), avoid = keep(p.avoid);
+  return { preset: { ...p, require, avoid }, dropped: p.require.length - require.length + p.avoid.length - avoid.length };
+}

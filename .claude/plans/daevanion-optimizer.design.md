@@ -207,7 +207,7 @@ export function renamePreset(data: AppData, className: string, from: string, to:
 - App → `src/app/daevanion.test.ts` "save replaces same name", "rename refuses a taken name", "delete".
 
 **Tasks**
-- [ ] **T3.1** Types + `cleanPresets` / `presetsFor` / `fitPreset` — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: the three domain tests.
+- [x] **T3.1** Types + `cleanPresets` / `presetsFor` / `fitPreset` — files: `src/domain/daevanion.ts`, `daevanion.test.ts` — proves: the three domain tests.
 - [ ] **T3.2** `AppData.daevanionPresets` + `normalize` + default data — files: `src/domain/types.ts`, `src/domain/save-file.ts`, `save-file.test.ts` — proves: the two save-file tests.
 - [ ] **T3.3** `app/daevanion.ts` save / delete / rename — files: `src/app/daevanion.ts`, `src/app/daevanion.test.ts` — proves: the app tests.
 

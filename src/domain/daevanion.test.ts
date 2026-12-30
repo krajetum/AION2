@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseBoard, type BoardNode } from "./armory.ts";
-import { effectKey, effectsOf, nodeValue, optimize, POOLS, poolKey, poolOf, rankWeight, typicalOf, type OptBoard, type OptInput, type OptResult } from "./daevanion.ts";
+import { cleanPresets, effectKey, effectsOf, fitPreset, nodeValue, optimize, presetsFor, type DaevanionPreset, POOLS, poolKey, poolOf, rankWeight, typicalOf, type OptBoard, type OptInput, type OptResult } from "./daevanion.ts";
 
 // The official answers of a Templar's 7 boards, read 2026-12-30.
 const FIXTURE = JSON.parse(readFileSync(new URL("./daevanion.fixture.json", import.meta.url), "utf8")) as { boards: { name: string; answer: unknown }[] };
@@ -243,4 +243,32 @@ test("optimize: fast at 570 points (the 4-board pool, everything ticked, nothing
   console.log(`optimize 570 points: ${Math.round(ms)} ms`);
   assert.equal(r.spent, 570);
   assert.ok(ms < 600, `${Math.round(ms)} ms`); // the target is 200 ms on the player's PC; CI gets headroom
+});
+
+// ---- presets ----
+const PRESET: DaevanionPreset = {
+  name: "PvE crit", className: "Templar", points: { "Nezekan+Zikel+Vaizel+Triniel": 120, Ariel: 36 }, mode: "pool",
+  order: ["Critical Hit|false", "Attack Bonus|false"], mins: { "Combat Speed|true": 2 },
+  require: [{ board: "Nezekan", row: 3, col: 3 }], avoid: [{ board: "Ariel", row: 1, col: 3 }], connect: true,
+};
+
+test("presets: round trip through cleanPresets; malformed entries dropped", () => {
+  assert.deepEqual(cleanPresets(JSON.parse(JSON.stringify([PRESET]))), [PRESET]);
+  assert.deepEqual(cleanPresets(undefined), []);
+  assert.deepEqual(cleanPresets([{ name: "" , className: "Templar" }, { name: "x" }, 7, null]), []);
+  const loose = cleanPresets([{ ...PRESET, mode: "weird", points: { a: -3, b: "x", c: 10.7 }, mins: { k: 0, j: 3 }, require: [{ board: "N", row: "1" }], connect: 1 }])[0];
+  assert.deepEqual([loose.mode, loose.points, loose.mins, loose.require, loose.connect], ["pool", { c: 10 }, { j: 3 }, [], false]);
+});
+
+test("presets: presetsFor filters by class (any case), by name", () => {
+  const list = [{ ...PRESET, name: "b" }, { ...PRESET, name: "A" }, { ...PRESET, name: "c", className: "Cleric" }];
+  assert.deepEqual(presetsFor(list, "templar").map((p) => p.name), ["A", "b"]);
+});
+
+test("presets: fitPreset drops marks on glyphs the boards don't have", () => {
+  const p = { ...PRESET, require: [...PRESET.require, { board: "Nezekan", row: 1, col: 1 }, { board: "Gone", row: 8, col: 8 }] };
+  const { preset, dropped } = fitPreset(p, BOARDS);
+  assert.equal(dropped, 2);
+  assert.deepEqual(preset.require, PRESET.require);
+  assert.deepEqual(preset.avoid, PRESET.avoid);
 });
