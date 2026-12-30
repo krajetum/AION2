@@ -11,7 +11,7 @@
   import { searchPlayers } from "../../infra/armory.ts";
   import { ui } from "../state.svelte.ts";
 
-  let { current, onopen }: { current: Found | null; onopen: (c: Found) => void } = $props();
+  let { current, onopen, auto = true }: { current: Found | null; onopen: (c: Found) => void; auto?: boolean /* false = never opens the in-game character by itself */ } = $props();
 
   const KEY = "aion2-plan-chars";
   let mine = $state<Found[]>((() => { try { return cleanRecent(JSON.parse(localStorage.getItem(KEY) ?? "[]")); } catch { return []; } })());
@@ -26,18 +26,18 @@
     try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch { /* not kept */ }
     onopen(c);
   }
-  async function find(n: string, serverId: number, auto = false) {
+  async function find(n: string, serverId: number, byItself = false) {
     busy = true; error = "";
     try {
       const c = pickFound(await searchPlayers(n, serverId), n, serverId);
-      if (auto && current) return; // the player picked another while the search ran
+      if (byItself && current) return; // the player picked another while the search ran
       if (c) open(c); else error = `${n} not found on the official search`;
     } catch (e) { error = e instanceof Error ? e.message : String(e); }
     finally { busy = false; }
   }
   // The character played in game, once, while nothing was picked.
   let asked = false;
-  $effect(() => { if (me && !current && !asked) { asked = true; void find(me.name, me.serverId, true); } });
+  $effect(() => { if (auto && me && !current && !asked) { asked = true; void find(me.name, me.serverId, true); } });
 
   const label = (c: Found) => `${c.name} · ${c.serverName}`;
   const chosen = $derived(current ? mine.findIndex((c) => sameCharacter(c, current!)) : -1);

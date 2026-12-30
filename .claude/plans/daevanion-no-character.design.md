@@ -113,8 +113,8 @@ const boards = $derived<OptBoard[]>(…);      // the class's 7 boards: the load
 - `npm run check`.
 
 **Tasks**
-- [ ] **T2.1** `CharacterPicker` `auto` prop — files: `src/ui/parts/CharacterPicker.svelte` — proves: browser check that the Daevanion page doesn't open the in-game character while the Gear optimizer still does.
-- [ ] **T2.2** Daevanion page: class picker, bundled boards, optional character, class memory — files: `src/ui/pages/Daevanion.svelte` — proves: the browser checks above.
+- [x] **T2.1** `CharacterPicker` `auto` prop — files: `src/ui/parts/CharacterPicker.svelte` — proves: browser check that the Daevanion page doesn't open the in-game character while the Gear optimizer still does.
+- [x] **T2.2** Daevanion page: class picker, bundled boards, optional character, class memory — files: `src/ui/pages/Daevanion.svelte` — proves: the browser checks above.
 
 ### F3. Owned by hand
 **Interfaces**
