@@ -1,6 +1,6 @@
 # Optimizers' character picker: Players' recent characters and a sensible server
 
-Status: ready for implementation · Type: change · Planned: 2026-12-30
+Status: built · Type: change · Planned: 2026-12-30
 
 ## Problem
 Out of game, the Daevanion and Gear optimizers' picker lists only characters opened on those two pages, and a typed name is searched on
@@ -17,7 +17,7 @@ player's PC, 2026-12-30: "Randronirk not found", though the Players page had jus
   in-game character's, else the newest character's in the merged list, else the first (the player, 2026-12-30).
 
 ## Features to implement
-- [ ] **F1. Merged list and the server to start on** (S)
+- [x] **F1. Merged list and the server to start on** (S)
   - Acceptance (EARS):
     - THE picker SHALL list the optimizers' recent characters, then the Players page's, each character once
     - WHEN a character from the merged list is opened THE picker SHALL keep it in the optimizers' list as today

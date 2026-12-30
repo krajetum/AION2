@@ -32,3 +32,8 @@ export function cleanRecent(raw: unknown): Found[] {
     && typeof x.serverName === "string" && (x.level === null || typeof x.level === "number"))
     .map(({ characterId, name, level, serverId, serverName }) => ({ characterId, name, level, serverId, serverName })).slice(0, RECENT_MAX);
 }
+
+/** Two recent lists as one: the first's characters, then the second's it lacks (the optimizers' picker + the Players page's). */
+export function mergeRecent(a: Found[], b: Found[]): Found[] {
+  return [...a, ...b.filter((x) => !a.some((y) => sameCharacter(x, y)))];
+}

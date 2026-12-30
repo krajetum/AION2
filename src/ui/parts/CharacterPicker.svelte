@@ -1,12 +1,12 @@
 <script lang="ts">
   // The Plan pages' character picker (Daevanion optimizer, Gear optimizer): the character played in game, the ones opened
-  // on these pages (this PC: localStorage "aion2-plan-chars", at most RECENT_MAX), or a name + server looked up on the
+  // on these pages (this PC: localStorage "aion2-plan-chars", at most RECENT_MAX) then the Players page's recent ones, or a name + server looked up on the
   // official search. Opens the character played in game by itself until the player picks another.
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { NativeSelect, NativeSelectOption } from "$lib/components/ui/native-select/index.js";
   import { pickFound, type Found } from "../../domain/armory.ts";
-  import { cleanRecent, pushRecent, sameCharacter } from "../../domain/players.ts";
+  import { cleanRecent, mergeRecent, pushRecent, sameCharacter } from "../../domain/players.ts";
   import { regionOf, serversIn } from "../../domain/servers.ts";
   import { searchPlayers } from "../../infra/armory.ts";
   import { ui } from "../state.svelte.ts";
@@ -14,12 +14,17 @@
   let { current, onopen, auto = true }: { current: Found | null; onopen: (c: Found) => void; auto?: boolean /* false = never opens the in-game character by itself */ } = $props();
 
   const KEY = "aion2-plan-chars";
-  let mine = $state<Found[]>((() => { try { return cleanRecent(JSON.parse(localStorage.getItem(KEY) ?? "[]")); } catch { return []; } })());
+  const read = (key: string) => { try { return cleanRecent(JSON.parse(localStorage.getItem(key) ?? "[]")); } catch { return []; } };
+  let mine = $state<Found[]>(read(KEY));
+  // The Players page's recent characters after ours (its list, read when the picker opens; never written from here).
+  const players = read("aion2-players-recent");
+  const listed = $derived(mergeRecent(mine, players));
   const me = $derived(ui.meter?.profile?.name && ui.meter.profile.serverId && regionOf(ui.meter.profile.serverId)
     ? { name: ui.meter.profile.name, serverId: ui.meter.profile.serverId } : null);
   let name = $state(""), server = $state(0), busy = $state(false), error = $state("");
-  const servers = $derived(serversIn(regionOf(me?.serverId ?? current?.serverId ?? 0) || "eu"));
-  const serverShown = $derived(server || me?.serverId || current?.serverId || servers[0]?.id || 0); // the player's pick, else theirs
+  const servers = $derived(serversIn(regionOf(me?.serverId ?? current?.serverId ?? listed[0]?.serverId ?? 0) || "eu"));
+  // The player's pick, else the in-game character's, the opened one's, the newest listed one's, else the first.
+  const serverShown = $derived(server || me?.serverId || current?.serverId || listed[0]?.serverId || servers[0]?.id || 0);
 
   function open(c: Found) {
     mine = pushRecent(mine, c);
@@ -40,14 +45,14 @@
   $effect(() => { if (auto && me && !current && !asked) { asked = true; void find(me.name, me.serverId, true); } });
 
   const label = (c: Found) => `${c.name} · ${c.serverName}`;
-  const chosen = $derived(current ? mine.findIndex((c) => sameCharacter(c, current!)) : -1);
+  const chosen = $derived(current ? listed.findIndex((c) => sameCharacter(c, current!)) : -1);
 </script>
 
 <div class="flex flex-wrap items-center gap-2 text-sm">
-  {#if mine.length}
-    <NativeSelect aria-label="Character" value={chosen} onchange={(e) => { const c = mine[Number(e.currentTarget.value)]; if (c) open(c); }}>
+  {#if listed.length}
+    <NativeSelect aria-label="Character" value={chosen} onchange={(e) => { const c = listed[Number(e.currentTarget.value)]; if (c) open(c); }}>
       {#if chosen < 0}<NativeSelectOption value={-1}>Pick a character</NativeSelectOption>{/if}
-      {#each mine as c, i (c.characterId + c.serverId)}<NativeSelectOption value={i}>{label(c)}{me && c.name.toLowerCase() === me.name.toLowerCase() && c.serverId === me.serverId ? " (in game)" : ""}</NativeSelectOption>{/each}
+      {#each listed as c, i (c.characterId + c.serverId)}<NativeSelectOption value={i}>{label(c)}{me && c.name.toLowerCase() === me.name.toLowerCase() && c.serverId === me.serverId ? " (in game)" : ""}</NativeSelectOption>{/each}
     </NativeSelect>
   {/if}
   <form class="flex flex-wrap items-center gap-2" onsubmit={(e) => { e.preventDefault(); if (name.trim()) void find(name.trim(), serverShown); }}>

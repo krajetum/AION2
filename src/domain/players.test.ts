@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanRecent, pageOf, pageWith, pushRecent, sameCharacter } from "./players.ts";
+import { cleanRecent, mergeRecent, pageOf, pageWith, pushRecent, sameCharacter } from "./players.ts";
 
 const c = (n: number, server = 1304) => ({ characterId: `id${n}`, name: `Name${n}`, level: 40, serverId: server, serverName: "Kaisinel" });
 const list = Array.from({ length: 10 }, (_, i) => i);
@@ -41,4 +41,11 @@ test("pageOf with size 25: 26 items = 2 pages, page 1 is 26–26", () => {
   const kills = Array.from({ length: 26 }, (_, i) => i);
   assert.deepEqual(pageOf(kills, 1, 25), { items: [25], page: 1, pages: 2, from: 26, to: 26 });
   assert.equal(pageOf(kills.slice(0, 25), 1, 25).page, 0); // a page that no longer exists clamps back
+});
+
+test("mergeRecent: first list first, no duplicates", () => {
+  const c = (characterId: string, serverId: number) => ({ characterId, name: characterId, level: 1, serverId, serverName: "S" });
+  const a = [c("x", 1), c("y", 1)], b = [c("y", 1), c("y", 2), c("z", 1)];
+  assert.deepEqual(mergeRecent(a, b).map((f) => `${f.characterId}@${f.serverId}`), ["x@1", "y@1", "y@2", "z@1"]);
+  assert.deepEqual(mergeRecent([], b), b);
 });
