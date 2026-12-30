@@ -43,3 +43,35 @@ test("Demo Alt's upgrades cover every card the Upgrades tab draws", () => {
   assert.ok(up.todo.some((x) => x.p.slotName.startsWith("Ring") && x.plan.steps.length && x.ranked), "a ring to reroll");
   assert.ok(up.arcana.some((a) => !a.plan.craft && a.plan.missing.length), "an arcana to farm");
 });
+
+test("demo boards have a full layout", () => {
+  const c = open("Demo Alt");
+  const p = parseInfo(demoJson(infoUrl(c.characterId, c.serverId)), 0)!;
+  assert.deepEqual(p.boards!.map((b) => b.name), ["Nezekan", "Zikel", "Ariel"]); // two of the shared pool + one board alone
+  for (const pb of p.boards!) {
+    const b = parseBoard(demoJson(daevanionUrl(c.characterId, c.serverId, pb.id)))!;
+    const nodes = b.nodes!;
+    assert.equal(b.unknown, 0);
+    assert.equal(nodes.length, pb.total, pb.name);
+    assert.equal(nodes.filter((n) => n.open).length, pb.open, pb.name);
+    const start = nodes.find((n) => n.kind === "start")!;
+    assert.deepEqual([start.row, start.col], [8, 8]);
+    assert.deepEqual(new Set(nodes.filter((n) => n.kind !== "start").map((n) => n.grade)), new Set(["Common", "Rare", "Legend", "Unique"]), pb.name);
+    assert.ok(nodes.some((n) => n.effects.length === 2), `${pb.name}: a two-effect node`);
+    // Every node is reachable from the start orthogonally, and the open ones are connected to it too.
+    const at = new Map(nodes.map((n) => [`${n.row},${n.col}`, n]));
+    const reach = (ok: (n: typeof start) => boolean) => {
+      const seen = new Set([`8,8`]), todo = [start];
+      while (todo.length) {
+        const n = todo.pop()!;
+        for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const k = `${n.row + dr},${n.col + dc}`, m = at.get(k);
+          if (m && ok(m) && !seen.has(k)) { seen.add(k); todo.push(m); }
+        }
+      }
+      return seen.size;
+    };
+    assert.equal(reach(() => true), nodes.length, pb.name);
+    assert.equal(reach((n) => n.open), pb.open + 1, pb.name);
+  }
+});
