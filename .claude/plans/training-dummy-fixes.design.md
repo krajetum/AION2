@@ -163,7 +163,7 @@ let view = $state<"list" | "compare">("list");
 
 **Tasks**
 - [x] **T4.1** Compare button + view, the inline card removed — files: `src/ui/pages/Dummy.svelte` — proves: browser demo
-- [ ] **T4.2** CLAUDE.md (dummy.ts `goalChange` / `seriesKind`, `dummy_set_goal`, timeline.ts helpers, FightChart `stacked` / `mode`, `SkillChart`, snapshot `skill_series`) — files: `CLAUDE.md`
+- [x] **T4.2** CLAUDE.md (dummy.ts `goalChange` / `seriesKind`, `dummy_set_goal`, timeline.ts helpers, FightChart `stacked` / `mode`, `SkillChart`, snapshot `skill_series`) — files: `CLAUDE.md`
 
 ## Risks
 - Payload grows with a run with no limit → ≈ 11k numbers at 20 min; if `debug.mjs watch` shows it, send `skill_series` every 5th update only (not built now).
