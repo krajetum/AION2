@@ -85,7 +85,7 @@ function applyGoal() { const p = goalChange(ui.dummyPlan, goal, live?.state); if
 
 **Tasks**
 - [x] **T1.1** `sameGoal`, `goalChange`, `DummyPlan` type + tests — files: `src/domain/dummy.ts`, `dummy.test.ts`, `src/ui/state.svelte.ts` — proves: "goalChange …", "sameGoal …"
-- [ ] **T1.2** `DummyRun::set_goal` + global + tests; `dummy_set_goal` command — files: `src-tauri/meter/src/dummy_run.rs`, `src-tauri/src/meter.rs`, `lib.rs` (handler list) — proves: "set_goal …"
+- [x] **T1.2** `DummyRun::set_goal` + global + tests; `dummy_set_goal` command — files: `src-tauri/meter/src/dummy_run.rs`, `src-tauri/src/meter.rs`, `lib.rs` (handler list) — proves: "set_goal …"
 - [ ] **T1.3** `dummySetGoal` (+ demo), `applyGoal` on the setup controls' change — files: `src/infra/meter.ts`, `src/ui/pages/Dummy.svelte` — proves: browser demo
 
 ### F2. Per-skill seconds from the meter
