@@ -1,6 +1,6 @@
 # Compare: hit rates per skill, and Power Shards in a run
 
-Status: F1 built · F2 waits for a recording · Type: feature · Planned: 2027-01-01
+Status: F1 built · F2 ready (recording of 2027-01-01 19:4x read) · Type: feature · Planned: 2027-01-01
 
 ## Problem
 From a player's request: in the Training Dummy's Compare, each skill's crit / perfect / multi-hit / double rate (today only
@@ -31,20 +31,23 @@ a single run's overview has them; Compare shows overall stats). And, if possible
   - Tests: `src/domain/fights.test.ts` "rateDiff: A → B, better side, missing side"; browser demo: two runs → Compare shows the four columns.
   - Depends on: none
 
-- [ ] **F2. Power Shards in a run** (M) — **blocked on a recording** (Open questions): the shard type(s) active and how many
-  were used during the run, from the inventory stacks; shown on the run and in Compare.
-  - Acceptance (EARS, to confirm against the recording):
-    - WHILE a run is running THE meter SHALL count each known shard code's stack drops (in the bag) as shards used, by type.
+- [ ] **F2. Power Shards in a run** (M) — the shard type(s) used and how many during the run, from the inventory stacks;
+  shown on the run and in Compare. The player's recording (aion2-packets-1798829112, a dummy hit with each shard in turn,
+  then none): every use = one `1b 56` bag change of the shard's stack, −1 (Power Shard 533460001 ×16, 30,241 → 30,226;
+  Superior 533460004 ×10, 12,927 → 12,918; Abyssal 533460006 ×8, 26,968 → 26,961; none without a shard), each ~100 ms
+  before its hit (the use is at the cast); `4e 8d <code>` = the B slot switched to that shard. 533460004 confirmed by
+  aion2hub; 001 / 006 by the order the player used them. All three "(Bound)"; unbound codes, if any, not known.
+  - Acceptance (EARS):
+    - WHILE a run is running THE meter SHALL count each drop of a shard stack (by stack id) as shards used, by type; a rise (bought, looted) or a stack first seen SHALL count nothing.
+    - WHEN a run starts THE uses of the last `SHARD_LEAD_MS` 1 s before its first hit SHALL count (the use comes before the hit).
     - WHEN the run ends THE run SHALL keep `shards: { name, used }[]`; the run's view and Compare SHALL show them ("Superior Power Shard · 412 used"; none = "No shard used").
     - IF a code is not known yet THEN nothing SHALL be guessed.
-  - Where: `src/domain` shard table (codes), the item codes sent to the meter, `dummy_run.rs` or the app side from `Wallet.items` changes (decided after the recording).
-  - Tests: from the recording's frames (a fixture), `cargo test` or `npm test`.
-  - Depends on: the recording
+  - Where: `currencies.rs` (the shard stacks of every `1b 56`, whatever the Crafting codes) → `dummy_run.rs` (`shard_stack`), `snapshot.rs` (names, `DummyRunLive.shards`), `domain/meter.ts` / `dummy.ts` (`DummyRun.shards`), `FightView` / Compare summary.
+  - Tests: `cargo test` "a shard change from the recording", "shard uses counted while running", "the use before the first hit counts", "a purchase or a new stack counts nothing"; `npm test` "runFrom keeps shards", summary row; browser demo.
+  - Depends on: none
 
 ## Deferred
 None.
 
 ## Open questions
-- The item codes of Power Shard and Abyssal Power Shard (and their unbound forms); whether each attack's shard use sends a
-  bag change the meter reads, or only in batches. → the player records a run with a shard active (Settings › Diagnostics,
-  "known items" ticked; the shard codes must be in the app's item list for the "known items" filter: else "every frame").
+- Unbound shards' codes, if they exist (not in the recording): they'd count nothing until added.

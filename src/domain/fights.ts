@@ -139,7 +139,8 @@ export function rateDiff(d: SkillDiff, key: RateKey): RatePair {
     return key === "crit" ? s.critRate : hitRates(s.q)?.[key] ?? null;
   };
   const a = rate(d.a), b = rate(d.b);
-  return { a, b, better: a === null || b === null || a === b ? null : b > a ? "b" : "a" };
+  const pa = a === null ? 0 : Math.round(a * 100), pb = b === null ? 0 : Math.round(b * 100); // as the cells show them
+  return { a, b, better: a === null || b === null || pa === pb ? null : pb > pa ? "b" : "a" };
 }
 
 /** A fight as plain text, to paste in a chat. */

@@ -110,6 +110,7 @@ test("rateDiff: A → B per skill, the better side, a missing side or DoT gives 
   const d: SkillDiff = { name: "Slash", icon: null, dot: false, dpsA: 1, dpsB: 1, a: row({ q: q(10, 2, 1, 0) }), b: row({ critRate: 0.5, q: q(10, 2, 3, 1) }) };
   assert.deepEqual(rateDiff(d, "crit"), { a: 0.4, b: 0.5, better: "b" });
   assert.deepEqual(rateDiff(d, "perfect"), { a: 0.2, b: 0.2, better: null }, "equal: neither coloured");
+  assert.equal(rateDiff({ ...d, a: row({ critRate: 0.401 }), b: row({ critRate: 0.404 }) }, "crit").better, null, "both shown as 40%: neither coloured");
   assert.deepEqual(rateDiff(d, "double"), { a: 0.1, b: 0.3, better: "b" });
   assert.deepEqual(rateDiff(d, "multi"), { a: 0, b: 0.1, better: "b" });
   assert.deepEqual(rateDiff({ ...d, b: undefined }, "crit"), { a: 0.4, b: null, better: null }, "skill missing in B");

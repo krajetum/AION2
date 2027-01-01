@@ -2,7 +2,7 @@
 // Pure. The member code and officer key stay in the save file only; the Worker keeps their hashes.
 import { dueLeads } from "./alerts.ts";
 import { personalBests, yourDps, type Best, type FightRecord } from "./fights.ts";
-import { BUFF_KINDS, type BuffUp, type PlayerRow, type Profile, type SkillRow } from "./meter.ts";
+import { BUFF_KINDS, type BuffUp, type HitCounts, type PlayerRow, type Profile, type SkillRow } from "./meter.ts";
 
 export interface GuildShare { gear: boolean; fights: boolean }
 /**
@@ -184,8 +184,14 @@ export function guildFight(r: FightRecord): FightRecord {
 
 const cleanSkill = (s: any): SkillRow => ({
   name: str(s?.name), damage: num(s?.damage) ?? 0, hits: num(s?.hits) ?? 0, casts: num(s?.casts) ?? undefined, critRate: num(s?.critRate) ?? 0,
-  share: num(s?.share) ?? 0, dot: s?.dot === true, icon: typeof s?.icon === "string" ? s.icon : null,
+  share: num(s?.share) ?? 0, dot: s?.dot === true, icon: typeof s?.icon === "string" ? s.icon : null, q: cleanCounts(s?.q),
 });
+/** A skill's hit counts from another install, every field a whole number ≥ 0, else none (Static > Fights' rates). */
+function cleanCounts(q: any): HitCounts | undefined {
+  const keys = ["direct", "back", "front", "perfect", "double", "multi", "multiHits"] as const;
+  if (!q || typeof q !== "object" || !keys.every((k) => Number.isInteger(q[k]) && q[k] >= 0)) return undefined;
+  return Object.fromEntries(keys.map((k) => [k, q[k]])) as unknown as HitCounts;
+}
 const cleanRow = (x: any): PlayerRow => ({
   id: num(x?.id) ?? 0, name: str(x?.name), job: str(x?.job), dps: num(x?.dps) ?? 0, damage: num(x?.damage) ?? 0,
   share: num(x?.share) ?? 0, hps: num(x?.hps) ?? 0, heal: num(x?.heal) ?? 0, combatPower: num(x?.combatPower) ?? 0,
