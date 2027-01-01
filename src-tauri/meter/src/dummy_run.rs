@@ -52,9 +52,25 @@ pub struct Hit {
     pub perfect: bool,
     pub double: bool,
     pub multi_hits: i32,
+    /// The game flagged the hit with a Power Shard (bit 0x10 of the record's switch value; recording of 2027-01-01).
+    pub shard: bool,
     /// Capture time, ms (this machine's clock).
     pub ts: i64,
 }
+
+/// A Power Shard type used in a run, by item code (named by the engine), and how many.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShardUse {
+    pub code: u32,
+    pub used: i64,
+}
+
+/// The Power Shards (Bound) by item code: Power Shard, Superior, Abyssal (the player's recording of 2027-01-01, each used
+/// in turn on a dummy; 533460004 also on aion2hub). Unbound ones, if any, aren't known.
+pub const SHARDS: [(u32, &str); 3] =
+    [(533_460_001, "Power Shard"), (533_460_004, "Superior Power Shard"), (533_460_006, "Abyssal Power Shard")];
+/// A shard is used at the cast, ~100 ms before its hit: uses this long before a run's first hit are the run's.
+pub const SHARD_LEAD_MS: i64 = 1_000;
 
 /// A skill's totals in the run.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -96,6 +112,10 @@ pub struct RunState {
     pub skills: Vec<SkillTotal>,
     /// Your damage in each second of the run.
     pub per_second: Vec<i64>,
+    /// Power Shards used during the run, by type, in the order first used.
+    pub shards: Vec<ShardUse>,
+    /// Your direct hits the game flagged with a shard.
+    pub shard_hits: i32,
     /// Your scrolls, food and potions and how long each was on during the run (`note_buffs`), by name.
     pub consumables: Vec<Consumable>,
 }
@@ -148,6 +168,12 @@ pub struct DummyRun {
     consumables: Vec<Consumable>,
     /// Up to when `consumables` counted.
     noted: i64,
+    /// Each shard stack's last amount, by stack id (kept across runs: a drop = uses).
+    shard_last: HashMap<u32, (u32, i64)>,
+    /// Uses while armed (time, code, count): the start takes the ones within `SHARD_LEAD_MS` of it.
+    shard_early: Vec<(i64, u32, i64)>,
+    shards: Vec<ShardUse>,
+    shard_hits: i32,
 }
 
 impl Default for DummyRun {
@@ -156,6 +182,7 @@ impl Default for DummyRun {
             state: State::Idle, id: 0, goal: Goal::Time(None), start: 0, elapsed: 0, last_hit: 0,
             dummies: HashSet::new(), map: None, quiet_from: 0, waiting: VecDeque::new(), skills: HashMap::new(), per_second: Vec::new(),
             damage: 0, hits: 0, crit: 0, q: HitCounts::default(), consumables: Vec::new(), noted: 0,
+            shard_last: HashMap::new(), shard_early: Vec::new(), shards: Vec::new(), shard_hits: 0,
         }
     }
 }
@@ -165,8 +192,8 @@ impl DummyRun {
     /// Right after a run (auto-start), the new one waits for a pause in your hits (`QUIET_MS`).
     pub fn arm(&mut self, a: Arm) {
         let quiet_from = if matches!(self.state, State::Idle | State::Armed) { 0 } else { self.last_hit };
-        let (dummies, map) = (std::mem::take(&mut self.dummies), self.map);
-        *self = DummyRun { state: State::Armed, id: a.id, goal: a.goal, dummies, map, quiet_from, ..DummyRun::default() };
+        let (dummies, map, shard_last) = (std::mem::take(&mut self.dummies), self.map, std::mem::take(&mut self.shard_last));
+        *self = DummyRun { state: State::Armed, id: a.id, goal: a.goal, dummies, map, quiet_from, shard_last, ..DummyRun::default() };
     }
 
     /// The goal of the armed run `id` changed on the page: nothing else moves (a re-arm would reset the pause guard).
@@ -199,8 +226,8 @@ impl DummyRun {
     }
 
     pub fn cancel(&mut self) {
-        let (dummies, map) = (std::mem::take(&mut self.dummies), self.map);
-        *self = DummyRun { dummies, map, ..DummyRun::default() };
+        let (dummies, map, shard_last) = (std::mem::take(&mut self.dummies), self.map, std::mem::take(&mut self.shard_last));
+        *self = DummyRun { dummies, map, shard_last, ..DummyRun::default() };
     }
 
     /// One damage packet; only yours (`me`, 0 = not known yet: none) with damage count.
@@ -263,6 +290,7 @@ impl DummyRun {
         Some(RunState {
             id: self.id, state, start_ms: self.start, elapsed_ms: elapsed, damage: self.damage, hits: self.hits,
             crit: self.crit, q: self.q, skills, per_second: self.per_second.clone(), consumables: self.consumables.clone(),
+            shards: self.shards.clone(), shard_hits: self.shard_hits,
         })
     }
 
@@ -325,10 +353,40 @@ impl DummyRun {
         self.apply(h);
     }
 
+    /// A Power Shard stack's amount changed (`currencies`, every bag change of a shard): a drop = that many used.
+    /// A stack first seen or a rise (bought, looted) counts nothing. Used while armed: kept for the start.
+    pub fn shard_stack(&mut self, stack: u32, code: u32, amount: i64, ts: i64) {
+        let before = self.shard_last.insert(stack, (code, amount));
+        let Some((_, was)) = before.filter(|b| b.0 == code) else { return };
+        if amount >= was {
+            return;
+        }
+        match self.state {
+            State::Running => self.add_shards(code, was - amount),
+            State::Armed => {
+                self.shard_early.retain(|e| ts - e.0 <= SHARD_LEAD_MS);
+                self.shard_early.push((ts, code, was - amount));
+            }
+            _ => {}
+        }
+    }
+
+    fn add_shards(&mut self, code: u32, n: i64) {
+        match self.shards.iter_mut().find(|s| s.code == code) {
+            Some(s) => s.used += n,
+            None => self.shards.push(ShardUse { code, used: n }),
+        }
+    }
+
     fn begin(&mut self, ts: i64) {
         self.state = State::Running;
         self.start = ts;
         self.last_hit = ts;
+        for (t, code, n) in std::mem::take(&mut self.shard_early) {
+            if ts - t <= SHARD_LEAD_MS {
+                self.add_shards(code, n);
+            }
+        }
     }
 
     fn finish(&mut self, elapsed: i64) {
@@ -368,6 +426,7 @@ impl DummyRun {
         }
         s.per_second[sec] += h.dmg;
         if !h.dot {
+            self.shard_hits += h.shard as i32;
             if s.last_ms == 0 || h.ts - s.last_ms > CAST_GAP_MS {
                 s.casts += 1;
             }
@@ -426,6 +485,8 @@ pub fn set_dummies(ids: &[i32], map: Option<i32>) { with(|r| r.set_dummies(ids, 
 pub fn live(now: i64) -> Option<RunState> { with(|r| r.live(now)) }
 pub fn note_buffs(now: i64, on: &[OnBuff]) { with(|r| r.note_buffs(now, on)) }
 pub fn counting() -> bool { with(|r| r.counting()) }
+/// A Power Shard stack's amount (`currencies`): only while a run is armed or going, or to keep the amount for the next.
+pub fn shard_stack(stack: u32, code: u32, amount: i64, ts: i64) { with(|r| r.shard_stack(stack, code, amount, ts)) }
 
 #[cfg(test)]
 mod tests {
@@ -653,6 +714,50 @@ mod tests {
         r.note_buffs(1_500, &[scroll(900_000)]);
         r.arm(Arm { goal: Goal::Time(Some(1_000)), id: 43 });
         assert!(r.live(1_600).unwrap().consumables.is_empty());
+    }
+
+    const POWER: u32 = 533_460_001;
+    const SUPERIOR: u32 = 533_460_004;
+
+    #[test]
+    fn hits_with_a_shard_are_counted() {
+        let mut r = armed(Goal::Time(None));
+        r.hit(Hit { shard: true, ..h(1_000, 100) }, ME);
+        r.hit(h(1_200, 100), ME);
+        r.hit(Hit { shard: true, ..tick(1_300, 10) }, ME); // a DoT tick isn't a hit of yours with a shard
+        let s = r.live(1_400).unwrap();
+        assert_eq!((s.shard_hits, s.q.direct), (1, 2));
+    }
+
+    #[test]
+    fn shard_uses_are_counted_while_running() {
+        let mut r = armed(Goal::Time(None));
+        r.shard_stack(7, POWER, 30_241, 500); // first seen (armed): the amount only
+        r.shard_stack(7, POWER, 30_240, 900); // used 100 ms before the first hit: counts once it starts
+        r.hit(h(1_000, 100), ME);
+        r.shard_stack(7, POWER, 30_239, 1_300);
+        r.shard_stack(7, POWER, 30_238, 1_600);
+        r.shard_stack(9, SUPERIOR, 12_927, 1_700); // a stack first seen mid-run: nothing yet
+        r.shard_stack(9, SUPERIOR, 12_926, 1_800);
+        r.shard_stack(7, POWER, 30_338, 1_900); // bought 100: nothing
+        let s = r.live(2_000).unwrap();
+        assert_eq!(s.shards, vec![ShardUse { code: POWER, used: 3 }, ShardUse { code: SUPERIOR, used: 1 }]);
+    }
+
+    #[test]
+    fn a_use_long_before_the_start_doesnt_count_and_amounts_survive_a_rearm() {
+        let mut r = armed(Goal::Time(Some(1_000)));
+        r.shard_stack(7, POWER, 100, 0);
+        r.shard_stack(7, POWER, 99, 500); // 1.5 s before the first hit: not this run's
+        r.hit(h(2_000, 100), ME);
+        r.shard_stack(7, POWER, 98, 2_100);
+        r.hit(h(3_100, 100), ME); // done
+        assert_eq!(r.live(3_200).unwrap().shards, vec![ShardUse { code: POWER, used: 1 }]);
+        r.arm(Arm { goal: Goal::Time(Some(1_000)), id: 43 });
+        assert!(r.live(3_300).unwrap().shards.is_empty());
+        r.shard_stack(7, POWER, 97, 5_900); // the amount was kept across the re-arm
+        r.hit(h(6_000, 100), ME);
+        assert_eq!(r.live(6_100).unwrap().shards, vec![ShardUse { code: POWER, used: 1 }]);
     }
 
     #[test]

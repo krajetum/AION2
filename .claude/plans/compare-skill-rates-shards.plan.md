@@ -17,7 +17,7 @@ a single run's overview has them; Compare shows overall stats). And, if possible
   `meter_item_codes`): the shards' stacks falling during a run = which type and how many. Only one code is known
   (aion2hub: Superior Power Shard (Bound) 533460004); the others, and whether each use sends a `1b 56` bag change, are not.
 - **Constraints:** passive capture only (inventory records the meter already parses); no new dependency; no guessed ids.
-- **Decisions:** one column per stat with "A → B" in each cell, the better side green; shards: record first, then build;
+- **Decisions:** no shard damage number (not in the packets; no estimate); hits with a shard shown; one column per stat with "A → B" in each cell, the better side green; shards: record first, then build;
   show the type, how many were used, and both in Compare.
 
 ## Features to implement
@@ -42,6 +42,8 @@ a single run's overview has them; Compare shows overall stats). And, if possible
     - WHEN a run starts THE uses of the last `SHARD_LEAD_MS` 1 s before its first hit SHALL count (the use comes before the hit).
     - WHEN the run ends THE run SHALL keep `shards: { name, used }[]`; the run's view and Compare SHALL show them ("Superior Power Shard · 412 used"; none = "No shard used").
     - IF a code is not known yet THEN nothing SHALL be guessed.
+    - THE run SHALL count the direct hits the game flagged with a shard (bit `0x10` of the hit record's switch value: on every shard part of the recording, never in the part without; A2Tools reads only the low bits) and show "N of M hits".
+    - THE run SHALL NOT show a damage number for the shards: the hit record carries one total, no shard share (same layout with and without; the player's choice 2027-01-01: the real difference = Compare's DPS of a run with vs without).
   - Where: `currencies.rs` (the shard stacks of every `1b 56`, whatever the Crafting codes) → `dummy_run.rs` (`shard_stack`), `snapshot.rs` (names, `DummyRunLive.shards`), `domain/meter.ts` / `dummy.ts` (`DummyRun.shards`), `FightView` / Compare summary.
   - Tests: `cargo test` "a shard change from the recording", "shard uses counted while running", "the use before the first hit counts", "a purchase or a new stack counts nothing"; `npm test` "runFrom keeps shards", summary row; browser demo.
   - Depends on: none

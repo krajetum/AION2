@@ -1815,6 +1815,7 @@ impl StreamProcessor {
                 pdp.set_actor_id(actor_value);
                 pdp.set_skill_code(resolved_skill_code);
                 pdp.set_spec_flags(spec_flags);
+                pdp.set_switch_value(switch_value);
                 pdp.set_type(dummy_type);
                 pdp.set_specials(specials);
                 pdp.set_multi_hit_count(multi_hit_count);
