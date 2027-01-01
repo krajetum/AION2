@@ -243,8 +243,13 @@ impl DummyRun {
     }
 
     /// A hit on a dummy: starts an armed run (a re-arm only after a pause), else counts.
+    /// Only a direct hit of yours starts a run: a DoT tick (a DoT still ticking after the last run's limit) is ignored while
+    /// armed, and doesn't hold the re-arm's pause either (the pause is you still attacking).
     fn start_or_apply(&mut self, h: Hit) {
         if self.state == State::Armed {
+            if h.dot {
+                return;
+            }
             if self.quiet_from > 0 && h.ts - self.quiet_from <= QUIET_MS {
                 self.quiet_from = self.quiet_from.max(h.ts);
                 return;
@@ -552,6 +557,63 @@ mod tests {
         assert!(!r.set_goal(42, Goal::Time(Some(60_000))), "running: the page must keep the old goal for this run");
         r.hit(h(3_500, 100), ME);
         assert_eq!(r.live(3_600).unwrap().state, "done");
+    }
+
+    fn tick(ts: i64, dmg: i64) -> Hit {
+        Hit { dot: true, skill: 11090000, ..h(ts, dmg) }
+    }
+
+    #[test]
+    fn a_dot_tick_after_a_time_run_doesnt_start_the_next() {
+        let mut r = armed(Goal::Time(Some(1_000)));
+        r.hit(h(1_000, 100), ME);
+        r.hit(tick(1_900, 10), ME);
+        r.hit(tick(2_100, 10), ME); // past the limit: done
+        assert_eq!(r.live(2_200).unwrap().state, "done");
+        r.arm(Arm { goal: Goal::Time(Some(1_000)), id: 43 });
+        for t in [5_000, 8_000, 11_000] {
+            r.hit(tick(t, 10), ME); // the DoT goes on, 3 s apart: no run
+        }
+        let s = r.live(11_100).unwrap();
+        assert_eq!((s.id, s.state, s.damage), (43, "armed", 0));
+        r.hit(h(12_000, 100), ME); // your next direct hit starts it
+        let s = r.live(12_100).unwrap();
+        assert_eq!((s.state, s.start_ms, s.damage), ("running", 12_000, 100));
+        r.hit(tick(12_500, 10), ME); // ticks count once it runs
+        assert_eq!(r.live(12_600).unwrap().damage, 110);
+    }
+
+    #[test]
+    fn a_dot_tick_doesnt_start_a_first_armed_run() {
+        let mut r = armed(Goal::Time(None));
+        r.hit(tick(1_000, 10), ME);
+        assert_eq!(r.live(1_100).unwrap().state, "armed");
+        r.hit(h(1_200, 100), ME);
+        assert_eq!(r.live(1_300).unwrap().start_ms, 1_200);
+    }
+
+    #[test]
+    fn the_pause_counts_direct_hits_only() {
+        let mut r = armed(Goal::Time(Some(1_000)));
+        r.hit(h(1_000, 100), ME);
+        r.hit(h(2_500, 100), ME); // done
+        r.arm(Arm { goal: Goal::Time(Some(1_000)), id: 43 });
+        for t in (3_000..6_000).step_by(500) {
+            r.hit(tick(t, 10), ME); // ticking all along: not a hit of yours that holds the pause
+        }
+        r.hit(h(2_500 + QUIET_MS + 1, 100), ME);
+        assert_eq!(r.live(6_100).unwrap().state, "running");
+    }
+
+    #[test]
+    fn a_buffered_dot_tick_doesnt_start_a_run() {
+        let mut r = DummyRun::default();
+        r.arm(Arm { goal: Goal::Time(None), id: 42 });
+        r.hit(tick(1_000, 10), ME); // the dummy not tagged yet: waits
+        r.hit(h(1_500, 100), ME);
+        r.set_dummies(&[DUMMY], None);
+        let s = r.live(1_600).unwrap();
+        assert_eq!((s.state, s.start_ms, s.damage), ("running", 1_500, 100));
     }
 
     #[test]
