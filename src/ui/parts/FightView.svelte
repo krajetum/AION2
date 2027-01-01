@@ -79,7 +79,7 @@
 <Card.Root class="gap-3 pt-2 pb-3">
   <div class="px-4"><UnderlineTabs label="Show" items={tabs} value={tab} onchange={(v: Tab) => { tab = v; who = null; }} /></div>
 
-  {#if tab === "damage" && chartLines.length && f.hp}<div class="px-4"><FightChart party hp={f.hp} lines={chartLines} {range} onrange={(r) => { range = r; who = null; }}
+  {#if tab === "damage" && chartLines.length}<div class="px-4"><FightChart party hp={f.hp} lines={chartLines} {range} onrange={(r) => { range = r; who = null; }}
     deaths={deaths.map((d) => ({ t: d.ms / 1000, name: displayName(d.r) }))} />
     <p class="hint mt-1">Drag across the chart to see the damage in those seconds only; double click for the whole fight.</p></div>
 
