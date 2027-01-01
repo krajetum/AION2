@@ -162,12 +162,16 @@ let view = $state<"list" | "compare">("list");
 **Tests** (EARS → test): button disabled with < 2, opens the view, Back keeps the ticks, overlay and switch visible → browser demo with two demo runs (no new domain logic: the curves are `Timeline`'s).
 
 **Tasks**
-- [ ] **T4.1** Compare button + view, the inline card removed — files: `src/ui/pages/Dummy.svelte` — proves: browser demo
+- [x] **T4.1** Compare button + view, the inline card removed — files: `src/ui/pages/Dummy.svelte` — proves: browser demo
 - [ ] **T4.2** CLAUDE.md (dummy.ts `goalChange` / `seriesKind`, `dummy_set_goal`, timeline.ts helpers, FightChart `stacked` / `mode`, `SkillChart`, snapshot `skill_series`) — files: `CLAUDE.md`
 
 ## Risks
 - Payload grows with a run with no limit → ≈ 11k numbers at 20 min; if `debug.mjs watch` shows it, send `skill_series` every 5th update only (not built now).
 - uPlot bands with many series → restacking in `data()` keeps fills simple (each band between two drawn series).
+
+## Build changes
+- 2027-01-01, T3.1: `skillLines` resolves hash collisions (a name takes its hashed colour, else the next free one, names in alphabetical order): 9 names hashed into 9 colours often shared one.
+- 2027-01-01, T4.1: the button reads "Compare (n/2)" (how many are ticked), not "Compare (2)".
 
 ## Plan changes
 - F1: the meter takes the new goal through `dummy_set_goal` instead of a re-arm (the review: a re-arm could wipe a run that just started and clears the pause guard); the "setup locked while running" criterion dropped (the setup isn't shown while running).

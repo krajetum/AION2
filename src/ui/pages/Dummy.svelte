@@ -11,6 +11,7 @@
   import * as Table from "$lib/components/ui/table/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Crosshair from "@lucide/svelte/icons/crosshair";
   import Empty from "../parts/Empty.svelte";
   import FightView from "../parts/FightView.svelte";
@@ -109,6 +110,9 @@
 
   // ---- runs ----
   let open = $state(""), picked = $state<string[]>([]);
+  // Compare: its own view behind the Runs' button (two runs ticked); Back keeps the ticks. Fewer than two (one deleted) = the list.
+  let view = $state<"list" | "compare">("list"), side = $state<"a" | "b">("b");
+  $effect(() => { if (view === "compare" && pair.length < 2) view = "list"; });
   const f = $derived(open ? ui.dummyRuns.find((r) => r.id === open) : undefined);
   const pair = $derived(picked.map((id) => ui.dummyRuns.find((r) => r.id === id)).filter((r): r is DummyRun => !!r).sort((a, b) => a.endMs - b.endMs));
   const keep = (list: DummyRun[]) => { ui.dummyRuns = list; saveRuns(list).catch((e) => console.warn("Training Dummy runs not saved", e)); };
@@ -141,6 +145,31 @@
         onchange={(e) => keep(setNotes(ui.dummyRuns, f.id, e.currentTarget.value))} />
     {/snippet}
   </FightView>{/key}
+{:else if view === "compare" && pair.length === 2}{@const [a, b] = pair}
+  <Button variant="ghost" size="sm" class="-ml-2 mb-2 text-muted-foreground" onclick={() => { view = "list"; }}><ArrowLeft />Training Dummy</Button>
+    <Card.Root class="mb-3 gap-2 pb-3">
+      <Card.Header><Card.Title>{a.name} vs {b.name}</Card.Title></Card.Header>
+      <div class="px-2"><Table.Root>
+        <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head></Table.Head><Table.Head class="text-right">{a.name}</Table.Head>
+          <Table.Head class="text-right">{b.name}</Table.Head><Table.Head class="w-24 text-right">Δ</Table.Head></Table.Row></Table.Header>
+        <Table.Body>{#each summary(a, b) as r (r.key)}<Table.Row><Table.Cell class="text-muted-foreground">{r.label}</Table.Cell>
+          <Table.Cell class="text-right tabular-nums">{val(r, r.a)}</Table.Cell><Table.Cell class="text-right tabular-nums">{val(r, r.b)}</Table.Cell>
+          <Table.Cell class="text-right tabular-nums {tone(r)}">{diffText(r)}</Table.Cell></Table.Row>{/each}</Table.Body>
+      </Table.Root></div>
+      <p class="hint m-0 px-4">Δ = {a.name} minus {b.name}: green where {a.name} is better.</p>
+    </Card.Root>
+    <Card.Root class="mb-3 gap-2 pb-3">
+      <Card.Header><Card.Title>Your DPS over the run</Card.Title></Card.Header>
+      <div class="px-4">{#if a.timeline && b.timeline}<Timeline runs={[{ label: a.name, t: a.timeline }, { label: b.name, t: b.timeline }]} />{/if}</div>
+    </Card.Root>
+    <Card.Root class="mb-3 gap-2 pb-3">
+      <div class="flex items-center gap-2 px-4"><b>Skills of</b>
+        <ToggleGroup.Root type="single" variant="outline" size="sm" value={side} onValueChange={(v) => { if (v === "a" || v === "b") side = v; }}>
+          <ToggleGroup.Item value="a">{a.name}</ToggleGroup.Item><ToggleGroup.Item value="b">{b.name}</ToggleGroup.Item></ToggleGroup.Root></div>
+      {@const s = side === "a" ? a : b}
+      <div class="px-4">{#if s.series}{#key s.id}<SkillChart series={s.series} />{/key}{/if}</div>
+    </Card.Root>
+    <SkillCompare {a} {b} labelA={a.name} labelB={b.name} title="{a.name} → {b.name}" onclear={() => { picked = []; }} />
 {:else}
   <Intro><p>A run starts with your first hit on a training dummy and stops exactly at the time limit (hits after it don't count),
     or at the hit that reaches your damage goal. Only your own damage counts, on any dummy. Tick two runs to compare them.</p></Intro>
@@ -189,23 +218,8 @@
     </Card.Root>
   {/if}
 
-  {#if pair.length === 2}{@const [a, b] = pair}
-    <Card.Root class="mb-3 gap-2 pb-3">
-      <Card.Header><Card.Title>{a.name} vs {b.name}</Card.Title></Card.Header>
-      <div class="px-2"><Table.Root>
-        <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head></Table.Head><Table.Head class="text-right">{a.name}</Table.Head>
-          <Table.Head class="text-right">{b.name}</Table.Head><Table.Head class="w-24 text-right">Δ</Table.Head></Table.Row></Table.Header>
-        <Table.Body>{#each summary(a, b) as r (r.key)}<Table.Row><Table.Cell class="text-muted-foreground">{r.label}</Table.Cell>
-          <Table.Cell class="text-right tabular-nums">{val(r, r.a)}</Table.Cell><Table.Cell class="text-right tabular-nums">{val(r, r.b)}</Table.Cell>
-          <Table.Cell class="text-right tabular-nums {tone(r)}">{diffText(r)}</Table.Cell></Table.Row>{/each}</Table.Body>
-      </Table.Root></div>
-      <p class="hint m-0 px-4">Δ = {a.name} minus {b.name}: green where {a.name} is better.</p>
-    </Card.Root>
-    <SkillCompare {a} {b} labelA={a.name} labelB={b.name} title="{a.name} → {b.name}" onclear={() => { picked = []; }} />
-    {#if a.timeline && b.timeline}<Timeline runs={[{ label: a.name, t: a.timeline }, { label: b.name, t: b.timeline }]} />{/if}
-  {/if}
-
-  <div class="mb-2 flex items-baseline gap-2"><h3 class="m-0 text-base font-semibold">Runs</h3><span class="text-xs text-muted-foreground">Tick two runs to compare them.</span></div>
+  <div class="mb-2 flex items-center gap-2"><h3 class="m-0 text-base font-semibold">Runs</h3><span class="text-xs text-muted-foreground">Tick two runs to compare them.</span>
+    <span class="grow"></span><Button size="sm" variant={pair.length === 2 ? "default" : "outline"} disabled={pair.length !== 2} onclick={() => { view = "compare"; }}>Compare ({pair.length}/2)</Button></div>
   {#if !groups.length}<Empty>No run yet. Start one and hit a training dummy.</Empty>
   {:else}
     {#each groups as g (g.id)}
