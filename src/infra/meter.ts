@@ -300,7 +300,9 @@ function demoDummy(now: number): DummyRunLive | undefined {
     return [...p, v - p.reduce((a, x) => a + x, 0)]; // the last takes the rounding: each second adds up
   });
   const skillSeries = DEMO_SPLIT.map((_, k) => ({ name: `Demo skill ${k + 1}`, values: parts.map((p) => p[k]) }));
-  return { ...base, state, elapsedMs: elapsed, damage, hits, crit: Math.round(q.direct * 0.42), q, skills, perSecond, skillSeries };
+  // A labelled demo shard: one used per direct hit, most hits flagged.
+  const shards = q.direct ? [{ name: "Demo Power Shard", used: q.direct }] : [];
+  return { ...base, state, elapsedMs: elapsed, damage, hits, crit: Math.round(q.direct * 0.42), q, skills, perSecond, skillSeries, shards, shardHits: Math.round(q.direct * 0.8) };
 }
 
 function demoUpdate(): MeterUpdate {

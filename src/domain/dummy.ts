@@ -14,7 +14,9 @@ export interface DummyRun extends FightRecord {
   limitMs: number | null; // a Time run's limit (null = none)
   damageGoal: number | null; // a Damage run's goal
   notes: string;
-  seriesKind?: "skills"; // `series` = skill name → seconds (the skill chart's lines); absent = older runs: one line, your total
+  seriesKind?: "skills";
+  shards?: { name: string; used: number }[]; // Power Shards used by type (the meter, from the bag); absent = not known (older runs)
+  shardHits?: number; // your direct hits the game flagged with a shard // `series` = skill name → seconds (the skill chart's lines); absent = older runs: one line, your total
 }
 
 export { OTHER } from "./timeline.ts";
@@ -71,6 +73,7 @@ export function runFrom(live: DummyRunLive, meta: RunMeta): DummyRun {
     id: String(live.id), endMs: live.startMs + live.elapsedMs, battleTimeMs: ms, boss: live.target || "Training dummy",
     maxHp: 0, killed: false, mapId: meta.mapId, char: meta.char, gearScore: meta.gearScore, combatPower: meta.combatPower,
     rows: [me], timeline: live.perSecond,
+    ...(live.shards ? { shards: live.shards, shardHits: live.shardHits ?? 0 } : {}),
     ...(live.skillSeries?.length ? { series: Object.fromEntries(live.skillSeries.map((s) => [s.name, s.values])), seriesKind: "skills" as const }
       : { series: { [meta.char || "You"]: live.perSecond } }),
     name: meta.name, group: meta.group, goal: meta.goal.kind,
@@ -124,6 +127,9 @@ const castsPerMin = (r: DummyRun) => {
 };
 
 /** Two runs' key numbers side by side (the Compare table); the duration is better lower only on damage goals. */
+/** The share of your direct hits flagged with a Power Shard; null = not known. */
+const shardShare = (r: DummyRun) => (r.shards && yourRow(r)?.q?.direct ? (r.shardHits ?? 0) / yourRow(r)!.q!.direct : null);
+
 export function summary(a: DummyRun, b: DummyRun): SummaryRow[] {
   const ra = hitRates(yourRow(a)?.q), rb = hitRates(yourRow(b)?.q);
   const line = (key: string, label: string, va: number | null | undefined, vb: number | null | undefined, o: { lowerBetter?: boolean; pct?: boolean } = {}): SummaryRow => {
@@ -145,7 +151,17 @@ export function summary(a: DummyRun, b: DummyRun): SummaryRow[] {
     line("back", "Back", ra?.back, rb?.back, { pct: true }),
     line("front", "Front", ra?.front, rb?.front, { pct: true }),
     line("casts", "Casts/min", castsPerMin(a), castsPerMin(b)),
+    { ...line("shardHits", "Hits with a shard", shardShare(a), shardShare(b), { pct: true }), better: null },
   ];
+}
+
+/** A run's Power Shards in a line: "Superior Power Shard ×10 · 12 of 15 hits", "No shard used", null = not known (the
+ *  meter sent none: older runs). The hits are the ones the game flagged; no damage share: the game sends none. */
+export function shardText(r: DummyRun): string | null {
+  if (!r.shards) return null;
+  if (!r.shards.length) return "No shard used";
+  const direct = yourRow(r)?.q?.direct;
+  return `${r.shards.map((s) => `${s.name} ×${s.used}`).join(", ")}${direct ? ` · ${r.shardHits ?? 0} of ${direct} hits` : ""}`;
 }
 
 /** dummy-runs.json's format. */

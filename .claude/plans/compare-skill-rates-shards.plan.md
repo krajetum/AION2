@@ -1,6 +1,6 @@
 # Compare: hit rates per skill, and Power Shards in a run
 
-Status: F1 built · F2 ready (recording of 2027-01-01 19:4x read) · Type: feature · Planned: 2027-01-01
+Status: built (F1 + F2) · Type: feature
 
 ## Problem
 From a player's request: in the Training Dummy's Compare, each skill's crit / perfect / multi-hit / double rate (today only
@@ -31,7 +31,7 @@ a single run's overview has them; Compare shows overall stats). And, if possible
   - Tests: `src/domain/fights.test.ts` "rateDiff: A → B, better side, missing side"; browser demo: two runs → Compare shows the four columns.
   - Depends on: none
 
-- [ ] **F2. Power Shards in a run** (M) — the shard type(s) used and how many during the run, from the inventory stacks;
+- [x] **F2. Power Shards in a run** (M) — the shard type(s) used and how many during the run, from the inventory stacks;
   shown on the run and in Compare. The player's recording (aion2-packets-1798829112, a dummy hit with each shard in turn,
   then none): every use = one `1b 56` bag change of the shard's stack, −1 (Power Shard 533460001 ×16, 30,241 → 30,226;
   Superior 533460004 ×10, 12,927 → 12,918; Abyssal 533460006 ×8, 26,968 → 26,961; none without a shard), each ~100 ms
