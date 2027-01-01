@@ -382,6 +382,10 @@ impl Engine {
             let mut calc = self.calc.lock();
             let dps = calc.get_dps();
             let mut fight = Fight::from_dps(&dps);
+            if let Some(t) = fight.target.as_mut() {
+                t.is_dummy = dps.target_id != 0
+                    && (self.npcs.is_training_dummy(dps.target_mob_code) || self.storage.is_hp_reset_dummy(dps.target_id));
+            }
             fight.mark_party(self.storage.get_party_members().keys());
             if party_only {
                 fight.keep_party();
@@ -401,10 +405,10 @@ impl Engine {
                     }
                 }
             }
-            // On a boss, every row's totals (hits, crit rate, deaths, active time) for the DPS Log's advanced stats:
+            // On a boss or a training dummy, every row's totals (hits, crit rate, hit quality, deaths, active time) for the DPS Log's advanced stats:
             // A2Tools' hover summary of everyone's skills; its full target details (death marks, every hit's time)
             // at most once a second, they copy every hit's timestamp.
-            let boss = fight.target.as_ref().is_some_and(|t| t.is_boss);
+            let boss = fight.detailed();
             let everyone: Vec<_> = if boss { targets.iter().flat_map(|&t| calc.get_hover_details(t, None).skills).collect() } else { Vec::new() };
             if boss {
                 fight.add_totals(&everyone);
