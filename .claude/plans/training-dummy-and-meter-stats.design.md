@@ -228,7 +228,7 @@ export function takeRun(runs: DummyRun[], live: DummyRunLive, meta: …): DummyR
 export function nextArm(s: { auto: boolean; group: string | null; now: number; runs: DummyRun[] }): { id: number; group: string; name: string } | null; // after a run is taken: auto on = the next run's id, group (kept or new), name; off = null
 export function startGroup(now: number): string;   // "New group" = String(now); Continue = that group's id
 export function nextName(runs: DummyRun[], group: string): string;  // "Run N" = runs in the group + 1
-export function groupsOf(runs: DummyRun[]): { id: string; label: string; runs: DummyRun[] }[]; // newest group first, runs in order
+export function groupsOf(runs: DummyRun[]): { id: string; startMs: number; runs: DummyRun[] }[]; // newest group first, runs in order; the UI makes the label
 export interface SummaryRow { key: string; label: string; a: number | null; b: number | null; diff: number | null; better: "a" | "b" | null; lowerBetter?: boolean }
 export function summary(a: DummyRun, b: DummyRun): SummaryRow[]; // DPS, damage, duration (damage goal: lower better), crit, perfect, double, multi, back, front, casts/min
 export function packRuns(runs: DummyRun[]): unknown; export function unpackRuns(x: unknown): DummyRun[]; // packFight per run + extras checked
@@ -275,7 +275,7 @@ export function packRuns(runs: DummyRun[]): unknown; export function unpackRuns(
 - [x] **T4.1** `dummy_run.rs`: `DummyRun` struct + thin global + tests (start, buffer, filter, summons, cut, grace, goal, idle gap, casts, stop/cancel) — files: `src-tauri/meter/src/dummy_run.rs`, `lib.rs` — proves: the cargo tests above
 - [x] **T4.2** Hook in `append_damage` + engine `set_dummies` / named `Update.dummy_run` / buffs + NOTICE entry — files: `combat/data_storage.rs`, `engine.rs`, `src-tauri/meter/NOTICE.md` — proves: cargo test suite green, `replay` of a dummy recording prints the run (manual)
 - [x] **T4.3** Tauri commands + `savefile.rs` allow-list — files: `src-tauri/src/meter.rs`, `lib.rs`, `savefile.rs` — proves: cargo "checked allows dummy-runs.json"; `cargo build`
-- [ ] **T4.4** `domain/dummy.ts` (`parseClock`, `runFrom`, `takeRun`, `nextArm`, `startGroup`, `nextName`, `groupsOf`, `summary`, pack/unpack) + tests — files: `src/domain/dummy.ts`, `dummy.test.ts`, `domain/meter.ts` (`DummyRunLive`) — proves: the dummy.test.ts cases
+- [x] **T4.4** `domain/dummy.ts` (`parseClock`, `runFrom`, `takeRun`, `nextArm`, `startGroup`, `nextName`, `groupsOf`, `summary`, pack/unpack) + tests — files: `src/domain/dummy.ts`, `dummy.test.ts`, `domain/meter.ts` (`DummyRunLive`) — proves: the dummy.test.ts cases
 - [ ] **T4.5** Channel `dummy` + sound fallback — files: `src/domain/alerts.ts`, `alerts.test.ts` — proves: "dummy channel exists"
 - [ ] **T4.6** `infra/dummy.ts` (file + commands + browser demo run) and `app/dummy.ts` — files: `src/infra/dummy.ts`, `src/infra/meter.ts`, `src/app/dummy.ts`, `src/app/dummy.test.ts` — proves: "rename / notes / delete run / delete group"; the demo run shows in the browser
 - [ ] **T4.7** Extract `FightView.svelte` from `Fights.svelte` (a pure move) — files: `src/ui/parts/FightView.svelte`, `src/ui/pages/Fights.svelte` — proves: browser-pane check of the DPS Log's opened fight
@@ -283,6 +283,9 @@ export function packRuns(runs: DummyRun[]): unknown; export function unpackRuns(
 - [ ] **T4.8** Wiring: tab `dummy` in Combat after DPS Log, `ui.dummyRuns` load at start, `main.ts` takeRun + alert + nextArm + `lastSave` — files: `ui/state.svelte.ts`, `ui/App.svelte`, `main.ts` — proves: browser check (demo run saved once)
 - [ ] **T4.9** `Dummy.svelte`: setup (name, Time/Damage switch, limits + Custom, damage input, auto-start switch, Start run, New group, status), live card, runs list by group (Continue, tick two, rename, delete run / group) — files: `src/ui/pages/Dummy.svelte` — proves: browser-pane check
 - [ ] **T4.10** Opened run (FightView + notes) and Compare (summary table + SkillCompare + Timeline) — files: `Dummy.svelte` — proves: browser-pane check with two demo runs
+
+## Build changes
+- 2027-01-01, T4.4: `groupsOf` returns each group's `startMs` instead of a label (the date text is the UI's, the domain stays locale-free).
 
 ## Risks
 - `append_damage` is a hot path (every hit). → The hook returns at once unless a run is armed or running (one atomic load), and the buffer is capped at 3 s of your hits.

@@ -90,6 +90,7 @@ export interface MeterUpdate {
   lossPct?: number | null; // segments resent on the game connection over the last minute, %: the loss at most (netstats.rs)
   partyOnly: boolean; // only you and your party, else everyone who hit the target
   who?: MeterWho; // the DPS page's filter as the meter applies it
+  dummyRun?: DummyRunLive; // the Training Dummy run armed, going or just ended; none while idle
   view: MeterView; // what the rows are ranked by (the overlay follows it)
   fight: Fight;
   bosses: BossTimer[]; // every map opened since the meter started
@@ -268,6 +269,17 @@ export const cpText = (cp: number): string | null => cp > 0 ? short(cp) : null;
 
 /** Odyle energy as the header shows it: "basic (+charged)". */
 export const odyleText = (o: Odyle | null | undefined): string | null => o ? `${o.basic} (+${o.charged})` : null;
+
+/** A Training Dummy run as the meter sends it (src-tauri/meter/src/dummy_run.rs): your hits on any training dummy, every skill. */
+export interface DummyRunLive {
+  id: number; // the app's run id (its clock when it armed the run)
+  state: "armed" | "running" | "done" | "stopped";
+  startMs: number; elapsedMs: number; // the run's first hit (capture clock) and its length so far / in all
+  damage: number; hits: number; crit: number; q: HitCounts;
+  skills: SkillRow[]; perSecond: number[];
+  target: string; // the dummy's name when the fight shown is on one
+  buffs: BuffUp[]; // over the DPS fight on the dummy: approximate
+}
 
 /** The DPS page's filter: everyone who hit the target, you and your party, or only you. */
 export type MeterWho = "all" | "party" | "me";
