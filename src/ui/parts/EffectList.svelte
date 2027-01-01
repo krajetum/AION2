@@ -5,7 +5,9 @@
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { NativeSelect, NativeSelectOption } from "$lib/components/ui/native-select/index.js";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
+  import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import type { Effect } from "../../domain/daevanion.ts";
+  import { moveTo } from "../../domain/order.ts";
   import { statIcon } from "../icons.ts";
 
   let { effects, order, mins, onorder, onmins }: {
@@ -16,14 +18,37 @@
   const ticked = $derived(order.filter((k) => byKey.has(k)));
   const label = (e: Effect) => `${e.name}${e.pct ? " %" : ""}`;
   const toggle = (k: string, on: boolean) => onorder(on ? [...order.filter((x) => x !== k), k] : order.filter((x) => x !== k));
-  function move(k: string, by: number) {
-    const o = [...ticked], i = o.indexOf(k), j = i + by;
-    if (i < 0 || j < 0 || j >= o.length) return;
-    [o[i], o[j]] = [o[j], o[i]];
-    onorder([...o, ...order.filter((x) => !byKey.has(x))]);
+  // Priorities: drag a row by its grip (at once); a line shows where it lands; Esc or a drop outside the list = no change.
+  let dragFrom = $state<number | null>(null), dragOver = $state<number | null>(null);
+  let list = $state<HTMLElement | null>(null);
+  const rowAt = (x: number, y: number) => {
+    const el = document.elementFromPoint(x, y)?.closest("[data-prio-row]") as HTMLElement | null;
+    return el ? Number(el.dataset.prioRow) : null;
+  };
+  function grab(e: PointerEvent, i: number) {
+    if (e.button !== 0 || ticked.length < 2) return;
+    e.preventDefault();
+    dragFrom = dragOver = i;
   }
+  function drag(e: PointerEvent) {
+    if (dragFrom == null) return;
+    e.preventDefault();
+    dragOver = rowAt(e.clientX, e.clientY);
+    // The list scrolls (max-h-80): near its top or bottom edge, scroll it.
+    const r = list?.getBoundingClientRect();
+    if (list && r) list.scrollTop += e.clientY < r.top + 24 ? -12 : e.clientY > r.bottom - 24 ? 12 : 0;
+  }
+  function drop(e: PointerEvent) {
+    if (dragFrom == null) return;
+    const from = dragFrom, to = rowAt(e.clientX, e.clientY);
+    dragFrom = dragOver = null;
+    if (to != null && to !== from) onorder([...moveTo(ticked, from, to), ...order.filter((x) => !byKey.has(x))]);
+  }
+  const cancel = () => { dragFrom = dragOver = null; };
   const setMin = (k: string, n: number) => { const m = { ...mins }; if (n > 0) m[k] = n; else delete m[k]; onmins(m); };
 </script>
+
+<svelte:window onpointermove={drag} onpointerup={drop} onpointercancel={cancel} onkeydown={(e) => { if (e.key === "Escape") cancel(); }} />
 
 <div class="flex flex-col gap-2">
   <ToggleGroup.Root type="single" variant="outline" size="sm" value={view} onValueChange={(v) => { if (v) view = v as typeof view; }}>
@@ -45,15 +70,17 @@
     </ul>
   {:else if view === "priorities"}
     {#if ticked.length}
-      <ol class="max-h-80 overflow-y-auto text-sm">
+      <ol bind:this={list} class={["max-h-80 overflow-y-auto text-sm", dragFrom != null && "cursor-grabbing select-none"]}>
         {#each ticked as k, i (k)}
           {@const e = byKey.get(k)!}
-          <li class="flex items-center gap-2 py-0.5"><span class="w-5 text-xs text-muted-foreground tabular-nums">{String(i + 1).padStart(2, "0")}</span>{label(e)}
-            <span class="ml-auto flex gap-1"><Button size="xs" variant="outline" aria-label="Up" disabled={i === 0} onclick={() => move(k, -1)}>↑</Button>
-              <Button size="xs" variant="outline" aria-label="Down" disabled={i === ticked.length - 1} onclick={() => move(k, 1)}>↓</Button></span></li>
+          <li data-prio-row={i} class={["flex items-center gap-2 rounded-sm py-0.5", dragFrom === i && "bg-muted opacity-60",
+            dragFrom != null && dragOver === i && (i < dragFrom ? "shadow-[inset_0_2px_0_var(--primary)]" : i > dragFrom && "shadow-[inset_0_-2px_0_var(--primary)]")]}>
+            <button type="button" data-slot="grip" aria-label="Drag to reorder {label(e)}" onpointerdown={(ev) => grab(ev, i)}
+              class={["flex size-5 touch-none items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground", ticked.length > 1 ? "cursor-grab" : "cursor-default opacity-40"]}><GripVertical class="size-3.5" /></button>
+            <span class="w-5 text-xs text-muted-foreground tabular-nums">{String(i + 1).padStart(2, "0")}</span>{label(e)}</li>
         {/each}
       </ol>
-      <p class="text-xs text-muted-foreground">Stats higher on the list carry more weight.</p>
+      <p class="text-xs text-muted-foreground">Drag a stat by its grip. Stats higher on the list carry more weight.</p>
     {:else}<p class="text-xs text-muted-foreground">Tick stats in All first.</p>{/if}
   {:else}
     <ul class="max-h-80 overflow-y-auto text-sm">
