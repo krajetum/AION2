@@ -1,6 +1,6 @@
 # Training Dummy fixes: live skill chart, compare view, time limit: design
 
-Status: building · Plan: training-dummy-fixes.plan.md · Designed: 2027-01-01
+Status: built · Plan: training-dummy-fixes.plan.md · Designed: 2027-01-01
 
 ## Overview
 The meter's run (`dummy_run.rs`) keeps each skill's damage per second next to the total; `snapshot.rs` merges skills of
@@ -171,6 +171,8 @@ let view = $state<"list" | "compare">("list");
 
 ## Build changes
 - 2027-01-01, T3.1: `skillLines` resolves hash collisions (a name takes its hashed colour, else the next free one, names in alphabetical order): 9 names hashed into 9 colours often shared one.
+- 2027-01-01, review: `dummy_set_goal` returns whether it took the goal; refused (the run had started) = `DummyPlan.nextGoal` for the next arm (`goalAfter`), so this run's timer, save and toast keep its real goal.
+- 2027-01-01, review: colours by a session-wide memo in `SkillChart` (`skillLines(series, memo)`: a skill keeps one colour live, saved and on both compare sides) and `keepOrder` (bands keep their places while ranks swap, so the plot isn't remade each swap); FightChart's non-stacked legend toggles back to by place and cleared on a new plot (two compare lines can share a name, and the DPS Log stays as it was).
 - 2027-01-01, T4.1: the button reads "Compare (n/2)" (how many are ticked), not "Compare (2)".
 
 ## Plan changes

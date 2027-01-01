@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Fight, PlayerRow } from "./meter.ts";
-import { OTHER, runningAverage, skillColor, skillLines, stackSeries, burst, downtime, MAX_SECONDS, newTrack, opener, perSecond, sample, sampleTrack, phases, smooth, trackSeries, windowTotals } from "./timeline.ts";
+import { OTHER, keepOrder, runningAverage, skillColor, skillLines, stackSeries, burst, downtime, MAX_SECONDS, newTrack, opener, perSecond, sample, sampleTrack, phases, smooth, trackSeries, windowTotals } from "./timeline.ts";
 
 const fight = (ms: number, damage: number, isBoss = true): Fight =>
   ({ target: { name: "Boss", isBoss, maxHp: 1, currentHp: -1, damageDealt: 0 }, targetMode: "", battleTimeMs: ms, rows: [{ isYou: true, damage } as PlayerRow] });
@@ -86,4 +86,20 @@ test("skillColor is stable and Other is muted", () => {
   assert.equal(skillColor(OTHER), "--muted-foreground");
   const names = ["Slash", "Judgment", "Condemnation", "Noble Aura", "Shield Bash", "Taunt", "Punishment", "Divine Fury"];
   assert.ok(new Set(names.map(skillColor)).size >= 4, "names spread over the palette");
+});
+
+test("skillLines with a memo: a skill keeps its colour when others come and go", () => {
+  const memo = new Map<string, string>();
+  const first = skillLines({ Slash: [1], Judgment: [1] }, memo);
+  const later = skillLines({ Taunt: [1], Judgment: [1], Slash: [1], Punishment: [1] }, memo);
+  for (const l of first) assert.equal(later.find((x) => x.name === l.name)?.color, l.color);
+  assert.equal(new Set(later.map((x) => x.color)).size, 4);
+  const runB = skillLines({ Judgment: [1], Slash: [1] }, memo); // another run's chart: the same colours
+  assert.deepEqual(runB.map((x) => x.color), [first[1].color, first[0].color]);
+});
+
+test("keepOrder: names keep their places, new ones after them, Other last, gone ones dropped", () => {
+  assert.deepEqual(keepOrder([], ["B", "A", OTHER]), ["B", "A", OTHER]);
+  assert.deepEqual(keepOrder(["B", "A", OTHER], ["A", "B", "C", OTHER]), ["B", "A", "C", OTHER]);
+  assert.deepEqual(keepOrder(["B", "A", "C"], ["C", "A"]), ["A", "C"]);
 });

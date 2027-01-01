@@ -44,7 +44,8 @@
   ] as [Tab, string][]);
   const rows = $derived(f && (tab === "damage" || tab === "healing" || tab === "taken") ? viewRows({ ...f, target: null, targetMode: "" }, tab) : []);
   const deaths = $derived(f ? f.rows.flatMap((r) => (r.deathTimes ?? []).map((ms, i) => ({ r, ms, back: r.reviveTimes?.[i] }))).sort((a, b) => a.ms - b.ms) : []);
-  const chartLines = $derived(f?.series ? [...f.rows].sort((p, q) => q.damage - p.damage).filter((r) => f.series?.[displayName(r)])
+  const best = $derived(me ? [...me.skills].sort((a, b) => b.damage - a.damage)[0] : undefined);
+  const chartLines = $derived(!skillChart && f?.series ? [...f.rows].sort((p, q) => q.damage - p.damage).filter((r) => f.series?.[displayName(r)])
     .map((r, i) => ({ name: displayName(r), values: f.series![displayName(r)], color: classColor(r.job) || `--chart-${(i % 5) + 1}` })) : []);
   // A window of the fight dragged on the chart (or a phase clicked): the damage table over those seconds only.
   let range = $state<[number, number] | null>(null);
@@ -77,7 +78,7 @@
     <StatTile label="DPS" tone="dps" active={tab === "damage"} value={short(me.dps)} sub="{short(me.damage)} damage" />
     <StatTile label="Crit" value="{Math.round((me.critRate ?? 0) * 100)}%" sub="{me.hits ?? 0} hits" />
     <StatTile label="Casts" value={String(me.skills.reduce((a, x) => a + (x.dot ? 0 : (x.casts ?? 0)), 0))} sub="{me.skills.length} skills" />
-    <StatTile label="Best skill" value={[...me.skills].sort((a, b) => b.damage - a.damage)[0]?.name ?? "—"} sub={me.skills.length ? `${Math.round(([...me.skills].sort((a, b) => b.damage - a.damage)[0].damage / Math.max(1, me.damage)) * 100)}% of the damage` : ""} />
+    <StatTile label="Best skill" value={best?.name ?? "—"} sub={best ? `${Math.round((best.damage / Math.max(1, me.damage)) * 100)}% of the damage` : ""} />
     {:else}
     <StatTile label="Duration" value={clock(f.battleTimeMs)} sub={durationSub} />
     <StatTile label="Party DPS" tone="dps" active={tab === "damage"} value={short(totals.damage / secs)} sub="{short(totals.damage)} damage" />

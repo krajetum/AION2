@@ -155,16 +155,27 @@ export function skillColor(name: string): string {
   return SKILL_COLORS[(h >>> 0) % SKILL_COLORS.length];
 }
 
-/** A run's series as chart lines, in their order (biggest first, as the meter sends them), "Other" last; each takes its
- *  name's colour, or the next one no other line holds (names taken in alphabetical order: the same set, the same colours). */
-export function skillLines(series: Record<string, number[]>): { name: string; values: number[]; color: string }[] {
+/** A run's series as chart lines, in their order (biggest first, as the meter sends them), "Other" last. Colours: a name
+ *  in `memo` keeps the one it got (the same skill, one colour, live and across charts: the page keeps one memo); a new
+ *  name takes its hashed colour, else the next one no line of this chart holds. */
+export function skillLines(series: Record<string, number[]>, memo = new Map<string, string>()): { name: string; values: number[]; color: string }[] {
   const names = Object.keys(series).sort((a, b) => Number(a === OTHER) - Number(b === OTHER));
-  const color = new Map<string, string>(), used = new Set<string>();
+  const used = new Set(names.filter((n) => memo.has(n)).map((n) => memo.get(n)!));
   for (const name of [...names].sort()) {
+    if (memo.has(name)) continue;
     let c = skillColor(name);
     if (name !== OTHER) for (let k = SKILL_COLORS.indexOf(c); used.has(c) && used.size < SKILL_COLORS.length; k++) c = SKILL_COLORS[(k + 1) % SKILL_COLORS.length];
     used.add(c);
-    color.set(name, c);
+    memo.set(name, c);
   }
-  return names.map((name) => ({ name, values: series[name], color: color.get(name)! }));
+  return names.map((name) => ({ name, values: series[name], color: memo.get(name)! }));
+}
+
+/** The live chart's band order: names already drawn keep their places (a rank swap doesn't remake the plot), new ones
+ *  after them in the meter's order, "Other" last, names gone dropped. */
+export function keepOrder(prev: string[], names: string[]): string[] {
+  const now = new Set(names);
+  const kept = prev.filter((n) => now.has(n) && n !== OTHER);
+  const added = names.filter((n) => !kept.includes(n) && n !== OTHER);
+  return [...kept, ...added, ...(now.has(OTHER) ? [OTHER] : [])];
 }

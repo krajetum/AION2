@@ -294,11 +294,12 @@ function demoDummy(now: number): DummyRunLive | undefined {
   const skills = DEMO_SPLIT.map((share, k) => ({ name: `Demo skill ${k + 1}`, damage: Math.round(damage * share), hits: Math.round(hits * share), casts: k === 3 ? 0 : Math.round(hits * share / 2),
     critRate: 0.3 - k * 0.05, share, dot: k === 3, icon: null, ...(k === 3 ? {} : { q: demoQ(Math.round(hits * share), k) }) }));
   // Each demo skill's seconds (their shares move a little over time), adding up to perSecond as the meter's do.
-  const skillSeries = DEMO_SPLIT.map((share, k) => ({ name: `Demo skill ${k + 1}`, values: perSecond.map((v, i) => {
-    const w = DEMO_SPLIT.map((x, j) => x * (1 + 0.5 * Math.sin(i / 3 + j)));
-    return k === DEMO_SPLIT.length - 1 ? v - w.slice(0, -1).reduce((a, x) => a + Math.round(v * x / w.reduce((p, y) => p + y, 0)), 0)
-      : Math.round(v * w[k] / w.reduce((p, y) => p + y, 0));
-  }) }));
+  const parts = perSecond.map((v, i) => {
+    const w = DEMO_SPLIT.map((x, j) => x * (1 + 0.5 * Math.sin(i / 3 + j))), sum = w.reduce((p, y) => p + y, 0);
+    const p = w.slice(0, -1).map((x) => Math.round(v * x / sum));
+    return [...p, v - p.reduce((a, x) => a + x, 0)]; // the last takes the rounding: each second adds up
+  });
+  const skillSeries = DEMO_SPLIT.map((_, k) => ({ name: `Demo skill ${k + 1}`, values: parts.map((p) => p[k]) }));
   return { ...base, state, elapsedMs: elapsed, damage, hits, crit: Math.round(q.direct * 0.42), q, skills, perSecond, skillSeries };
 }
 

@@ -1,10 +1,15 @@
+<script lang="ts" module>
+  // One colour per skill for the session: the live run, its saved copy and both sides of a compare agree.
+  const COLORS = new Map<string, string>();
+</script>
+
 <script lang="ts">
   // A Training Dummy run's skills second by second (`training-dummy-fixes.design.md`): solid stacked bands, the top 8
   // skills + "Other" as the meter sends them, Smooth (5 s) or Average (damage so far over seconds so far), remembered.
   // An older run (one total line) draws as one band.
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
   import FightChart from "$lib/components/charts/FightChart.svelte";
-  import { skillLines } from "../../domain/timeline.ts";
+  import { keepOrder, skillLines } from "../../domain/timeline.ts";
 
   let { series, height = 240 }: { series: Record<string, number[]>; height?: number } = $props();
 
@@ -15,7 +20,12 @@
     mode = v;
     try { localStorage.setItem(KEY, v); } catch { /* not remembered */ }
   }
-  const lines = $derived(skillLines(series));
+  // Bands keep their places while the ranks move (a new order would remake the plot each swap).
+  let order: string[] = [];
+  const lines = $derived.by(() => {
+    order = keepOrder(order, Object.keys(series));
+    return skillLines(Object.fromEntries(order.map((n) => [n, series[n]])), COLORS);
+  });
 </script>
 
 <div class="mb-1 flex items-center gap-2 text-xs text-muted-foreground">

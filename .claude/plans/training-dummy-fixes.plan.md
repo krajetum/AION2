@@ -1,6 +1,6 @@
 # Training Dummy fixes: live skill chart, compare view, time limit
 
-Status: designed · Design: training-dummy-fixes.design.md · Type: bug · Planned: 2027-01-01
+Status: built · Design: training-dummy-fixes.design.md · Type: bug · Planned: 2027-01-01
 
 ## Problem
 The player's four reports on Combat › Training Dummy (built in `training-dummy-and-meter-stats`):

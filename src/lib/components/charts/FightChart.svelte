@@ -12,6 +12,7 @@
   // replaces its data (setData), cheap enough for the meter's 5 updates a second.
   import uPlot from "uplot";
   import "uplot/dist/uPlot.min.css";
+  import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { clock, short } from "../../../domain/meter.ts";
   import { runningAverage, smooth, stackSeries } from "../../../domain/timeline.ts";
@@ -29,7 +30,10 @@
   let box = $state<HTMLDivElement>()!;
   let plot: uPlot | undefined;
   let plotKey = "";
-  const hidden = new SvelteSet<string>(); // names turned off in the legend (kept when the plot is remade)
+  // Legend entries turned off: stacked by name (kept when a new skill remakes the plot), else by place, cleared on a new
+  // plot as before (two lines can share a name: "Run 1" of two groups in a compare).
+  const hidden = new SvelteSet<string>();
+  const hid = (i: number) => (stacked ? legend[i]?.name : `#${i}`);
   let raw = $state.raw<(number | null)[][]>([]); // stacked: each line's own drawn values (the plot holds the sums)
   let cur = $state<{ idx: number; left: number } | null>(null);
 
@@ -57,7 +61,7 @@
     if (stacked) {
       // Bottom first, hidden lines out of the sums; the series are drawn top band first, each filled to 0, so the one
       // below paints over its lower part (uPlot draws in series order).
-      const on = lines.map((l) => !hidden.has(l.name));
+      const on = lines.map((l) => !hidden.has(l.name)); // stacked: hid(i) = the name
       const sums = stackSeries(drawn.map((d, k) => (on[k] ? d.map((v) => v ?? 0) : [])));
       raw = drawn;
       return [xs, ...sums.map((v, k) => (on[k] ? fit(v) : xs.map(() => null))).reverse()] as uPlot.AlignedData;
@@ -127,9 +131,8 @@
     const key = [legend.map((l) => l.name + l.color).join("|"), height, stacked].join("#");
     if (plot && key === plotKey) { plot.setData(d); return; }
     plot?.destroy();
-    for (const n of [...hidden]) if (!legend.some((l) => l.name === n)) hidden.delete(n);
+    untrack(() => { for (const n of [...hidden]) if (!stacked || !legend.some((l) => l.name === n)) hidden.delete(n); });
     plot = new uPlot(options(box.clientWidth || 600), d, box);
-    for (const [i, l] of legend.entries()) if (!stacked && hidden.has(l.name)) plot.setSeries(i + 1, { show: false });
     plotKey = key;
   });
   $effect(() => { void range; plot?.redraw(false); });
@@ -140,14 +143,14 @@
   });
 
   function toggle(i: number) {
-    const name = legend[i].name, on = hidden.has(name);
-    if (on) hidden.delete(name); else hidden.add(name);
+    const k = hid(i), on = hidden.has(k);
+    if (on) hidden.delete(k); else hidden.add(k);
     if (!stacked) plot?.setSeries(i + 1, { show: on }); // stacked: data() restacks without it
   }
   const tip = $derived.by(() => {
     if (!cur || !plot) return null;
     const d = plot.data, i = cur.idx;
-    const rows = legend.map((l, k) => ({ ...l, v: stacked ? raw[k]?.[i] : d[k + 1]?.[i] })).filter((r) => r.v != null && !hidden.has(r.name));
+    const rows = legend.map((l, k) => ({ ...l, v: stacked ? raw[k]?.[i] : d[k + 1]?.[i] })).filter((r, k) => r.v != null && !hidden.has(hid(k)));
     if (stacked && rows.length) rows.push({ name: "Total", color: "--foreground", dashed: false, kind: "total", v: rows.reduce((a, r) => a + (r.v ?? 0), 0) });
     return { at: clock(i * 1000), rows: rows.sort((a, b) => (a.kind === "hp" || b.kind === "total" ? 1 : b.kind === "hp" || a.kind === "total" ? -1 : (b.v ?? 0) - (a.v ?? 0))) };
   });
@@ -166,8 +169,8 @@
     </div>
   {/if}
   <figcaption class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-    {#each legend as l, i}<button type="button" data-slot="legend-item" class="flex items-center gap-1.5 hover:text-foreground" class:opacity-40={hidden.has(l.name)}
-        aria-pressed={!hidden.has(l.name)} onclick={() => toggle(i)}>
+    {#each legend as l, i}<button type="button" data-slot="legend-item" class="flex items-center gap-1.5 hover:text-foreground" class:opacity-40={hidden.has(hid(i))}
+        aria-pressed={!hidden.has(hid(i))} onclick={() => toggle(i)}>
       {#if stacked}<span class="inline-block size-2.5 rounded-sm" style:background={token(l.color)}></span>{:else}<span class="inline-block h-0 w-3.5 border-t-2" class:border-dashed={l.dashed} style:border-color={token(l.color)}></span>{/if}{l.name}</button>{/each}
   </figcaption>
 </figure>
