@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diffRows, diffText, profileRows, skillRows, slotPairs, pieceLevel, pieceText, boardRows } from "./compare.ts";
-import type { Equipment, Piece, Profile } from "./armory.ts";
+import { diffRows, diffText, profileRows, skillRows, slotPairs, pieceLevel, pieceText, boardRows, pieceLines } from "./compare.ts";
+import type { Equipment, ItemDetail, Piece, Profile } from "./armory.ts";
 
 const prof = (cp: number, il: number, stats: [string, number][]): Profile =>
   ({ name: "x", className: "Templar", level: 45, itemLevel: il, combatPower: cp, atMs: 0, stats: stats.map(([name, value]) => ({ name, value, effects: [] })) });
@@ -44,4 +44,37 @@ test("a slot empty on one side: a dash, and the Δ counts it as 0", () => {
 test("Daevanion totals of both sides", () => {
   const r = boardRows([{ stats: [{ name: "Attack Bonus", value: 30, pct: false }], skills: [], open: 1, total: 1 }], [{ stats: [{ name: "Attack Bonus", value: 33, pct: false }, { name: "Combat Speed", value: 3, pct: true }], skills: [], open: 1, total: 1 }]);
   assert.deepEqual(r.map((x) => [x.name, x.diff, x.pct]), [["Attack Bonus", -3, false], ["Combat Speed", -3, true]]);
+});
+
+const item = (o: Partial<ItemDetail>): ItemDetail => ({ name: "x", grade: "Unique", category: "", level: null, maxEnchant: null,
+  main: [], sub: [], manastones: [], godstones: [], skills: [], set: null, ...o });
+
+test("pieceLines pairs by id and marks higher / missing", () => {
+  const a = item({ main: [{ id: "WeaponFixingDamage", name: "Attack", value: "100", extra: "20", exceed: false }],
+    sub: [{ id: "Critical", name: "Critical Hit", value: "+30" }, { id: "Accuracy", name: "Accuracy Bonus", value: "+12", added: true }],
+    skills: [{ name: "Judgment", level: 2 }] });
+  const b = item({ main: [{ id: "WeaponFixingDamage", name: "Attack", value: "110", extra: "0", exceed: false }],
+    sub: [{ id: "Critical", name: "Critical Hit", value: "+30" }, { id: "HPMax", name: "HP", value: "+200" }],
+    skills: [{ name: "judgment", level: 3 }] });
+  const L = pieceLines(a, b);
+  assert.deepEqual(L.map((l) => [l.kind, l.name, l.a, l.b, l.better]), [
+    ["main", "Attack", "120", "110", "a"],
+    ["sub", "Critical Hit", "+30", "+30", null],
+    ["sub", "Accuracy Bonus", "+12", null, null],
+    ["sub", "HP", null, "+200", null],
+    ["skill", "Judgment", "Lv 2", "Lv 3", "b"],
+  ]);
+  assert.deepEqual(L[2].added, { a: true, b: undefined });
+});
+
+test("pieceLines pairs duplicate manastones in order", () => {
+  const st = (v: string) => ({ id: "Critical", name: "Critical Hit", value: v, grade: "Rare" });
+  const L = pieceLines(item({ manastones: [st("+8"), st("+8")] }), item({ manastones: [st("+10")] }));
+  assert.deepEqual(L.map((l) => [l.kind, l.a, l.b, l.better]), [["stone", "+8", "+10", "b"], ["stone", "+8", null, null]]);
+});
+
+test("pieceLines with one side null", () => {
+  const L = pieceLines(item({ sub: [{ id: "Critical", name: "Critical Hit", value: "+30" }] }), null);
+  assert.deepEqual(L.map((l) => [l.name, l.a, l.b, l.better]), [["Critical Hit", "+30", null, null]]);
+  assert.deepEqual(pieceLines(null, null), []);
 });

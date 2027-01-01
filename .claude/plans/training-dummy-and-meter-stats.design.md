@@ -125,7 +125,7 @@ export function pieceLines(a: ItemDetail | null, b: ItemDetail | null): LinePair
 - Row opens with both pieces' lines, Reading…, "—" → a browser-pane check: Players › "Demo Alt" › Compare › Other "Demora".
 
 **Tasks**
-- [ ] **T2.1** `pieceLines` + tests — files: `src/domain/compare.ts`, `compare.test.ts` — proves: the three cases
+- [x] **T2.1** `pieceLines` + tests — files: `src/domain/compare.ts`, `compare.test.ts` — proves: the three cases
 - [ ] **T2.2** Slot rows open in `PlayerCompare` (one open at a time, ideal ticks, colours) — files: `src/ui/parts/PlayerCompare.svelte` — proves: browser-pane check
 - [ ] **T2.3** Reading / Not read / empty states — files: same — proves: browser-pane check with "Demo Broken"-style failures (demo)
 

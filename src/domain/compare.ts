@@ -1,7 +1,7 @@
 // Players › Compare: two characters side by side (their official profiles, src/domain/armory.ts), each number with the
 // difference. Pure.
 import { addLines, type Board, type Equipment, type ItemDetail, type Piece, type Profile, type Skill, type StatLine } from "./armory.ts";
-import { gearStats, type GearStat } from "./gearstats.ts";
+import { amount, gearStats, type GearStat } from "./gearstats.ts";
 
 /** One row: the name, each side's value (null = the side has none) and a − b: how far the first is ahead. `pct` = a percent value. */
 export interface DiffRow { key: string; name: string; a: number | null; b: number | null; diff: number; pct: boolean }
@@ -67,4 +67,44 @@ export function diffText(r: Pick<DiffRow, "diff" | "pct">): string {
   if (!r.diff) return "";
   const v = Math.abs(r.diff), s = r.pct ? `${round(v)}%` : Number.isInteger(v) ? v.toLocaleString("en-US") : String(round(v));
   return `${r.diff > 0 ? "+" : "−"}${s}`;
+}
+
+/** One line of a gear slot's two pieces (Compare's opened slot row). `a` / `b` = the value shown, null = that side has none. */
+export type LineKind = "main" | "sub" | "stone" | "skill";
+export interface LinePair {
+  kind: LineKind; name: string;
+  a: string | null; b: string | null;
+  better: "a" | "b" | null; // the higher number; null = equal, not comparable or one side missing
+  added?: { a?: boolean; b?: boolean }; // a Philosopher's Stone line
+}
+
+type Line = { key: string; name: string; value: string; n: number; added?: boolean };
+const mainText = (m: ItemDetail["main"][number]) => { const v = amount(m.value) + amount(m.extra); return /%/.test(m.value) ? `${v}%` : String(v); };
+function linesOf(d: ItemDetail | null, kind: LineKind): Line[] {
+  if (!d) return [];
+  if (kind === "main") return d.main.map((m) => ({ key: m.id, name: m.name, value: mainText(m), n: amount(m.value) + amount(m.extra) }));
+  if (kind === "sub") return d.sub.map((s) => ({ key: s.id, name: s.name, value: s.value, n: amount(s.value), added: s.added }));
+  if (kind === "stone") return d.manastones.map((s) => ({ key: s.id, name: s.name, value: s.value, n: amount(s.value) }));
+  return d.skills.map((s) => ({ key: s.name.toLowerCase(), name: s.name, value: s.level != null ? `Lv ${s.level}` : "", n: s.level ?? 0 }));
+}
+
+/** Both pieces' lines, main stats / bonus lines / manastones / skills in that order, paired by the site's stat id (skills by
+ *  name, any case; repeats in order). Godstones and set bonuses are left out: not lines to compare one by one. */
+export function pieceLines(a: ItemDetail | null, b: ItemDetail | null): LinePair[] {
+  const out: LinePair[] = [];
+  for (const kind of ["main", "sub", "stone", "skill"] as const) {
+    const right = linesOf(b, kind), used = new Set<number>();
+    const pair = (l: Line | null, r: Line | null) => out.push({
+      kind, name: (l ?? r)!.name, a: l?.value ?? null, b: r?.value ?? null,
+      better: l && r && l.n !== r.n ? (l.n > r.n ? "a" : "b") : null,
+      ...(l?.added || r?.added ? { added: { a: l?.added, b: r?.added } } : {}),
+    });
+    for (const l of linesOf(a, kind)) {
+      const j = right.findIndex((r, i) => !used.has(i) && r.key === l.key);
+      if (j >= 0) used.add(j);
+      pair(l, j >= 0 ? right[j] : null);
+    }
+    right.forEach((r, i) => { if (!used.has(i)) pair(null, r); });
+  }
+  return out;
 }
