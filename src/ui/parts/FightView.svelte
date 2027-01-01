@@ -12,16 +12,20 @@
   import FightChart from "$lib/components/charts/FightChart.svelte";
   import Empty from "./Empty.svelte";
   import PlayerDetail from "./PlayerDetail.svelte";
+  import SkillChart from "./SkillChart.svelte";
   import Timeline from "./Timeline.svelte";
   import { classIcon } from "../classes.ts";
   import { you, type FightRecord } from "../../domain/fights.ts";
   import { activeText, classColor, clock, displayName, short, skillIconUrl, viewRows, type MeterView } from "../../domain/meter.ts";
   import { phases, windowTotals } from "../../domain/timeline.ts";
 
-  let { f, back, onback, title, sub, durationSub, actions, notes }: {
+  // `skillChart` (Training Dummy runs: you alone): the Damage tab's chart is the run's skills stacked (SkillChart), no
+  // party numbers, no Healing / Taken / Deaths, no phases or dragged window.
+  let { f, back, onback, title, sub, durationSub, actions, notes, skillChart = false }: {
     f: FightRecord; back: string; onback: () => void;
     title?: string; sub: string; durationSub: string; // the heading (default the boss), the line under it, the Duration tile's note
     actions?: Snippet; notes?: Snippet; // buttons right of the heading; a block under it
+    skillChart?: boolean;
   } = $props();
   let who = $state<number | null>(null);
 
@@ -35,7 +39,7 @@
     return { damage: sum((x) => x.damage), heal: sum((x) => x.heal), taken: sum((x) => x.damageTaken), deaths: sum((x) => x.deaths ?? 0) };
   });
   const tabs = $derived([
-    ["damage", "Damage"], ["healing", "Healing"], ["taken", "Damage taken"], ["deaths", "Deaths"],
+    ["damage", "Damage"], ...(skillChart ? [] : [["healing", "Healing"], ["taken", "Damage taken"], ["deaths", "Deaths"]]),
     ...(f?.timeline ? [["timeline", "Timeline"]] : []), ...(me?.skills.length ? [["skills", "Your skills"]] : []),
   ] as [Tab, string][]);
   const rows = $derived(f && (tab === "damage" || tab === "healing" || tab === "taken") ? viewRows({ ...f, target: null, targetMode: "" }, tab) : []);
@@ -44,7 +48,7 @@
     .map((r, i) => ({ name: displayName(r), values: f.series![displayName(r)], color: classColor(r.job) || `--chart-${(i % 5) + 1}` })) : []);
   // A window of the fight dragged on the chart (or a phase clicked): the damage table over those seconds only.
   let range = $state<[number, number] | null>(null);
-  const fightPhases = $derived(f?.series && f.hp ? phases(f.hp, f.series, me && displayName(me)) : []);
+  const fightPhases = $derived(!skillChart && f?.series && f.hp ? phases(f.hp, f.series, me && displayName(me)) : []);
   const windowRows = $derived.by(() => {
     if (!f?.series || !range) return [];
     const t = windowTotals(f.series, range[0], range[1]), total = t.reduce((a, x) => a + x.damage, 0), secs = range[1] - range[0];
@@ -68,18 +72,27 @@
 
 <Card.Root class="mb-3 gap-0 py-0">
   <div class="grid grid-cols-2 md:grid-cols-5 md:divide-x">
+    {#if skillChart && me}
+    <StatTile label="Duration" value={clock(f.battleTimeMs)} sub={durationSub} />
+    <StatTile label="DPS" tone="dps" active={tab === "damage"} value={short(me.dps)} sub="{short(me.damage)} damage" />
+    <StatTile label="Crit" value="{Math.round((me.critRate ?? 0) * 100)}%" sub="{me.hits ?? 0} hits" />
+    <StatTile label="Casts" value={String(me.skills.reduce((a, x) => a + (x.dot ? 0 : (x.casts ?? 0)), 0))} sub="{me.skills.length} skills" />
+    <StatTile label="Best skill" value={[...me.skills].sort((a, b) => b.damage - a.damage)[0]?.name ?? "—"} sub={me.skills.length ? `${Math.round(([...me.skills].sort((a, b) => b.damage - a.damage)[0].damage / Math.max(1, me.damage)) * 100)}% of the damage` : ""} />
+    {:else}
     <StatTile label="Duration" value={clock(f.battleTimeMs)} sub={durationSub} />
     <StatTile label="Party DPS" tone="dps" active={tab === "damage"} value={short(totals.damage / secs)} sub="{short(totals.damage)} damage" />
     <StatTile label="Party HPS" tone="hps" active={tab === "healing"} value={short(totals.heal / secs)} sub="{short(totals.heal)} healed" />
     <StatTile label="Taken DPS" tone="taken" active={tab === "taken"} value={short(totals.taken / secs)} sub="{short(totals.taken)} taken" />
     <StatTile label="Deaths" active={tab === "deaths"} value={String(totals.deaths)} sub={me ? `You: ${short(me.dps)}/s` : ""} />
+    {/if}
   </div>
 </Card.Root>
 
 <Card.Root class="gap-3 pt-2 pb-3">
   <div class="px-4"><UnderlineTabs label="Show" items={tabs} value={tab} onchange={(v: Tab) => { tab = v; who = null; }} /></div>
 
-  {#if tab === "damage" && chartLines.length}<div class="px-4"><FightChart party hp={f.hp} lines={chartLines} {range} onrange={(r) => { range = r; who = null; }}
+  {#if tab === "damage" && skillChart && f.series}<div class="px-4"><SkillChart series={f.series} /></div>
+  {:else if tab === "damage" && chartLines.length}<div class="px-4"><FightChart party hp={f.hp} lines={chartLines} {range} onrange={(r) => { range = r; who = null; }}
     deaths={deaths.map((d) => ({ t: d.ms / 1000, name: displayName(d.r) }))} />
     <p class="hint mt-1">Drag across the chart to see the damage in those seconds only; double click for the whole fight.</p></div>
 

@@ -15,6 +15,7 @@
   import Empty from "../parts/Empty.svelte";
   import FightView from "../parts/FightView.svelte";
   import PlayerDetail from "../parts/PlayerDetail.svelte";
+  import SkillChart from "../parts/SkillChart.svelte";
   import SkillCompare from "../parts/SkillCompare.svelte";
   import Timeline from "../parts/Timeline.svelte";
   import { classIcon } from "../classes.ts";
@@ -129,7 +130,7 @@
 </script>
 
 {#if f}
-  {#key f.id}<FightView {f} back="Training Dummy" onback={() => { open = ""; }} title={f.name} durationSub={goalText(f)}
+  {#key f.id}<FightView {f} skillChart back="Training Dummy" onback={() => { open = ""; }} title={f.name} durationSub={goalText(f)}
     sub="{when(startOf(f))} · {f.boss}{f.char ? ` · ${f.char}` : ''}">
     {#snippet actions()}
       <Input class="h-8 w-48" aria-label="Run name" value={f.name} onchange={(e) => keep(renameRun(ui.dummyRuns, f.id, e.currentTarget.value))} />
@@ -155,6 +156,7 @@
         <Button size="sm" onclick={() => dummyStop().catch(() => {})}>Stop and save</Button>
         <Button size="sm" variant="outline" onclick={cancel}>Cancel</Button>
       </div>
+      {#if live.skillSeries?.length}<div class="px-4"><SkillChart series={Object.fromEntries(live.skillSeries.map((x) => [x.name, x.values]))} height={200} /></div>{/if}
       {#if liveRow}<div class="px-4"><PlayerDetail row={liveRow} ms={Math.max(1, live.elapsedMs)} noSkills="No hits yet." /></div>{/if}
     </Card.Root>
   {:else}
