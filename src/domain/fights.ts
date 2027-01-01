@@ -1,6 +1,6 @@
 // The Fight Log: boss fights kept after the meter resets them, personal bests per boss, and two runs side by side.
 // Pure; the fights live in their own file (src/infra/fights.ts), not in the save file.
-import { clock, displayName, hpLeft, short, type Fight, type PlayerRow, type Profile, type SkillRow } from "./meter.ts";
+import { clock, displayName, hitRates, hpLeft, short, type Fight, type PlayerRow, type Profile, type SkillRow } from "./meter.ts";
 
 /** A boss fight shorter than this is not kept (a pull reset, a stray hit). */
 export const MIN_FIGHT_MS = 10_000;
@@ -125,6 +125,21 @@ export function compareSkills(a: FightRecord, b: FightRecord): SkillDiff[] {
     const s = (x ?? y)!;
     return { name, icon: s.icon, dot: s.dot, a: x, b: y, dpsA: per(x, a), dpsB: per(y, b) };
   }).sort((p, q) => Math.max(q.dpsA, q.dpsB) - Math.max(p.dpsA, p.dpsB));
+}
+
+/** A per-skill rate the Compare tables show. */
+export type RateKey = "crit" | "perfect" | "double" | "multi";
+/** One rate of a skill in both runs (0..1; null = no data on that side: skill missing, DoT, older record) and the higher side. */
+export interface RatePair { a: number | null; b: number | null; better: "a" | "b" | null }
+
+/** A skill's rate in both runs, computed as the single run's view does (crit = the row's rate, the rest = `hitRates`). */
+export function rateDiff(d: SkillDiff, key: RateKey): RatePair {
+  const rate = (s: SkillRow | undefined): number | null => {
+    if (!s || s.dot) return null;
+    return key === "crit" ? s.critRate : hitRates(s.q)?.[key] ?? null;
+  };
+  const a = rate(d.a), b = rate(d.b);
+  return { a, b, better: a === null || b === null || a === b ? null : b > a ? "b" : "a" };
 }
 
 /** A fight as plain text, to paste in a chat. */
