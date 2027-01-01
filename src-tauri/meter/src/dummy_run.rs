@@ -294,6 +294,10 @@ fn with<T>(f: impl FnOnce(&mut DummyRun) -> T) -> T {
 pub fn arm(a: Arm) { with(|r| r.arm(a)) }
 pub fn stop() { with(|r| r.stop()) }
 pub fn cancel() { with(|r| r.cancel()) }
+/// A run armed or running (one atomic load: `append_damage` asks before building a `Hit`).
+pub fn is_active() -> bool {
+    ACTIVE.load(Ordering::Relaxed)
+}
 /// One damage packet (`append_damage`): returns at once unless a run is armed or running.
 pub fn hit(h: Hit) {
     if ACTIVE.load(Ordering::Relaxed) {

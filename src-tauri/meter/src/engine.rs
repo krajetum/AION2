@@ -107,6 +107,9 @@ pub struct Update {
     /// When enemy players died in the last 10 minutes: a kill your party made gives you Abyss Points too, though you
     /// never hit them (AP today, `src/domain/wallet.ts`).
     pub pvp_deaths: Vec<i64>,
+    /// The Training Dummy run armed, going or just ended (`dummy_run.rs`), none while idle.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dummy_run: Option<crate::snapshot::DummyRunLive>,
     /// Each of your skills' last cast with its cooldown (`cooldowns.rs`), with the skill's name and icon.
     pub cooldowns: Vec<crate::snapshot::Cooldown>,
     /// Your timed buffs on now (`buff_timers.rs`), named and with icons as the DPS Log's buffs.
@@ -381,7 +384,7 @@ impl Engine {
         let pvp_deaths = self.pvp_deaths();
         let who = self.who.load(Ordering::Relaxed);
         let view = self.view.lock().clone();
-        let fight = {
+        let (fight, dummy_target) = {
             let mut calc = self.calc.lock();
             let dps = calc.get_dps();
             let mut fight = Fight::from_dps(&dps);
@@ -389,6 +392,7 @@ impl Engine {
                 t.is_dummy = dps.target_id != 0
                     && (self.npcs.is_training_dummy(dps.target_mob_code) || self.storage.is_hp_reset_dummy(dps.target_id));
             }
+            let dummy_target = fight.target.as_ref().is_some_and(|t| t.is_dummy).then_some(dps.target_id);
             fight.mark_party(self.storage.get_party_members().keys());
             match who {
                 1 => fight.keep_party(),
@@ -459,8 +463,9 @@ impl Engine {
                     fight.attach_skills(&entries);
                 }
             }
-            fight
+            (fight, dummy_target)
         };
+        let dummy_run = self.dummy_run(&fight, dummy_target);
         let port = self.ports.current_port();
         let (status, message) = match (&self.capture_error, port) {
             (Some(e), _) => ("no-capture", e.clone()),
@@ -494,6 +499,7 @@ impl Engine {
             travel: crate::position::travel(),
             cubes: crate::cubes::snapshot(),
             gathers: crate::gather::snapshot(),
+            dummy_run,
             cooldowns: crate::cooldowns::snapshot()
                 .into_iter()
                 .map(|c| crate::snapshot::Cooldown {
@@ -650,6 +656,29 @@ impl Engine {
     /// While paused, captured packets are dropped: nothing is counted and the timer stops.
     pub fn set_paused(&self, on: bool) {
         self.paused.store(on, Ordering::Relaxed);
+    }
+
+    /// The Training Dummy run: arm / stop / cancel (the app's buttons and its auto-start).
+    pub fn dummy_arm(&self, id: i64, goal: crate::dummy_run::Goal) {
+        crate::dummy_run::arm(crate::dummy_run::Arm { goal, id });
+    }
+    pub fn dummy_stop(&self) {
+        crate::dummy_run::stop();
+    }
+    pub fn dummy_cancel(&self) {
+        crate::dummy_run::cancel();
+    }
+
+    /// The run for this update: the dummies known (storage read before the run's lock), named skills, your buffs on the dummy.
+    fn dummy_run(&self, fight: &Fight, dummy_target: Option<i32>) -> Option<crate::snapshot::DummyRunLive> {
+        let mut ids = self.storage.dummy_ids();
+        ids.extend(dummy_target);
+        crate::dummy_run::set_dummies(&ids);
+        let run = crate::dummy_run::live(crate::clock::now_ms())?;
+        let on_dummy = fight.target.as_ref().filter(|t| t.is_dummy);
+        let target = on_dummy.map(|t| t.name.clone()).unwrap_or_default();
+        let buffs = if on_dummy.is_some() { fight.rows.iter().find(|r| r.is_you).map(|r| r.buffs.clone()).unwrap_or_default() } else { Vec::new() };
+        Some(crate::snapshot::DummyRunLive::from_run(run, |c| cooldown_name(&self.skills, c as u32), target, buffs))
     }
 
     /// Whose rows to show: "party" (you and your party), "me" (only you), else everyone who hit the target.

@@ -187,6 +187,53 @@ pub struct PlayerRow {
     pub heal_skills: Vec<SkillRow>,
 }
 
+/// A Training Dummy run as the app gets it (`dummy_run.rs` + names and icons): every skill, not `TOP_SKILLS`.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DummyRunLive {
+    pub id: i64,
+    /// "armed" | "running" | "done" | "stopped"
+    pub state: &'static str,
+    pub start_ms: i64,
+    pub elapsed_ms: i64,
+    pub damage: i64,
+    pub hits: i32,
+    pub crit: i32,
+    pub q: HitCounts,
+    pub skills: Vec<SkillRow>,
+    /// Your damage in each second of the run.
+    pub per_second: Vec<i64>,
+    /// The dummy's name, when the fight shown is on one.
+    pub target: String,
+    /// Your buffs over the DPS fight on the dummy (A2Tools doesn't track the run's window: an approximation).
+    pub buffs: Vec<crate::buffs::BuffUp>,
+}
+
+impl DummyRunLive {
+    /// The run's totals named: `name(code)` = the skill's name ("" when unknown: "#code").
+    pub fn from_run(r: crate::dummy_run::RunState, name: impl Fn(i32) -> String, target: String, buffs: Vec<crate::buffs::BuffUp>) -> Self {
+        let total = r.damage.max(1) as f64;
+        let skills = r.skills.iter().map(|s| {
+            let n = name(s.skill);
+            SkillRow {
+                name: if n.is_empty() { format!("#{}", s.skill) } else { n },
+                damage: s.damage,
+                hits: s.hits,
+                casts: if s.dot { 0 } else { s.casts },
+                crit_rate: if s.dot || s.hits == 0 { 0.0 } else { s.crit as f64 / s.hits as f64 },
+                share: s.damage as f64 / total,
+                dot: s.dot,
+                icon: skill_icon(s.skill),
+                q: (!s.dot).then_some(s.q),
+            }
+        }).collect();
+        DummyRunLive {
+            id: r.id, state: r.state, start_ms: r.start_ms, elapsed_ms: r.elapsed_ms, damage: r.damage, hits: r.hits, crit: r.crit,
+            q: r.q, skills, per_second: r.per_second, target, buffs,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Target {
@@ -551,6 +598,24 @@ mod tests {
         f.keep_party();
         let rows: Vec<_> = f.rows.iter().map(|r| (r.id, r.share)).collect();
         assert_eq!(rows, [(8, 62.5), (7, 37.5)]);
+    }
+
+    #[test]
+    fn dummy_run_named_with_shares_and_every_skill() {
+        use crate::dummy_run::{Arm, DummyRun, Goal, Hit};
+        let mut r = DummyRun::default();
+        r.set_dummies(&[500]);
+        r.arm(Arm { goal: Goal::Time(None), id: 1 });
+        for k in 0..15 {
+            r.hit(Hit { actor: 7, target: 500, skill: 11_000_000 + k, dmg: 100, crit: k == 0, ts: 1_000 + k as i64, ..Default::default() }, 7);
+        }
+        r.hit(Hit { actor: 7, target: 500, skill: 99, dot: true, dmg: 500, ts: 1_100, ..Default::default() }, 7);
+        let live = DummyRunLive::from_run(r.live(2_000).unwrap(), |c| if c == 99 { String::new() } else { "Slash".into() }, "Training Scarecrow".into(), Vec::new());
+        assert_eq!(live.skills.len(), 16, "every skill, no TOP_SKILLS cut");
+        assert_eq!((live.skills[0].name.as_str(), live.skills[0].dot, live.skills[0].q), ("#99", true, None));
+        assert!((live.skills[0].share - 0.25).abs() < 1e-9);
+        let json = serde_json::to_value(&live).unwrap();
+        assert_eq!((json["state"].as_str(), json["elapsedMs"].as_i64(), json["perSecond"][0].as_i64()), (Some("running"), Some(1_000), Some(2_000)));
     }
 
     #[test]
