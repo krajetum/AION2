@@ -2,6 +2,7 @@
 import { dueLeads } from "./alerts.ts";
 import type { BossTimer } from "./meter.ts";
 import { isMapKey, mapOf, type MapKey } from "./map.ts";
+import { moveTo } from "./order.ts";
 import type { BossAlert } from "./types.ts";
 
 /** The saved timers with the maps read since: a map read again replaces its bosses.
@@ -46,13 +47,7 @@ export function toggleFavorite(favs: string[], bossId: number): string[] {
 }
 
 /** The favourite at `from` moved to `to` (clamped); a `from` out of range changes nothing. */
-export function moveFavorite(favs: string[], from: number, to: number): string[] {
-  if (from < 0 || from >= favs.length) return [...favs];
-  const out = [...favs];
-  const [id] = out.splice(from, 1);
-  out.splice(Math.max(0, Math.min(to, out.length)), 0, id);
-  return out;
-}
+export const moveFavorite = (favs: string[], from: number, to: number): string[] => moveTo(favs, from, to);
 
 /** The favourites in the player's order (those with a timer), and every other boss by map. */
 /** A favourite's timer: the newest read of that boss id (two maps could carry it), else none. */

@@ -17,22 +17,33 @@ import { toast } from "../infra/notifier.ts";
 import { fetchNews } from "../infra/steam.ts";
 import { saveData } from "../infra/storage.ts";
 import { showStatus } from "./overlays.ts";
-import { doneHere, snapshot, ui } from "./state.svelte.ts";
+import { dataText, doneHere, ui } from "./state.svelte.ts";
 
 // One save at a time: changes made while one runs are saved once after it, not once each (a save writes the
-// whole file, ~1 MB with the map's spots).
+// whole file, ~3 MB with the map's spots).
 let saving: Promise<void> | null = null, again = false;
+/** How long what the game changes may wait for its save: in a fight the skill tracker alone asked for one every 2 s. */
+const SOON_MS = 10_000;
+let soon: ReturnType<typeof setTimeout> | undefined;
 export function save(): Promise<void> {
   if (saving) { again = true; return saving; }
   saving = (async () => {
     do {
       again = false;
-      await saveData(snapshot()).catch((e) => console.error("Save failed", e));
+      clearTimeout(soon); // this save takes what was waiting
+      soon = undefined;
+      await dataText().then(saveData).catch((e) => { console.error("Save failed", e); saveSoon(); }); // tried again
     } while (again);
     saving = null;
   })();
   return saving;
 }
+
+/** For what the meter changes: saved with the next save, at most SOON_MS from now. The player's own changes use `save`. */
+export const saveSoon = () => { soon ??= setTimeout(save, SOON_MS); };
+
+/** Why something failed: the HTTP plugin rejects with a plain string, not an Error. */
+const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Runs a change, then saves. A change returning false changed nothing: no save. */
 export async function act(change: () => unknown) {
@@ -92,7 +103,7 @@ export async function refreshNews() {
     if (fresh.length && s.channels.news?.on && !(s.mutedUntil > Date.now()))
       toast(s, fresh.length === 1 ? "AION 2 news" : `${fresh.length} AION 2 news`, fresh.map((n) => n.title).join(" · "), ["news"]);
     await save();
-  } catch (e) { ui.newsError = "Offline: " + (e as Error).message; console.warn(e); }
+  } catch (e) { ui.newsError = "Offline: " + why(e); console.warn(e); }
 }
 
 /** The shared redeem codes into ui.codes (startup, every 30 min, Home, entering the game). */
@@ -124,7 +135,7 @@ export async function refreshCodes() {
   try {
     ui.codes = await fetchCodes();
     ui.codesError = "";
-  } catch (e) { ui.codesError = "Offline: " + (e as Error).message; console.warn("Codes not read", e); }
+  } catch (e) { ui.codesError = "Offline: " + why(e); console.warn("Codes not read", e); }
 }
 
 /** The shared Twitch Drops campaigns into ui.drops (startup, every 30 min, Home). */
@@ -132,7 +143,7 @@ export async function refreshDrops() {
   try {
     ui.drops = await fetchDrops();
     ui.dropsError = "";
-  } catch (e) { ui.dropsError = "Offline: " + (e as Error).message; console.warn("Twitch Drops not read", e); }
+  } catch (e) { ui.dropsError = "Offline: " + why(e); console.warn("Twitch Drops not read", e); }
 }
 
 /** Entering the game or another character: a reminder of the codes still to redeem, and that the rewards land on `char`. */

@@ -1,4 +1,4 @@
-//! The app's own files in the app data folder (data.json = the save, fights.json = the DPS Log), saved so that an app
+//! The app's own files in the app data folder (data.json = the save, fights.json = the DPS Log, dummy-runs.json = the Training Dummy runs), saved so that an app
 //! closed mid-save never loses them. tauri-plugin-store wrote them with `fs::write` (the file emptied, then written: a
 //! kill in between left it empty) and took an unreadable file as no file, so the next save wrote the defaults over it:
 //! the player lost his settings and his static after an update closed the app (2026-11-30). Same file shapes as before
@@ -9,10 +9,12 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use serde::Deserialize;
+use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager};
 
 /// The only files these commands touch.
-const FILES: [&str; 2] = ["data.json", "fights.json"];
+const FILES: [&str; 3] = ["data.json", "fights.json", "dummy-runs.json"];
 
 fn checked(name: &str) -> Result<&str, String> {
     FILES.iter().find(|f| **f == name).copied().ok_or_else(|| format!("not an app file: {name}"))
@@ -29,7 +31,7 @@ static SAVING: Mutex<()> = Mutex::new(());
 
 /// Writes `text` to `path` so that a cut at any point leaves a readable file: the new text goes to `path.tmp` (synced to
 /// disk), the current file becomes `path.bak` (the last good one), then the temp file is renamed into place.
-pub fn save(path: &Path, text: &str) -> std::io::Result<()> {
+pub fn save(path: &Path, text: impl AsRef<[u8]>) -> std::io::Result<()> {
     let _one = SAVING.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
@@ -37,7 +39,7 @@ pub fn save(path: &Path, text: &str) -> std::io::Result<()> {
     let tmp = with_ext(path, ".tmp");
     {
         let mut f = fs::File::create(&tmp)?;
-        f.write_all(text.as_bytes())?;
+        f.write_all(text.as_ref())?;
         f.sync_all()?;
     }
     if path.exists() {
@@ -77,9 +79,21 @@ pub fn file_load(app: AppHandle, name: String) -> Result<Option<String>, String>
     Ok(load(&path_of(&app, &name)?, now))
 }
 
+/// The file's bytes as the page sent them: raw, or as a JSON list of numbers when the webview can't send bytes (Tauri's
+/// postMessage fallback).
+fn bytes_of(body: &InvokeBody) -> Result<Vec<u8>, String> {
+    match body {
+        InvokeBody::Raw(b) => Ok(b.clone()),
+        InvokeBody::Json(v) => Vec::<u8>::deserialize(v).map_err(|e| e.to_string()),
+    }
+}
+
+/// `name` in a header, the text as the body: as an argument it would be turned into JSON, and read back, once more.
 #[tauri::command]
-pub async fn file_save(app: AppHandle, name: String, text: String) -> Result<(), String> {
-    let path = path_of(&app, &name)?;
+pub async fn file_save(app: AppHandle, request: Request<'_>) -> Result<(), String> {
+    let name = request.headers().get("name").and_then(|n| n.to_str().ok()).ok_or("no file name")?;
+    let path = path_of(&app, name)?;
+    let text = bytes_of(request.body())?;
     tauri::async_runtime::spawn_blocking(move || save(&path, &text).map_err(|e| e.to_string()))
         .await
         .map_err(|e| e.to_string())?
@@ -135,9 +149,17 @@ mod tests {
     }
 
     #[test]
+    fn the_page_sends_bytes_or_a_list_of_them() {
+        assert_eq!(bytes_of(&InvokeBody::Raw(b"{}".to_vec())).unwrap(), b"{}");
+        assert_eq!(bytes_of(&InvokeBody::Json(serde_json::json!([123, 125]))).unwrap(), b"{}");
+        assert!(bytes_of(&InvokeBody::Json(serde_json::json!({ "name": "data.json" }))).is_err());
+    }
+
+    #[test]
     fn only_the_app_files() {
         assert!(checked("data.json").is_ok());
         assert!(checked("fights.json").is_ok());
+        assert!(checked("dummy-runs.json").is_ok(), "checked allows dummy-runs.json");
         assert!(checked("../x.json").is_err());
         assert!(checked("settings.json").is_err());
     }

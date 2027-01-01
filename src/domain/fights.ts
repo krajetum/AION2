@@ -73,6 +73,14 @@ export function packFight(r: FightRecord): unknown {
   return { ...r, rows, ...(r.timeline ? { timeline: r.timeline.map(Math.round) } : {}), ...(series ? { series } : {}) };
 }
 
+const texts = new WeakMap<FightRecord, string>();
+/** A fight's JSON for fights.json, made once per fight: a logged fight never changes (a save wrote all ~580 again). */
+export function savedText(r: FightRecord): string {
+  let text = texts.get(r);
+  if (text === undefined) texts.set(r, (text = JSON.stringify(packFight(r))));
+  return text;
+}
+
 export function unpackFight(x: FightRecord): FightRecord {
   const secs = Math.max(1, x.battleTimeMs / 1000);
   const series = x.series && Object.fromEntries(Object.entries(x.series).map(([k, v]) => [k, v.map((n) => n * SERIES_UNIT)]));

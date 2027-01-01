@@ -23,9 +23,11 @@ import { BUNDLED_DROPS, takeBundledDrops } from "./domain/map.ts";
 import petDropsUrl from "./assets/pet-drops.json?url";
 import { toast } from "./infra/notifier.ts";
 import { loadData } from "./infra/storage.ts";
-import { loadFights, saveFights } from "./infra/fights.ts";
-import { findUpdate, getAutostart, isDesktop, mcpServer, onTrayMute, openLinksInBrowser } from "./infra/system.ts";
-import { act, celebrate, cue, refreshCodes, refreshDrops, refreshGathers, refreshGuild, refreshNews, refreshSouls, remindCodes, save } from "./ui/actions.ts";
+import { fightsSaved, loadFights, saveFights } from "./infra/fights.ts";
+import { loadRuns, runsSaved, saveRuns } from "./infra/dummy.ts";
+import { nextArm, takeRun } from "./domain/dummy.ts";
+import { findUpdate, getAutostart, installUpdate, isDesktop, mcpServer, onTrayMute, onTrayQuit, openLinksInBrowser } from "./infra/system.ts";
+import { act, celebrate, cue, refreshCodes, refreshDrops, refreshGathers, refreshGuild, refreshNews, refreshSouls, remindCodes, save, saveSoon } from "./ui/actions.ts";
 import App from "./ui/App.svelte";
 import Overlay from "./ui/Overlay.svelte";
 import EventsOverlay from "./ui/EventsOverlay.svelte";
@@ -46,9 +48,9 @@ import { crashReports } from "./infra/sentry.ts";
 import { soulsPopup } from "./infra/meter.ts";
 import { freshGains, popGains, popRows, popShowMs, progressText, soulPopupMs, type SoulPop } from "./domain/soul-pop.ts";
 import { overlayBosses, tilesChanged, type BossTile } from "./domain/bosses.ts";
-import { bossOverlay, onBossOverlay, sendBossTiles, cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, onSkillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
+import { bossOverlay, onBossOverlay, sendBossTiles, cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, meterWho, dummyArm, dummyCancel, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, onSkillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
 import { showStatus } from "./ui/overlays.ts";
-import { fightsSnapshot, live, ui } from "./ui/state.svelte.ts";
+import { live, ui } from "./ui/state.svelte.ts";
 
 const app = document.getElementById("app")!;
 
@@ -59,6 +61,28 @@ const alert: Toast = (s, title, body, sound) => {
   if (kind) ui.mascotCues = [...ui.mascotCues.filter((c) => now - c.atMs < CUE_KEEP_MS), { kind, atMs: now }];
   toast(s, title, body, sound);
 };
+
+/** A Training Dummy run that just ended (done or stopped) is saved once as the run the page armed; with auto-start on,
+ *  the next one is armed in the same group. Time up / goal reached = the "dummy" channel's alert. */
+function takeDummyRun(u: MeterUpdate) {
+  const run = u.dummyRun, plan = ui.dummyPlan;
+  if (!run || !plan || run.id !== plan.id) return; // ids are the app's own clock: exact match is fine
+  const p = u.profile;
+  const next = takeRun(ui.dummyRuns, run, { name: plan.name, group: plan.group, goal: plan.goal, char: p?.name ?? "", job: p?.job ?? "",
+    gearScore: p?.gearScore ?? null, combatPower: p?.combatPower ?? null, mapId: u.position?.mapId ?? null });
+  if (!next) return;
+  ui.dummyRuns = next;
+  saveRuns(next).catch((e) => console.warn("Training Dummy runs not saved", e));
+  if (run.state === "done") alert(ui.data.settings, plan.goal.kind === "damage" ? "Damage goal reached" : "Time's up",
+    `${plan.name}: ${short(run.damage / Math.max(1, run.elapsedMs / 1000))}/s`, ["dummy", "event"]);
+  const arm = nextArm({ auto: ui.dummyAuto, group: ui.dummyGroup ?? plan.group, now: Date.now(), runs: next });
+  ui.dummyPlan = arm && { ...arm, goal: plan.goal };
+  if (!arm) dummyCancel().catch(() => {}); // the meter stops sending the finished run
+  else dummyArm(arm.id, plan.goal.kind, plan.goal.kind === "time" ? plan.goal.limitMs : null, plan.goal.kind === "damage" ? plan.goal.damage : null).catch(() => {});
+}
+
+/** Before the app closes (Quit, an update): what still waits, and a fight being written. */
+const lastSave = async () => { await save(); await fightsSaved(); await runsSaved(); };
 
 let picksFor: string | null = null; // the character whose skill picks the overlay got last
 
@@ -74,10 +98,13 @@ async function main() {
   checkNotifications(data, Date.now(), alert);
   ui.data = data;
   ui.fights = await loadFights().catch((e) => { console.warn("DPS Log not loaded", e); return []; });
+  ui.dummyRuns = await loadRuns().catch((e) => { console.warn("Training Dummy runs not loaded", e); return []; });
   await save();
+  if (isDesktop()) await onTrayQuit(lastSave);
   app.textContent = "";
   mount(App, { target: app });
 
+  await meterWho(data.settings.meterWho).catch(() => {}); // kept by the app until the engine starts (the browser demo too)
   if (isDesktop()) {
     await onOverlay((on) => { ui.overlay = on; });
     await meterIdle(data.settings.dpsIdleSeconds).catch(() => {});
@@ -131,9 +158,10 @@ async function main() {
         const beat = latest.demo ? [] : newBests(ui.fights, rec);
         if (beat.length) celebrate(`Personal best on ${rec.boss}: ${beat.map((b) => (b === "dps" ? `${short(yourDps(rec))}/s` : `killed in ${clock(rec.battleTimeMs)}`)).join(" · ")}`);
         ui.fights = addFight(ui.fights, rec);
-        saveFights(fightsSnapshot()).catch((e) => console.warn("DPS Log not saved", e));
+        saveFights(ui.fights).catch((e) => console.warn("DPS Log not saved", e));
         if (!latest.demo) uploadFight(ui.data, rec, latest.profile?.serverId);
       }
+      takeDummyRun(latest);
       // Your damage second by second, for the fight's timeline: a new one for each target.
       if (targetEnded(lastFight, latest.fight)) { cum = []; track = newTrack(); }
       cum = sample(cum, latest.fight);
@@ -144,7 +172,7 @@ async function main() {
       if (!latest.demo) {
         const casts = takeSkillCasts(ui.data, latest.profile?.name, latest.cooldowns);
         const buffs = takeSkillBuffs(ui.data, latest.profile?.name, latest.buffTimers);
-        if (casts || buffs) save();
+        if (casts || buffs) saveSoon();
       }
       // Another character in game: the overlay shows its picks (also sent by the Settings picker on each tick).
       if (!latest.demo && (latest.profile?.name ?? "") !== picksFor) {
@@ -166,7 +194,7 @@ async function main() {
       if (fresh) soulsSeen = fresh.lastMs;
       last = latest;
       const shared = shareFromMeter(ui.data, latest); // before takeMeterData: it compares with the saved data
-      if (takeMeterData(ui.data, latest) || shared) save();
+      if (takeMeterData(ui.data, latest) || shared) saveSoon();
       const got = Date.now(), next = fresh && popGains(soulPop, fresh, ui.data.map, got);
       if (next) {
         // Each listed pet's progress after its points (a chest gives several at once), and a longer popup for many.
@@ -244,12 +272,12 @@ function gameMissions(u: MeterUpdate) {
   if (u.demo || !u.missions) return;
   const char = charFor(ui.data.characters, u.profile?.name);
   // Season mission counters (app/season.ts): kept per character name, saved when the game changed one.
-  if (char && takeSeasonMissions(ui.data, u.missions.season, char.name, Date.now())) save();
+  if (char && takeSeasonMissions(ui.data, u.missions.season, char.name, Date.now())) saveSoon();
   let cap = false;
   const ticked = char ? tickedByGame(char, () => {
     const got = takeMissions(ui.data, u.missions, char.id, char.name, Date.now()); // saved under the app's name (any case)
     cap = got.capReached;
-    if (got.changed && !got.ticked.length) save();
+    if (got.changed && !got.ticked.length) saveSoon();
     return got.ticked;
   }) : [];
   const s = ui.data.settings;
@@ -266,7 +294,7 @@ function chaoticClock(u: MeterUpdate) {
   const inside = !!char && u.status === "connected" && u.position?.mapId === CHAOTIC_MAP;
   const now = Date.now(), c = ui.chaotic;
   if (c && (!inside || c.name !== char!.name)) {
-    if (settleChaotic(ui.data, c.name, c.since, now)) save();
+    if (settleChaotic(ui.data, c.name, c.since, now)) saveSoon();
     ui.chaotic = null;
   }
   if (inside && !ui.chaotic) ui.chaotic = { name: char!.name, since: now };
@@ -306,10 +334,10 @@ async function checkUpdate(atStart = false) {
   try {
     const update = await findUpdate(ui.data.settings.betaUpdates);
     if (!update || update.version === ui.update?.version) return;
-    ui.update = { version: update.version, install: () => update.downloadAndInstall() };
+    ui.update = { version: update.version, install: () => installUpdate(update, lastSave) };
     if (atStart && ui.data.settings.autoUpdate) {
       ui.updating = `Updating to ${update.version}…`;
-      await update.downloadAndInstall().catch((e) => { ui.updating = `Update failed: ${e}`; });
+      await installUpdate(update, lastSave).catch((e) => { ui.updating = `Update failed: ${e}`; });
     }
   } catch (e) { console.warn("Update check failed", e); }
 }

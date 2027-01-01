@@ -16,7 +16,7 @@ const NAMES: Record<string, string> = { WeaponFixingDamage: "Attack", ArmorDefen
 const ORDER = ["WeaponFixingDamage", "ArmorDefense", "Accuracy", "Evasion", "Critical", "CriticalResist", "HPMax", "MPMax", "CombatSpeed", "MoveSpeed"];
 
 /** "12.3%", "+7", "1,234" → 12.3 / 7 / 1234; "" → 0. */
-const amount = (s: string) => { const m = /[+-]?\d+(?:\.\d+)?/.exec(s.replace(/,/g, "")); return m ? Number(m[0]) : 0; };
+export const amount = (s: string) => { const m = /[+-]?\d+(?:\.\d+)?/.exec(s.replace(/,/g, "")); return m ? Number(m[0]) : 0; };
 
 /** Every piece's lines added up by stat (pieces whose details weren't read are left out). */
 export function gearStats(pieces: { piece: Piece; detail: ItemDetail | null | undefined }[]): GearStat[] {

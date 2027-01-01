@@ -64,8 +64,10 @@ pub struct Update {
     /// Segments resent on the game connection over the last minute, % (`netstats.rs`): the loss, at most.
     pub loss_pct: Option<f64>,
     pub paused: bool,
-    /// Only you and your party (else everyone who hit the target).
+    /// `who == "party"`, for older code paths (the rows are never filtered here).
     pub party_only: bool,
+    /// The DPS page's filter, "all" | "party" | "me": the page and the overlay show the rows it keeps (`keepWho`).
+    pub who: &'static str,
     /// "damage" | "healing" | "taken": what the rows are ranked by (the overlay follows it too).
     pub view: String,
     pub fight: Fight,
@@ -105,6 +107,9 @@ pub struct Update {
     /// When enemy players died in the last 10 minutes: a kill your party made gives you Abyss Points too, though you
     /// never hit them (AP today, `src/domain/wallet.ts`).
     pub pvp_deaths: Vec<i64>,
+    /// The Training Dummy run armed, going or just ended (`dummy_run.rs`), none while idle.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dummy_run: Option<crate::snapshot::DummyRunLive>,
     /// Each of your skills' last cast with its cooldown (`cooldowns.rs`), with the skill's name and icon.
     pub cooldowns: Vec<crate::snapshot::Cooldown>,
     /// Your timed buffs on now (`buff_timers.rs`), named and with icons as the DPS Log's buffs.
@@ -206,7 +211,8 @@ pub struct Engine {
     ports: Arc<CombatPortDetector>,
     ping: Arc<PingTracker>,
     paused: Arc<AtomicBool>,
-    party_only: AtomicBool,
+    /// Whose rows: 0 everyone, 1 you and your party, 2 only you (`set_who`).
+    who: std::sync::atomic::AtomicU8,
     view: Mutex<String>,
     /// Rows whose skill breakdown is open in the UI: only these get per-skill details.
     watched: Mutex<Vec<i32>>,
@@ -268,7 +274,7 @@ impl Engine {
             ports,
             ping,
             paused,
-            party_only: AtomicBool::new(false),
+            who: std::sync::atomic::AtomicU8::new(0),
             view: Mutex::new("damage".into()),
             watched: Mutex::new(Vec::new()),
             capturer, capture_error, game: Mutex::new((i64::MIN, false)) })
@@ -296,7 +302,7 @@ impl Engine {
             ports: Arc::new(CombatPortDetector::new()),
             ping,
             paused: Arc::new(AtomicBool::new(false)),
-            party_only: AtomicBool::new(false),
+            who: std::sync::atomic::AtomicU8::new(0),
             view: Mutex::new("damage".into()),
             watched: Mutex::new(Vec::new()),
             capturer: None,
@@ -376,16 +382,20 @@ impl Engine {
     pub fn update(&self) -> Update {
         let kills = self.kills();
         let pvp_deaths = self.pvp_deaths();
-        let party_only = self.party_only.load(Ordering::Relaxed);
+        let who = self.who.load(Ordering::Relaxed);
         let view = self.view.lock().clone();
-        let fight = {
+        let (fight, dummy_target) = {
             let mut calc = self.calc.lock();
             let dps = calc.get_dps();
             let mut fight = Fight::from_dps(&dps);
-            fight.mark_party(self.storage.get_party_members().keys());
-            if party_only {
-                fight.keep_party();
+            if let Some(t) = fight.target.as_mut() {
+                t.is_dummy = dps.target_id != 0
+                    && (self.npcs.is_training_dummy(dps.target_mob_code) || self.storage.is_hp_reset_dummy(dps.target_id));
             }
+            let dummy_target = fight.target.as_ref().is_some_and(|t| t.is_dummy).then_some(dps.target_id);
+            fight.mark_party(self.storage.get_party_members().keys());
+            // The filter (`who`) is the UI's to apply (`src/domain/meter.ts` `keepWho`): the DPS Log's records and the
+            // static's uploads are built from this fight and keep every row.
             let mut targets = dps.detail_target_ids.clone();
             if targets.is_empty() && dps.target_id != 0 {
                 targets.push(dps.target_id);
@@ -401,10 +411,10 @@ impl Engine {
                     }
                 }
             }
-            // On a boss, every row's totals (hits, crit rate, deaths, active time) for the DPS Log's advanced stats:
+            // On a boss or a training dummy, every row's totals (hits, crit rate, hit quality, deaths, active time) for the DPS Log's advanced stats:
             // A2Tools' hover summary of everyone's skills; its full target details (death marks, every hit's time)
             // at most once a second, they copy every hit's timestamp.
-            let boss = fight.target.as_ref().is_some_and(|t| t.is_boss);
+            let boss = fight.detailed();
             let everyone: Vec<_> = if boss { targets.iter().flat_map(|&t| calc.get_hover_details(t, None).skills).collect() } else { Vec::new() };
             if boss {
                 fight.add_totals(&everyone);
@@ -450,8 +460,9 @@ impl Engine {
                     fight.attach_skills(&entries);
                 }
             }
-            fight
+            (fight, dummy_target)
         };
+        let dummy_run = self.dummy_run(&fight, dummy_target);
         let port = self.ports.current_port();
         let (status, message) = match (&self.capture_error, port) {
             (Some(e), _) => ("no-capture", e.clone()),
@@ -468,7 +479,8 @@ impl Engine {
             ping_ms: port.and(self.ping.current_ping_ms()),
             loss_pct: port.and(crate::netstats::loss_pct(crate::clock::now_ms())),
             paused: self.paused.load(Ordering::Relaxed),
-            party_only,
+            party_only: who == 1,
+            who: ["all", "party", "me"][who.min(2) as usize],
             view,
             fight,
             bosses: self.boss_timers(),
@@ -484,6 +496,7 @@ impl Engine {
             travel: crate::position::travel(),
             cubes: crate::cubes::snapshot(),
             gathers: crate::gather::snapshot(),
+            dummy_run,
             cooldowns: crate::cooldowns::snapshot()
                 .into_iter()
                 .map(|c| crate::snapshot::Cooldown {
@@ -642,9 +655,21 @@ impl Engine {
         self.paused.store(on, Ordering::Relaxed);
     }
 
-    /// Show only you and your party, or everyone who hit the target.
-    pub fn set_party_only(&self, on: bool) {
-        self.party_only.store(on, Ordering::Relaxed);
+    /// The run for this update: the dummies known (storage read before the run's lock), named skills, your buffs on the dummy.
+    fn dummy_run(&self, fight: &Fight, dummy_target: Option<i32>) -> Option<crate::snapshot::DummyRunLive> {
+        let mut ids = self.storage.dummy_ids();
+        ids.extend(dummy_target);
+        crate::dummy_run::set_dummies(&ids, crate::position::map_id());
+        let run = crate::dummy_run::live(crate::clock::now_ms())?;
+        let on_dummy = fight.target.as_ref().filter(|t| t.is_dummy);
+        let target = on_dummy.map(|t| t.name.clone()).unwrap_or_default();
+        let buffs = if on_dummy.is_some() { fight.rows.iter().find(|r| r.is_you).map(|r| r.buffs.clone()).unwrap_or_default() } else { Vec::new() };
+        Some(crate::snapshot::DummyRunLive::from_run(run, |c| cooldown_name(&self.skills, c as u32), target, buffs))
+    }
+
+    /// Whose rows to show: "party" (you and your party), "me" (only you), else everyone who hit the target.
+    pub fn set_who(&self, who: &str) {
+        self.who.store(match who { "party" => 1, "me" => 2, _ => 0 }, Ordering::Relaxed);
     }
 
     /// "damage" | "healing" | "taken"

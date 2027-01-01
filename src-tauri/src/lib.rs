@@ -22,6 +22,12 @@ fn compact_json(
     Ok(serde_json::to_vec(cache)?)
 }
 
+/// The page saved (tray "Quit", `tray-quit`).
+#[tauri::command]
+fn quit(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 fn show_main(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -47,11 +53,15 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             savefile::file_load,
             savefile::file_save,
+            quit,
             meter::meter_start,
             meter::meter_reset,
             meter::meter_pause,
             meter::meter_target_mode,
-            meter::meter_party_only,
+            meter::meter_who,
+            meter::dummy_arm,
+            meter::dummy_stop,
+            meter::dummy_cancel,
             meter::meter_watch,
             meter::meter_view,
             meter::meter_reconnect,
@@ -125,7 +135,15 @@ pub fn run() {
                     "hud" => {
                         let _ = app.emit("hud-open", ());
                     }
-                    "quit" => app.exit(0),
+                    // The page saves what is still waiting, then calls `quit`; a page that doesn't answer doesn't keep the app open.
+                    "quit" => {
+                        let _ = app.emit("tray-quit", ());
+                        let app = app.clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_secs(3));
+                            app.exit(0);
+                        });
+                    }
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, e| {

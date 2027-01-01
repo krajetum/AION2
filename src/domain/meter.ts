@@ -1,8 +1,12 @@
 // DPS meter data as the Rust engine sends it ("meter-update", src-tauri/meter/src/{engine,snapshot}.rs),
 // plus pure formatting helpers. No DOM, no Tauri.
 
+/** How direct hits landed (the meter's per-skill counters, DoT ticks left out): bosses and training dummies only. */
+export interface HitCounts { direct: number; back: number; front: number; perfect: number; double: number; multi: number; multiHits: number }
+
 export interface SkillRow {
   name: string; damage: number; hits: number; critRate: number; share: number; dot: boolean;
+  q?: HitCounts; // none on DoTs, off bosses / dummies and in fights from before it
   casts?: number; // times used (hits close together = one cast; the game sends no cast), absent in older saved fights
   icon: string | null; // icon file on NCSOFT's game-data CDN (skillIconUrl), none for basic attacks
 }
@@ -34,11 +38,12 @@ export interface PlayerRow {
   hits?: number; // hits dealt, DoT ticks included
   critRate?: number; // 0..1 of direct hits
   activeMs?: number; // time spent hitting the boss: each direct hit counts 2 s after it (the meter's ACTIVE_WINDOW_MS)
+  q?: HitCounts; // how their direct hits landed (bosses and dummies; none in older fights)
   buffs?: BuffUp[]; // buffs on the player with their time up, scrolls and food first (the meter's buffs.rs); boss fights only
   skills: SkillRow[];
   healSkills: SkillRow[]; // damage = amount healed, hits = ticks
 }
-export interface Target { name: string; isBoss: boolean; maxHp: number; currentHp: number; damageDealt: number }
+export interface Target { name: string; isBoss: boolean; isDummy?: boolean; maxHp: number; currentHp: number; damageDealt: number }
 export interface Fight { target: Target | null; targetMode: string; battleTimeMs: number; rows: PlayerRow[] }
 export type MeterStatus = "no-capture" | "waiting-game" | "searching" | "connected";
 /** A field boss from a map the player opened in game. timeMs (unix ms): up since, or respawns at; 0 = not given. */
@@ -84,6 +89,8 @@ export interface MeterUpdate {
   pingMs: number | null; paused: boolean;
   lossPct?: number | null; // segments resent on the game connection over the last minute, %: the loss at most (netstats.rs)
   partyOnly: boolean; // only you and your party, else everyone who hit the target
+  who?: MeterWho; // the DPS page's filter as the meter applies it
+  dummyRun?: DummyRunLive; // the Training Dummy run armed, going or just ended; none while idle
   view: MeterView; // what the rows are ranked by (the overlay follows it)
   fight: Fight;
   bosses: BossTimer[]; // every map opened since the meter started
@@ -216,6 +223,7 @@ export function advancedStats(r: PlayerRow, ms: number): Stat[] {
     { label: "Healing", value: r.heal ? short(r.heal) : "—", sub: r.heal ? `${short(r.hps)}/s` : "" },
     { label: "Deaths", value: r.deaths == null ? "—" : String(r.deaths), sub: times.length ? `at ${times.map(dead).join(", ")}` : "" },
     { label: "Damage taken", value: r.damageTaken ? short(r.damageTaken) : "—", sub: r.hitsTaken ? `${r.hitsTaken} hits` : "" },
+    ...qualityStats(r.q),
   ];
 }
 
@@ -261,3 +269,57 @@ export const cpText = (cp: number): string | null => cp > 0 ? short(cp) : null;
 
 /** Odyle energy as the header shows it: "basic (+charged)". */
 export const odyleText = (o: Odyle | null | undefined): string | null => o ? `${o.basic} (+${o.charged})` : null;
+
+/** A Training Dummy run as the meter sends it (src-tauri/meter/src/dummy_run.rs): your hits on any training dummy, every skill. */
+export interface DummyRunLive {
+  id: number; // the app's run id (its clock when it armed the run)
+  state: "armed" | "running" | "done" | "stopped";
+  startMs: number; elapsedMs: number; // the run's first hit (capture clock) and its length so far / in all
+  damage: number; hits: number; crit: number; q: HitCounts;
+  skills: SkillRow[]; perSecond: number[];
+  target: string; // the dummy's name when the fight shown is on one
+  buffs: BuffUp[]; // over the DPS fight on the dummy: approximate
+}
+
+/** The DPS page's filter: everyone who hit the target, you and your party, or only you. */
+export type MeterWho = "all" | "party" | "me";
+export const METER_WHO: MeterWho[] = ["all", "party", "me"];
+
+/** The rows the DPS page and the overlay show for the filter; the fight itself (the DPS Log's record, the static's
+ *  upload) keeps every row. Party = you and your party members, reshared; me = your row at 100%. */
+export function keepWho(f: Fight, who: MeterWho | undefined): Fight {
+  if (!who || who === "all") return f;
+  const rows = f.rows.filter((r) => (who === "me" ? r.isYou : r.inParty) && !r.isOthers);
+  const total = rows.reduce((a, r) => a + r.damage, 0);
+  return { ...f, rows: rows.map((r) => ({ ...r, share: who === "me" ? 100 : total > 0 ? (r.damage / total) * 100 : 0 })) };
+}
+
+export interface HitRates { back: number; front: number; perfect: number; double: number; multi: number }
+/** Each count over the direct hits; null without direct hits (or counts). */
+export function hitRates(q: HitCounts | undefined | null): HitRates | null {
+  if (!q || q.direct <= 0) return null;
+  const r = (n: number) => n / q.direct;
+  return { back: r(q.back), front: r(q.front), perfect: r(q.perfect), double: r(q.double), multi: r(q.multi) };
+}
+/** Several counts added up (a player's skills); undefined when none has any. */
+export function sumCounts(qs: (HitCounts | undefined | null)[]): HitCounts | undefined {
+  const have = qs.filter((q): q is HitCounts => !!q);
+  if (!have.length) return undefined;
+  const out: HitCounts = { direct: 0, back: 0, front: 0, perfect: 0, double: 0, multi: 0, multiHits: 0 };
+  for (const q of have) for (const k of Object.keys(out) as (keyof HitCounts)[]) out[k] += q[k];
+  return out;
+}
+/** The hit quality as stat tiles (bosses and dummies; none when the meter sent none). */
+function qualityStats(q: HitCounts | undefined): Stat[] {
+  const r = hitRates(q);
+  if (!q || !r) return [];
+  const of = (n: number) => `${n} of ${q.direct} direct hits`;
+  return [
+    { label: "Perfect", value: pctText(r.perfect), sub: of(q.perfect) },
+    { label: "Double hit", value: pctText(r.double), sub: of(q.double) },
+    { label: "Multi-hit", value: pctText(r.multi), sub: `${q.multiHits} extra hits` },
+    { label: "Back / Front", value: `${pctText(r.back)} / ${pctText(r.front)}`, sub: "of direct hits" },
+  ];
+}
+/** 0.31 → "31%", none → "—". */
+export const pctText = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);

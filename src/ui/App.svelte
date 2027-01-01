@@ -31,6 +31,7 @@
   import Bosses from "./pages/Bosses.svelte";
   import Dps from "./pages/Dps.svelte";
   import Fights from "./pages/Fights.svelte";
+  import Dummy from "./pages/Dummy.svelte";
   import MapPage from "./pages/Map.svelte";
   import Home from "./pages/Home.svelte";
   import News from "./pages/News.svelte";
@@ -180,6 +181,7 @@
     }
     if (t === "bosses") { const up = ui.data.bosses.filter((b) => b.up).length; return up ? `${up} up` : ""; }
     if (t === "fights") return ui.fights.length ? num(ui.fights.length) : "";
+    if (t === "dummy") return ui.dummyRuns.length ? num(ui.dummyRuns.length) : "";
     if (t === "crafting") return ui.data.crafting.targets.length ? num(ui.data.crafting.targets.length) : "";
     if (t === "arena") return ui.data.arena.matches.length ? num(ui.data.arena.matches.length) : "";
     if (t === "plan") return plan ? `${Math.ceil(planLeft(plan, ui.now))}m` : "";
@@ -274,7 +276,7 @@
     {#each ui.data.news.filter((n) => !n.read && isImportant(n)) as n (n.gid)}<div class="banner info"><a href={n.url} target="_blank" rel="noopener" onclick={() => markRead(n.gid)}>{n.title}</a>
       <Button variant="ghost" size="icon-sm" aria-label="Dismiss" title="Dismiss" onclick={() => markRead(n.gid)}><ICON.close /></Button></div>{/each}
     <!-- A page fades in when it opens (not with "reduce motion"). -->
-    {#key ui.tab}<div in:fade={{ duration: still ? 0 : 120 }}>{#if ui.tab === "home"}<Home />{:else if ui.tab === "settings"}<Settings />{:else if ui.tab === "news"}<News />{:else if ui.tab === "season"}<Season />{:else if ui.tab === "crafting"}<Crafting />{:else if ui.tab === "enhance"}<Enhance />{:else if ui.tab === "dps"}<Dps />{:else if ui.tab === "fights"}<Fights />{:else if ui.tab === "arena"}<Arena />{:else if ui.tab === "players"}<Players />{:else if ui.tab === "guild"}<Guild />{:else if ui.tab === "bosses"}<Bosses />{:else if ui.tab === "map"}<MapPage />{:else if ui.tab === "pets"}<Pets />{:else if ui.tab === "plan"}<Planner />{:else if ui.tab === "daevanion"}<Daevanion />{:else if ui.tab === "gearopt"}<GearOptimizer />{:else if ui.tab === "wiki"}<Wiki />{:else if ui.tab === "trophies"}<Trophies />{:else if ui.tab === "credits"}<Credits />{:else}<TaskList cad={ui.tab} />{/if}</div>{/key}
+    {#key ui.tab}<div in:fade={{ duration: still ? 0 : 120 }}>{#if ui.tab === "home"}<Home />{:else if ui.tab === "settings"}<Settings />{:else if ui.tab === "news"}<News />{:else if ui.tab === "season"}<Season />{:else if ui.tab === "crafting"}<Crafting />{:else if ui.tab === "enhance"}<Enhance />{:else if ui.tab === "dps"}<Dps />{:else if ui.tab === "fights"}<Fights />{:else if ui.tab === "dummy"}<Dummy />{:else if ui.tab === "arena"}<Arena />{:else if ui.tab === "players"}<Players />{:else if ui.tab === "guild"}<Guild />{:else if ui.tab === "bosses"}<Bosses />{:else if ui.tab === "map"}<MapPage />{:else if ui.tab === "pets"}<Pets />{:else if ui.tab === "plan"}<Planner />{:else if ui.tab === "daevanion"}<Daevanion />{:else if ui.tab === "gearopt"}<GearOptimizer />{:else if ui.tab === "wiki"}<Wiki />{:else if ui.tab === "trophies"}<Trophies />{:else if ui.tab === "credits"}<Credits />{:else}<TaskList cad={ui.tab} />{/if}</div>{/key}
   </main>
 
   {#if !narrow.current}<aside class="inspector" aria-label="Timers">{@render column()}</aside>{/if}

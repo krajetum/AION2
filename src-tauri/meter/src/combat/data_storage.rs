@@ -1486,6 +1486,18 @@ impl DataStorage {
             inner.hostile_target_ids.insert(target_id);
         }
 
+        // Companion: Training Dummy runs (`dummy_run.rs`): every hit with its own time, the summon as its owner,
+        // before the dummy DoT hold below (a run counts each tick when it lands).
+        if crate::dummy_run::is_active() {
+            let sp = pdp.specials();
+            crate::dummy_run::hit(crate::dummy_run::Hit {
+                actor: resolved, target: target_id, skill: skill_code, dot: pdp.is_dot(), dmg: pdp.total_damage() as i64,
+                crit: pdp.is_crit(), back: sp.contains(&SpecialDamage::Back), front: sp.contains(&SpecialDamage::Frontal),
+                perfect: sp.contains(&SpecialDamage::Perfect), double: sp.contains(&SpecialDamage::Double),
+                multi_hits: pdp.multi_hit_count(), ts: pdp.timestamp(),
+            });
+        }
+
         // Track actor job
         if let Some(job) = JobClass::convert_from_skill(skill_code) {
             inner.actor_jobs.entry(actor_id).or_insert(job);
@@ -1761,6 +1773,12 @@ impl DataStorage {
 
     pub fn register_boss(&self, entity_id: i32) {
         self.inner.write().boss_entity_ids.insert(entity_id);
+    }
+
+    /// Companion: every entity known as a training dummy (its spawn, or its HP resetting), for `dummy_run`.
+    pub fn dummy_ids(&self) -> Vec<i32> {
+        let inner = self.inner.read();
+        inner.training_dummy_ids.iter().chain(inner.hp_reset_dummy_ids.iter()).copied().collect()
     }
 
     /// An entity the NPC table calls a training dummy. See `held_dot_ticks`.
