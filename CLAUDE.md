@@ -13,12 +13,12 @@ Tauri 2 + TypeScript + Svelte 5 + Vite. Single user, multiple characters, everyt
 - `npm run tauri dev` — real desktop app (needs Rust + MSVC; first build ~2 min); it uses the installed app's save file, updater and Worker: to test, use the next one
 - `node scripts/debug.mjs start [--copy | --keep]` (in the background) — the real app (Vite + Rust) to look at, drive and measure, no deps: its own identifier
   (`it.hobby.aion2companion.debug`: own save file, own single instance, next to the installed app), Vite on 1425, the updater and the Worker on a dead address (their
-  "not read" / "not allowed on the configured scope" warnings are expected), not focused. Empty profile by default; `--copy` = the real `data.json` and `fights.json` copied in
+  "not read" / "not allowed on the configured scope" warnings are expected), not focused; no valid updater key, so the beta channel (own endpoints) can't install either; own product name, so its "Start with Windows" is not the installed app's. Empty profile by default; `--copy` = the real `data.json` and `fights.json` copied in
   (auto-update, betas, crash reports, sharing, MCP off in the copy; the real files are only read), `--keep` = the debug profile as left. Switching between it and `tauri dev` rebuilds the app crate (~1 min).
   Claude's own shell may see an old private copy of `%APPDATA%` (packaged app): run `--copy` in the Terminal panel; it prints when the copied files were last saved.
   Then, each on `--window=<Tauri label>` (default main; overlays once shown): `windows`, `shot [file.png]`, `eval "<js>"`, `click "<css>|text=<text>"`, `type "<text>"`, `key <Enter|ctrl+k|…>`,
   `watch [seconds] [--reload]` = console, network, calls to Rust with their times, frames, long tasks, heap, hottest functions (+ a `.cpuprofile`), CPU and memory of the Rust process and of WebView2;
-  `stop`. How: WebView2's DevTools protocol on 127.0.0.1:9223. Not seen: toasts, tray, the windows over the game; the numbers are a dev build's. The meter reads the live game, if it runs.
+  `stop`. How: WebView2's DevTools protocol on 127.0.0.1:9223. Not seen: toasts, tray, the windows over the game, the URL and status of requests made through Rust (Steam, Worker, official search: only as calls to Rust); the numbers are a dev build's. The meter reads the live game, if it runs.
 - CI: one workflow, `.github/workflows/release.yml`, on every merge into `main` (except `.md`-only changes); a pull request runs the `check` job only, a branch without one nothing,
   so run `npm test` / `npm run check` locally before merging. Jobs: `check` (ubuntu: npm test, tsc for app and `server/`, svelte-check, then what changed) →
   `server` (only if `server/` changed: D1 migrations + deploy of the Cloudflare Worker, no version bump) and

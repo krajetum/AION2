@@ -60,35 +60,45 @@ function prepareProfile() {
       console.log(`Copied ${f}, last saved ${statSync(join(real, f)).mtime.toLocaleString()}`);
     }
   }
-  if (!existsSync(save)) return;
-  const file = JSON.parse(readFileSync(save, "utf8"));
-  file.data.settings = { ...file.data.settings, autoUpdate: false, betaUpdates: false, crashReports: false, crowdShare: false, mcpServer: false };
-  writeFileSync(save, JSON.stringify(file));
+  for (const path of [save, `${save}.bak`, `${save}.tmp`]) { // the app falls back to the last two (savefile.rs)
+    if (!existsSync(path)) continue;
+    try {
+      const file = JSON.parse(readFileSync(path, "utf8"));
+      file.data.settings = { ...file.data.settings, autoUpdate: false, betaUpdates: false, crashReports: false, crowdShare: false, mcpServer: false };
+      writeFileSync(path, JSON.stringify(file));
+    } catch { rmSync(path); } // cut mid-save: not one the app could read either
+  }
 }
 
 async function start() {
   if (flag("copy") && flag("keep")) fail("Pick one of --copy and --keep");
+  if (arg !== undefined) fail(`start takes --copy or --keep, not ${arg}`);
   if (await pages()) fail("A debug app already runs: node scripts/debug.mjs stop");
+  // Before the profile is touched: Vite answers minutes before the app does.
+  if (await fetch(`http://localhost:${VITE}/`, { signal: AbortSignal.timeout(3000) }).catch(() => null)) fail(`Port ${VITE} is taken: a debug app is still building?`);
   prepareProfile();
   const config = {
     identifier: DEBUG_ID,
+    productName: "AION 2 Companion (debug)", // names the "Start with Windows" entry: not the installed app's
     build: { devUrl: `http://localhost:${VITE}`, beforeDevCommand: `npx vite --port ${VITE}` },
     // Not focused: it may open over the game.
     app: { windows: [{ label: "main", title: "AION 2 Companion (debug)", width: 1280, height: 760, focus: false }] },
-    plugins: { updater: { endpoints: [`https://${DEAD}/latest.json`] } },
+    // The beta channel has its own endpoints (updates.rs): with no valid key nothing downloaded can install.
+    plugins: { updater: { endpoints: [`https://${DEAD}/latest.json`], pubkey: "none" } },
   };
   const env = { ...process.env, VITE_CROWD_URL: `http://${DEAD}`, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` };
   const cli = join(ROOT, "node_modules/@tauri-apps/cli/tauri.js");
   const child = spawn(process.execPath, [cli, "dev", "--config", JSON.stringify(config)], { cwd: ROOT, env, stdio: "inherit" });
   child.on("exit", (code) => process.exit(code ?? 1));
-  while (!(await pages())?.length) await sleep(500);
-  (await attach()).close();
+  let c;
+  while (!(c = await attach().catch(() => null))) await sleep(500);
+  c.close();
   console.log("\nDebug app ready.");
 }
 
 async function stop() {
   const [exe, a] = powershell("Stop-Process -Id $app -Force");
-  if (spawnSync(exe, a).status !== 0) fail("No debug app runs");
+  if (spawnSync(exe, a).status !== 0) fail("No debug app runs (still building: stop its start command)");
   for (let i = 0; i < 40 && (await pages()); i++) await sleep(250);
   console.log("Stopped.");
 }
@@ -112,9 +122,13 @@ async function connect(page) {
     waiting.set(n, { ok: (r) => { clearTimeout(timer); ok(r); }, no: (e) => { clearTimeout(timer); no(e); } });
     ws.send(JSON.stringify({ id: n, method, params }));
   });
-  // replMode allows a top-level await, but then a promise as the value is not waited for.
   const evaluate = async (expression) => {
-    const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, replMode: /\bawait\b/.test(expression), userGesture: true });
+    // replMode allows a top-level await, but doesn't wait for a promise given as the value: that is the second step.
+    let r = await send("Runtime.evaluate", { expression, replMode: true, awaitPromise: true, userGesture: true });
+    const objectId = r.result.objectId;
+    if (!r.exceptionDetails && objectId)
+      r = r.result.subtype === "promise" ? await send("Runtime.awaitPromise", { promiseObjectId: objectId, returnByValue: true })
+        : await send("Runtime.callFunctionOn", { objectId, functionDeclaration: "function () { return this; }", returnByValue: true });
     if (r.exceptionDetails) fail(r.exceptionDetails.exception?.description ?? r.exceptionDetails.exception?.value ?? r.exceptionDetails.text);
     return r.result.value;
   };
@@ -193,22 +207,32 @@ function recorder() {
   d.observer.observe({ entryTypes: ["longtask"] });
 }
 
-/** CPU (one core = 100%) and memory over the same seconds: the Rust process, and its WebView2 processes together. */
-const processes = (seconds) => new Promise((ok) => {
+/** CPU (one core = 100%) and memory over the same seconds: the Rust process, and its WebView2 processes together.
+ *  `ready`: the first reading is done (finding the processes takes a second or two); `result`: null when not read. */
+function processes(seconds) {
   const [exe, a] = powershell(`$all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId
 $web = @(); $next = @($app)
 while ($next.Count) { $next = @($all | Where-Object { $next -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId }); $web += $next }
-function Read-Cpu($ids) { (Get-Process -Id $ids -ErrorAction SilentlyContinue | Measure-Object CPU -Sum).Sum }
-$t = Get-Date; $r0 = Read-Cpu $app; $w0 = Read-Cpu $web
+function Read-Cpu { $h = @{}; Get-Process -Id (@($app) + $web) -ErrorAction SilentlyContinue | ForEach-Object { $h[$_.Id] = $_.CPU }; $h }
+$t = Get-Date; $c0 = Read-Cpu
+[Console]::Out.WriteLine('ready')
 Start-Sleep -Milliseconds ${Math.round(seconds * 1000)}
-$r1 = Read-Cpu $app; $w1 = Read-Cpu $web; $s = ((Get-Date) - $t).TotalSeconds
-function Read-Row($cpu, $ids) { $p = Get-Process -Id $ids -ErrorAction SilentlyContinue; @{ cpu = [math]::Round(100 * $cpu / $s, 1); mb = [math]::Round(($p | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB); threads = ($p | ForEach-Object { $_.Threads.Count } | Measure-Object -Sum).Sum } }
-@{ rust = Read-Row ($r1 - $r0) $app; webview = Read-Row ($w1 - $w0) $web } | ConvertTo-Json -Compress`);
+$c1 = Read-Cpu; $s = ((Get-Date) - $t).TotalSeconds
+function Read-Row($ids) {
+  $p = @(Get-Process -Id $ids -ErrorAction SilentlyContinue)
+  $cpu = ($p | Where-Object { $c0.ContainsKey($_.Id) -and $c1.ContainsKey($_.Id) } | ForEach-Object { $c1[$_.Id] - $c0[$_.Id] } | Measure-Object -Sum).Sum
+  @{ cpu = [math]::Round(100 * $cpu / $s, 1); mb = [math]::Round(($p | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB); threads = ($p | ForEach-Object { $_.Threads.Count } | Measure-Object -Sum).Sum }
+}
+@{ rust = Read-Row $app; webview = Read-Row $web } | ConvertTo-Json -Compress`);
   const child = spawn(exe, a, { stdio: ["ignore", "pipe", "inherit"] });
   let out = "";
-  child.stdout.on("data", (d) => { out += d; });
-  child.on("exit", () => { try { ok(JSON.parse(out)); } catch { ok(null); } });
-});
+  const ready = new Promise((ok) => {
+    child.stdout.on("data", (d) => { out += d; if (out.includes("ready")) ok(); });
+    child.on("close", ok);
+  });
+  const result = new Promise((ok) => child.on("close", () => { try { ok(JSON.parse(out.replace("ready", ""))); } catch { ok(null); } }));
+  return { ready, result };
+}
 
 /** Own time per function, in ms, biggest first. */
 function hotFunctions(profile) {
@@ -229,7 +253,11 @@ function requests(events) {
     if (method === "Network.requestWillBeSent") open.set(p.requestId, { url: p.request.url, method: p.request.method, t: p.timestamp });
     const r = open.get(p?.requestId);
     if (!r) continue;
-    if (method === "Network.responseReceived") r.status = p.response.status;
+    if (method === "Network.responseReceived") {
+      r.status = p.response.status;
+      // A command's Err comes with status 200 and this header.
+      r.failed = Object.entries(p.response.headers).some(([k, v]) => k.toLowerCase() === "tauri-response" && v === "error");
+    }
     if (method === "Network.loadingFailed") r.status = p.errorText;
     if (method === "Network.loadingFinished" || method === "Network.loadingFailed") r.ms = (p.timestamp - r.t) * 1000;
   }
@@ -240,7 +268,7 @@ function requests(events) {
     const name = decodeURIComponent(cmd), row = ipc.get(name) ?? { n: 0, sum: 0, max: 0, pending: 0, failed: 0 };
     row.n++;
     if (r.ms === undefined) row.pending++; else { row.sum += r.ms; row.max = Math.max(row.max, r.ms); }
-    if (typeof r.status !== "number" || r.status >= 400) row.failed += r.ms === undefined ? 0 : 1;
+    if (r.ms !== undefined && (r.failed || typeof r.status !== "number" || r.status >= 400)) row.failed++;
     ipc.set(name, row);
   }
   return { ipc, net };
@@ -259,25 +287,27 @@ async function watch(c) {
   if (!(seconds > 0 && seconds <= 600)) fail("watch [seconds]: 1 to 600");
   for (const d of ["Runtime", "Log", "Network", "Performance", "Profiler", "Page"]) await c.send(`${d}.enable`);
   const metrics = async () => Object.fromEntries((await c.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
-  const before = await metrics();
+  const procsRead = processes(seconds);
+  await procsRead.ready;
+  const before = await metrics(), t0 = performance.now(), skip = c.events.findLastIndex((e) => e.method.startsWith("Network.")) + 1;
   await c.send("Profiler.start");
   if (flag("reload")) {
     await c.send("Page.addScriptToEvaluateOnNewDocument", { source: `(${recorder})()` });
     await c.send("Page.reload");
   } else await c.evaluate(`(${recorder})()`);
-  const [procs] = await Promise.all([processes(seconds), sleep(seconds * 1000)]);
+  const [procs] = await Promise.all([procsRead.result, sleep(seconds * 1000)]);
   const page = await c.evaluate(`(() => { const d = window.__dbg; d.on = false; d.observer.disconnect(); delete window.__dbg;
     return { fps: d.frames / (performance.now() - d.start) * 1000, worst: d.worst, long: d.long, visible: document.visibilityState }; })()`);
   const { profile } = await c.send("Profiler.stop");
-  const after = await metrics();
+  const after = await metrics(), took = (performance.now() - t0) / 1000;
   const file = join(OUT, `${windowName}.cpuprofile`);
   mkdirSync(OUT, { recursive: true });
   writeFileSync(file, JSON.stringify(profile));
 
-  const delta = (k) => Math.max(0, after[k] - before[k]), { ipc, net } = requests(c.events), lines = consoleLines(c.events);
+  const delta = (k) => Math.max(0, after[k] - before[k]), { ipc, net } = requests(c.events.slice(skip)), lines = consoleLines(c.events);
   const list = (title, rows) => console.log(`\n${title}${rows.length ? "" : ": none"}${rows.map((r) => `\n  ${r}`).join("")}`);
   const proc = (p) => `${p.cpu}% CPU · ${p.mb} MB · ${p.threads} threads`;
-  console.log(`Window "${windowName}" (${page.visible}), ${seconds} s`);
+  console.log(`Window "${windowName}" (${page.visible}), ${took.toFixed(1)} s`);
   console.log(`  Frames: ${page.fps.toFixed(0)} a second, slowest ${page.worst.toFixed(0)} ms · long tasks (> 50 ms): ${page.long.length}${page.long.length ? `, longest ${Math.max(...page.long)} ms` : ""}`);
   console.log(`  Page: ${(after.JSHeapUsedSize / 1e6).toFixed(0)} MB JS heap · ${after.Nodes} DOM nodes · script ${delta("ScriptDuration").toFixed(2)} s · layout ${delta("LayoutDuration").toFixed(2)} s · styles ${delta("RecalcStyleDuration").toFixed(2)} s`);
   console.log(procs ? `  Rust process: ${proc(procs.rust)}\n  WebView2 (every window): ${proc(procs.webview)}` : "  Processes: not read");
