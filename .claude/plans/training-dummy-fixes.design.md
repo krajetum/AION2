@@ -118,7 +118,7 @@ export interface DummyRun extends FightRecord { …; seriesKind?: "skills" }
 **Tasks**
 - [x] **T2.1** `SkillTotal.per_second` filled in `apply` + test — files: `src-tauri/meter/src/dummy_run.rs`
 - [x] **T2.2** `skill_series` + `DummyRunLive.skill_series` + tests — files: `src-tauri/meter/src/snapshot.rs`
-- [ ] **T2.3** TS types, `OTHER`, `runFrom` series + `seriesKind` + tests, demo meter sends `skillSeries` (4 labelled demo skills + Other) — files: `src/domain/meter.ts`, `src/domain/dummy.ts`, `dummy.test.ts`, `src/infra/meter.ts`
+- [x] **T2.3** TS types, `OTHER`, `runFrom` series + `seriesKind` + tests, demo meter sends `skillSeries` (4 labelled demo skills + Other) — files: `src/domain/meter.ts`, `src/domain/dummy.ts`, `dummy.test.ts`, `src/infra/meter.ts`
 
 ### F3. Stacked skill chart, live and saved
 **Interfaces**

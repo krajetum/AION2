@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { goalChange, sameGoal, parseAmount, groupsOf, nextArm, nextName, packRuns, parseClock, runFrom, startGroup, summary, takeRun, unpackRuns, type DummyRun, type RunMeta } from "./dummy.ts";
+import { OTHER, goalChange, sameGoal, parseAmount, groupsOf, nextArm, nextName, packRuns, parseClock, runFrom, startGroup, summary, takeRun, unpackRuns, type DummyRun, type RunMeta } from "./dummy.ts";
 import type { DummyRunLive } from "./meter.ts";
 
 const Q = { direct: 10, back: 1, front: 9, perfect: 3, double: 2, multi: 4, multiHits: 8 };
@@ -123,4 +123,20 @@ test("goalChange: same goal, running, no plan or invalid goal → null", () => {
   assert.equal(goalChange(PLAN, { kind: "time", limitMs: 60_000 }, "running"), null);
   assert.equal(goalChange(null, { kind: "time", limitMs: 60_000 }, "armed"), null);
   assert.equal(goalChange(PLAN, null, "armed"), null);
+});
+
+test("runFrom keeps skill series and seriesKind", () => {
+  const r = runFrom(live({ skillSeries: [{ name: "Slash", values: [8, 15] }, { name: OTHER, values: [2, 5] }] }), META);
+  assert.deepEqual(r.series, { Slash: [8, 15], Other: [2, 5] });
+  assert.equal(r.seriesKind, "skills");
+  assert.deepEqual(Object.keys(unpackRuns(JSON.parse(JSON.stringify(packRuns([r]))))[0].series ?? {}), ["Slash", "Other"]);
+  assert.equal(unpackRuns(JSON.parse(JSON.stringify(packRuns([r]))))[0].seriesKind, "skills");
+});
+
+test("runFrom without skillSeries keeps the total line", () => {
+  for (const skillSeries of [undefined, []]) {
+    const r = runFrom(live({ skillSeries }), META);
+    assert.deepEqual(r.series, { Kiizune: [10, 20, 30] });
+    assert.equal(r.seriesKind, undefined);
+  }
 });

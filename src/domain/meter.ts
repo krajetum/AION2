@@ -277,6 +277,7 @@ export interface DummyRunLive {
   startMs: number; elapsedMs: number; // the run's first hit (capture clock) and its length so far / in all
   damage: number; hits: number; crit: number; q: HitCounts;
   skills: SkillRow[]; perSecond: number[];
+  skillSeries?: { name: string; values: number[] }[]; // the chart's top 8 skills per second + "Other" (snapshot.rs skill_series); older meters: none
   target: string; // the dummy's name when the fight shown is on one
   buffs: BuffUp[]; // over the DPS fight on the dummy: approximate
 }

@@ -14,7 +14,11 @@ export interface DummyRun extends FightRecord {
   limitMs: number | null; // a Time run's limit (null = none)
   damageGoal: number | null; // a Damage run's goal
   notes: string;
+  seriesKind?: "skills"; // `series` = skill name → seconds (the stacked chart); absent = older runs: one line, your total
 }
+
+/** The chart's band for the skills past the top 8 (the meter's `snapshot.rs` OTHER). */
+export const OTHER = "Other";
 
 /** What the app knows about a run besides the meter's numbers. */
 export interface RunMeta {
@@ -67,7 +71,9 @@ export function runFrom(live: DummyRunLive, meta: RunMeta): DummyRun {
   return {
     id: String(live.id), endMs: live.startMs + live.elapsedMs, battleTimeMs: ms, boss: live.target || "Training dummy",
     maxHp: 0, killed: false, mapId: meta.mapId, char: meta.char, gearScore: meta.gearScore, combatPower: meta.combatPower,
-    rows: [me], timeline: live.perSecond, series: { [meta.char || "You"]: live.perSecond },
+    rows: [me], timeline: live.perSecond,
+    ...(live.skillSeries?.length ? { series: Object.fromEntries(live.skillSeries.map((s) => [s.name, s.values])), seriesKind: "skills" as const }
+      : { series: { [meta.char || "You"]: live.perSecond } }),
     name: meta.name, group: meta.group, goal: meta.goal.kind,
     limitMs: meta.goal.kind === "time" ? meta.goal.limitMs : null, damageGoal: meta.goal.kind === "damage" ? meta.goal.damage : null, notes: "",
   };
