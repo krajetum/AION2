@@ -32,7 +32,7 @@ export function save(): Promise<void> {
       again = false;
       clearTimeout(soon); // this save takes what was waiting
       soon = undefined;
-      await dataText().then(saveData).catch((e) => console.error("Save failed", e));
+      await dataText().then(saveData).catch((e) => { console.error("Save failed", e); saveSoon(); }); // tried again
     } while (again);
     saving = null;
   })();

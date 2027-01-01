@@ -4,7 +4,9 @@
 class Part {
   #get: () => unknown;
   constructor(get: () => unknown) { this.#get = get; }
-  json = $derived.by(() => JSON.stringify(this.#get()) as string | undefined);
+  /** In a new object each time: Svelte reads a $derived whose value came out equal (a list downloaded again, the same)
+   *  anew at every save after. */
+  made = $derived.by(() => ({ json: JSON.stringify(this.#get()) as string | undefined }));
 }
 
 /**
@@ -22,7 +24,7 @@ export function textOf(data: () => object, deep: string[] = []): () => Promise<s
       else {
         let part = parts.get(at);
         if (!part) parts.set(at, (part = new Part(value)));
-        text = part.json;
+        text = part.made.json;
       }
       if (text !== undefined) out.push(`${JSON.stringify(key)}:${text}`);
     }

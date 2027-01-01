@@ -9,6 +9,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use serde::Deserialize;
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager};
 
@@ -83,7 +84,7 @@ pub fn file_load(app: AppHandle, name: String) -> Result<Option<String>, String>
 fn bytes_of(body: &InvokeBody) -> Result<Vec<u8>, String> {
     match body {
         InvokeBody::Raw(b) => Ok(b.clone()),
-        InvokeBody::Json(v) => serde_json::from_value(v.clone()).map_err(|e| e.to_string()),
+        InvokeBody::Json(v) => Vec::<u8>::deserialize(v).map_err(|e| e.to_string()),
     }
 }
 

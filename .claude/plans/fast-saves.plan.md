@@ -1,6 +1,6 @@
 # Saves that don't freeze the page
 
-Status: building · Type: bug · Planned: 2027-01-01
+Status: built · Type: bug · Planned: 2027-01-01
 
 ## Problem
 Each save of `data.json` blocked the main window long enough to drop frames, about once a second in a fight; the DPS Log's

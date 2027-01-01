@@ -20,11 +20,17 @@ export async function loadFights(): Promise<FightRecord[]> {
   }
   if (!Array.isArray(raw)) return [];
   const fights: FightRecord[] = format === FIGHTS_FORMAT ? raw.map(unpackFight) : raw;
-  fights.forEach(savedText); // ~0.1 s now, before the page shows, instead of after the first boss
+  // ~0.1 s now, before the page shows, instead of after the first boss. A bad record must not look like an empty log.
+  try { fights.forEach(savedText); } catch (e) { console.warn("DPS Log: a fight can't be saved", e); }
   return fights;
 }
 
-export async function saveFights(fights: FightRecord[]) {
+let writing: Promise<void> = Promise.resolve();
+/** Done once the last `saveFights` is, whether it worked or not (Quit, an update). */
+export const fightsSaved = () => writing.catch(() => {});
+export const saveFights = (fights: FightRecord[]) => (writing = write(fights));
+
+async function write(fights: FightRecord[]) {
   const text = `{"fights":[${fights.map(savedText).join(",")}],"format":${FIGHTS_FORMAT}}`;
   if (!isTauri()) return localStorage.setItem(LS_KEY, text);
   await saveFile("fights.json", text);

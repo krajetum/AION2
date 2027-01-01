@@ -23,7 +23,7 @@ import { BUNDLED_DROPS, takeBundledDrops } from "./domain/map.ts";
 import petDropsUrl from "./assets/pet-drops.json?url";
 import { toast } from "./infra/notifier.ts";
 import { loadData } from "./infra/storage.ts";
-import { loadFights, saveFights } from "./infra/fights.ts";
+import { fightsSaved, loadFights, saveFights } from "./infra/fights.ts";
 import { findUpdate, getAutostart, installUpdate, isDesktop, mcpServer, onTrayMute, onTrayQuit, openLinksInBrowser } from "./infra/system.ts";
 import { act, celebrate, cue, refreshCodes, refreshDrops, refreshGathers, refreshGuild, refreshNews, refreshSouls, remindCodes, save, saveSoon } from "./ui/actions.ts";
 import App from "./ui/App.svelte";
@@ -60,6 +60,9 @@ const alert: Toast = (s, title, body, sound) => {
   toast(s, title, body, sound);
 };
 
+/** Before the app closes (Quit, an update): what still waits, and a fight being written. */
+const lastSave = async () => { await save(); await fightsSaved(); };
+
 let picksFor: string | null = null; // the character whose skill picks the overlay got last
 
 async function main() {
@@ -75,6 +78,7 @@ async function main() {
   ui.data = data;
   ui.fights = await loadFights().catch((e) => { console.warn("DPS Log not loaded", e); return []; });
   await save();
+  if (isDesktop()) await onTrayQuit(lastSave);
   app.textContent = "";
   mount(App, { target: app });
 
@@ -179,7 +183,6 @@ async function main() {
     });
   });
   if (isDesktop()) await onTrayMute(() => act(() => muteForAnHour(ui.data, Date.now())));
-  if (isDesktop()) await onTrayQuit(save);
 
   crashReports(data.settings.crashReports).catch((e) => console.warn("Crash reports not started", e));
   mcpServer(data.settings.mcpServer).catch((e) => console.warn("MCP server not started", e));
@@ -307,10 +310,10 @@ async function checkUpdate(atStart = false) {
   try {
     const update = await findUpdate(ui.data.settings.betaUpdates);
     if (!update || update.version === ui.update?.version) return;
-    ui.update = { version: update.version, install: () => installUpdate(update, save) };
+    ui.update = { version: update.version, install: () => installUpdate(update, lastSave) };
     if (atStart && ui.data.settings.autoUpdate) {
       ui.updating = `Updating to ${update.version}…`;
-      await installUpdate(update, save).catch((e) => { ui.updating = `Update failed: ${e}`; });
+      await installUpdate(update, lastSave).catch((e) => { ui.updating = `Update failed: ${e}`; });
     }
   } catch (e) { console.warn("Update check failed", e); }
 }

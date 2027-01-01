@@ -50,3 +50,14 @@ test("textOf: a part that didn't change is not read again", async () => {
   assert.equal(await text(), '{"a":2,"big":["big"]}');
   assert.equal(reads, 1);
 });
+
+test("textOf: a part replaced by an equal one is read once more, not at every save after", async () => {
+  let reads = 0;
+  const big = () => [{ toJSON: () => { reads++; return "big"; } }];
+  const data = proxy({ a: 1, big: big() } as any);
+  const text = textOf(() => data);
+  await text();
+  data.big = big(); // the Worker's list downloaded again, the same
+  for (data.a = 2; data.a < 5; data.a++) await text();
+  assert.equal(reads, 2);
+});
