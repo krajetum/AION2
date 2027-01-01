@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeShare, activeText, advancedStats, clock, combatText, cpText, headText, hpLine, odyleText, hpText, fileSize, hpLeft, odyleFor, short, viewRows, type Fight, type MeterUpdate, type PlayerRow } from "./meter.ts";
+import { hitRates, pctText, sumCounts, activeShare, activeText, advancedStats, clock, combatText, cpText, headText, hpLine, odyleText, hpText, fileSize, hpLeft, odyleFor, short, viewRows, type Fight, type MeterUpdate, type PlayerRow } from "./meter.ts";
 
 test("Odyle energy only for the character it belongs to", () => {
   const u = { odyle: { basic: 30, charged: 840, owner: "Naicha" } } as MeterUpdate;
@@ -120,4 +120,19 @@ test("headText: status while not connected", () => {
   assert.equal(headText(u("connected", true)), "In combat");
   assert.equal(headText(u("connected")), "Out of combat");
   assert.equal(headText(undefined), "Out of combat");
+});
+
+test("hitRates over direct hits", () => {
+  const r = hitRates({ direct: 20, back: 5, front: 15, perfect: 4, double: 2, multi: 10, multiHits: 30 })!;
+  assert.deepEqual(r, { back: 0.25, front: 0.75, perfect: 0.2, double: 0.1, multi: 0.5 });
+  assert.equal(pctText(r.back), "25%");
+  assert.equal(pctText(null), "—");
+  assert.deepEqual(sumCounts([{ direct: 1, back: 1, front: 0, perfect: 0, double: 0, multi: 0, multiHits: 0 }, undefined,
+    { direct: 3, back: 0, front: 3, perfect: 1, double: 1, multi: 1, multiHits: 2 }]), { direct: 4, back: 1, front: 3, perfect: 1, double: 1, multi: 1, multiHits: 2 });
+  assert.equal(sumCounts([undefined]), undefined);
+});
+
+test("hitRates null without direct hits", () => {
+  assert.equal(hitRates(undefined), null);
+  assert.equal(hitRates({ direct: 0, back: 0, front: 0, perfect: 0, double: 0, multi: 0, multiHits: 0 }), null);
 });

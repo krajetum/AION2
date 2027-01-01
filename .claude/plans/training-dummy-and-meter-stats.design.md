@@ -174,7 +174,7 @@ export const pctText = (x: number | null | undefined) => string; // "31%" / "—
 **Tasks**
 - [x] **T3.1** Rust `HitCounts` on skills and rows, `Target.is_dummy`, the detailed block on dummies — files: `snapshot.rs`, `engine.rs` — proves: cargo "snapshot forwards hit-quality counts", "dummy target counts as detailed"
 - [x] **T3.2** `Who` mode + `keep_me` + `meter_who` command (kept in `MeterState`, applied on start) — files: `engine.rs`, `snapshot.rs`, `src-tauri/src/meter.rs`, `lib.rs` — proves: cargo "keep_me keeps only your row at 100%"; `cargo build`; the overlay following the filter checked with `debug.mjs`
-- [ ] **T3.3** TS types, `hitRates`, `sumCounts`, `pctText` — files: `src/domain/meter.ts`, `meter.test.ts` — proves: the two hitRates tests
+- [x] **T3.3** TS types, `hitRates`, `sumCounts`, `pctText` — files: `src/domain/meter.ts`, `meter.test.ts` — proves: the two hitRates tests
 - [ ] **T3.4** `q` survives pack/unpack (format unchanged) — files: `src/domain/fights.test.ts` (code only if a test fails) — proves: "pack/unpack keeps q", "a record without q still loads"
 - [ ] **T3.5** `settings.meterWho` + `meterWho` in infra (demo) + sent at start — files: `domain/types.ts`, `save-file.ts`, `save-file.test.ts`, `infra/meter.ts`, `main.ts` — proves: "normalize fills meterWho"
 - [ ] **T3.6** UI: three-way toggle on the DPS page; columns Perfect / Double / Multi-hit / Back / Front in the DPS page's player row and skills table and in `PlayerDetail` (DPS Log, Static pulls) — files: `ui/pages/Dps.svelte`, `ui/parts/PlayerDetail.svelte`, `ui/parts/PlayerStats.svelte`, demo data in `infra/meter.ts` — proves: browser-pane check on the demo fight
