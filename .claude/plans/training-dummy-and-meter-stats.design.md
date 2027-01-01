@@ -95,7 +95,7 @@ sequenceDiagram
 - No ↑/↓ buttons; order still in presets → a browser-pane check (presets untouched in code).
 
 **Tasks**
-- [ ] **T1.1** `moveTo` in `domain/order.ts`, `moveFavorite` delegates to it — files: `src/domain/order.ts`, `order.test.ts`, `bosses.ts` — proves: "moveTo moves an item to any index", bosses tests
+- [x] **T1.1** `moveTo` in `domain/order.ts`, `moveFavorite` delegates to it — files: `src/domain/order.ts`, `order.test.ts`, `bosses.ts` — proves: "moveTo moves an item to any index", bosses tests
 - [ ] **T1.2** Grip + drop line in Priorities, arrows removed — files: `src/ui/parts/EffectList.svelte` — proves: browser-pane drag on `#daevanion`
 - [ ] **T1.3** Esc / drop outside cancel — files: same — proves: browser-pane check
 
