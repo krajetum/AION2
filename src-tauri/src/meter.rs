@@ -94,6 +94,8 @@ struct Auto {
     opacity: u8,
     /// 0 = never reset or hide.
     idle: Duration,
+    /// The DPS page's filter ("all" | "party" | "me", `meter_who`): kept here so a choice sent before the engine exists applies at start.
+    who: String,
     last_active: Instant,
     /// Sum of damage, healing and damage taken at the last update: it grows while the fight goes on.
     last_total: f64,
@@ -173,6 +175,7 @@ impl Default for MeterState {
                 front: true,
                 opacity: 90,
                 idle: Duration::from_secs(DEFAULT_IDLE_SECS as u64),
+                who: "all".into(),
                 last_active: Instant::now(),
                 last_total: 0.0,
                 edit: false,
@@ -296,6 +299,9 @@ fn start(app: AppHandle) -> Update {
         }
         let e = Engine::start();
         *state.engine.lock().expect("meter state poisoned") = Some(e.clone());
+        // After storing the engine: a `meter_who` landing meanwhile reaches it, one before is read here.
+        let who = state.auto.lock().map(|a| a.who.clone()).unwrap_or_default();
+        e.set_who(&who);
         e
     };
     let first = e.update();
@@ -398,10 +404,49 @@ pub fn meter_target_mode(app: AppHandle, mode: String) {
     }
 }
 
+/// Arms a Training Dummy run (`id` = the app's run id): goal "damage" with `damage`, else a time run with `limit_ms` (none = no limit).
 #[tauri::command]
-pub fn meter_party_only(app: AppHandle, on: bool) {
+pub fn dummy_arm(id: i64, goal: String, limit_ms: Option<i64>, damage: Option<i64>) {
+    use aion2_meter::dummy_run::Arm;
+    let goal = dummy_goal(&goal, limit_ms, damage);
+    // The run is the meter crate's global: it works before the engine exists (it is fed once the capture runs).
+    aion2_meter::dummy_run::arm(Arm { goal, id });
+}
+
+fn dummy_goal(goal: &str, limit_ms: Option<i64>, damage: Option<i64>) -> aion2_meter::dummy_run::Goal {
+    use aion2_meter::dummy_run::Goal;
+    match (goal, damage) {
+        ("damage", Some(d)) if d > 0 => Goal::Damage(d),
+        _ => Goal::Time(limit_ms.filter(|&l| l > 0)),
+    }
+}
+
+/// The armed run `id`'s goal changed on the page: true when taken (false once it runs: the page keeps the run's goal).
+#[tauri::command]
+pub fn dummy_set_goal(id: i64, goal: String, limit_ms: Option<i64>, damage: Option<i64>) -> bool {
+    aion2_meter::dummy_run::set_goal(id, dummy_goal(&goal, limit_ms, damage))
+}
+
+/// Ends the running Training Dummy run now (kept).
+#[tauri::command]
+pub fn dummy_stop() {
+    aion2_meter::dummy_run::stop(aion2_meter::clock::now_ms());
+}
+
+/// Drops the Training Dummy run, armed or going.
+#[tauri::command]
+pub fn dummy_cancel() {
+    aion2_meter::dummy_run::cancel();
+}
+
+/// Whose rows the meter sends: "all" | "party" | "me". Works before the engine starts: kept and applied at launch.
+#[tauri::command]
+pub fn meter_who(app: AppHandle, who: String) {
+    if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
+        a.who = who.clone();
+    }
     if let Some(e) = engine(&app) {
-        e.set_party_only(on);
+        e.set_who(&who);
     }
 }
 
@@ -1075,6 +1120,7 @@ mod tests {
             front: true,
             opacity: 90,
             idle: Duration::from_secs(idle),
+            who: "all".into(),
             last_active: Instant::now(),
             last_total: 0.0,
             edit: false,

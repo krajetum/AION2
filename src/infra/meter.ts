@@ -6,7 +6,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { SoulPop } from "../domain/soul-pop.ts";
 import { buffKey, type BuffTimer, type Cooldown, type SeenPick } from "../domain/skill-tracker.ts";
 import { listen } from "@tauri-apps/api/event";
-import type { ArenaMatch, BossTimer, Kill, MeterUpdate, MeterView, PlayerRow, RecorderStatus } from "../domain/meter.ts";
+import type { ArenaMatch, BossTimer, DummyRunLive, Kill, MeterUpdate, MeterView, MeterWho, PlayerRow, RecorderStatus } from "../domain/meter.ts";
 
 let started = false;
 let last: MeterUpdate | undefined;
@@ -37,8 +37,15 @@ export const meterReset = () => call("meter_reset");
 export const meterPause = (paused: boolean) => call("meter_pause", { paused });
 export const meterTargetMode = (mode: string) => call("meter_target_mode", { mode });
 export const meterReconnect = () => call("meter_reconnect");
-/** Only you and your party, or everyone who hit the target. */
-export const meterPartyOnly = (on: boolean) => call("meter_party_only", { on });
+/** The DPS page's filter, echoed in every update for the overlay (`keepWho`; the meter keeps it until its engine starts). */
+export const meterWho = (who: MeterWho) => call("meter_who", { who });
+/** Training Dummy runs (the meter's dummy_run.rs; the browser demo scripts one). */
+export const dummyArm = (id: number, goal: "time" | "damage", limitMs: number | null, damage: number | null) => call("dummy_arm", { id, goal, limitMs, damage });
+/** The armed run's new goal (the meter ignores it once the run started). */
+export const dummySetGoal = (id: number, goal: "time" | "damage", limitMs: number | null, damage: number | null): Promise<boolean> =>
+  isTauri() ? invoke<boolean>("dummy_set_goal", { id, goal, limitMs, damage }) : Promise.resolve(demoSetGoal(id, goal, limitMs, damage));
+export const dummyStop = () => call("dummy_stop");
+export const dummyCancel = () => call("dummy_cancel");
 /** What the rows are ranked by: damage, healing or damage taken. */
 export const meterView = (view: string) => call("meter_view", { view });
 /** The rows whose skill breakdown is open: only they get per-skill details. */
@@ -182,7 +189,7 @@ export const recorderStop = () => rec("recorder_stop");
 export const recorderStatus = () => rec("recorder_status");
 
 // ---------- demo (browser preview only) ----------
-let demo = { start: Date.now(), paused: false, partyOnly: false, view: "damage" as MeterView, mode: "bossTargets", dmg: [0, 0, 0, 0, 0] };
+let demo = { start: Date.now(), paused: false, who: "all" as MeterWho, view: "damage" as MeterView, mode: "bossTargets", dmg: [0, 0, 0, 0, 0] };
 const DEMO_PARTY = [
   { name: "You", job: "Gladiator", rate: 21_000 },
   { name: "Partymate A", job: "Sorcerer", rate: 26_000 },
@@ -264,15 +271,48 @@ function demoBuffs(now: number): BuffTimer[] {
   return out;
 }
 
+/** Demo hit quality: fixed shares of `direct` per player (and skill), so the columns show something. */
+function demoQ(direct: number, i: number) {
+  const f = (p: number) => Math.round(direct * p);
+  return { direct, back: f([0.08, 0.3, 0, 0.12, 0.2][i % 5]), front: f([0.92, 0.7, 1, 0.88, 0.8][i % 5]), perfect: f([0.25, 0.18, 0.31, 0.1, 0.22][i % 5]),
+    double: f([0.31, 0.12, 0.2, 0.05, 0.15][i % 5]), multi: f([0.32, 0.4, 0.28, 0, 0.35][i % 5]), multiHits: f([0.6, 0.9, 0.5, 0, 0.7][i % 5]) };
+}
+
+/** The browser demo's Training Dummy run: the first hit 1 s after arming, then 90K damage a second, cut like the meter's. */
+let demoRun: { id: number; armedAt: number; limitMs: number | null; damage: number | null; end: number | null; stopped: boolean } | null = null;
+function demoDummy(now: number): DummyRunLive | undefined {
+  const r = demoRun;
+  if (!r) return undefined;
+  const start = r.armedAt + 1_000, RATE = 90_000;
+  const base = { id: r.id, startMs: start, hits: 0, crit: 0, q: demoQ(0, 0), skills: [], perSecond: [], target: "Training Scarecrow (demo)", buffs: [] };
+  if (now < start) return { ...base, state: "armed", elapsedMs: 0, damage: 0 };
+  let elapsed = (r.end ?? now) - start, state: DummyRunLive["state"] = r.end != null ? (r.stopped ? "stopped" : "done") : "running";
+  if (r.end == null && r.limitMs != null && elapsed >= r.limitMs) { elapsed = r.limitMs; r.end = start + elapsed; state = "done"; }
+  if (r.end == null && r.damage != null && elapsed / 1000 * RATE >= r.damage) { elapsed = Math.ceil(r.damage / RATE * 1000); r.end = start + elapsed; state = "done"; }
+  const damage = Math.round(elapsed / 1000 * RATE), hits = Math.round(elapsed / 400), q = demoQ(hits, 0);
+  const perSecond = Array.from({ length: Math.ceil(elapsed / 1000) }, (_, i) => Math.round(RATE * (0.8 + 0.4 * Math.abs(Math.sin(i / 4)))));
+  const skills = DEMO_SPLIT.map((share, k) => ({ name: `Demo skill ${k + 1}`, damage: Math.round(damage * share), hits: Math.round(hits * share), casts: k === 3 ? 0 : Math.round(hits * share / 2),
+    critRate: 0.3 - k * 0.05, share, dot: k === 3, icon: null, ...(k === 3 ? {} : { q: demoQ(Math.round(hits * share), k) }) }));
+  // Each demo skill's seconds (their shares move a little over time), adding up to perSecond as the meter's do.
+  const parts = perSecond.map((v, i) => {
+    const w = DEMO_SPLIT.map((x, j) => x * (1 + 0.5 * Math.sin(i / 3 + j))), sum = w.reduce((p, y) => p + y, 0);
+    const p = w.slice(0, -1).map((x) => Math.round(v * x / sum));
+    return [...p, v - p.reduce((a, x) => a + x, 0)]; // the last takes the rounding: each second adds up
+  });
+  const skillSeries = DEMO_SPLIT.map((_, k) => ({ name: `Demo skill ${k + 1}`, values: parts.map((p) => p[k]) }));
+  return { ...base, state, elapsedMs: elapsed, damage, hits, crit: Math.round(q.direct * 0.42), q, skills, perSecond, skillSeries };
+}
+
 function demoUpdate(): MeterUpdate {
   const t = Date.now() - demo.start;
   if (!demo.paused) demo.dmg = DEMO_PARTY.map((p, i) => Math.round(p.rate * t / 1000 * (0.9 + 0.2 * Math.abs(Math.sin(t / 3000 + i)))));
-  const shown = DEMO_PARTY.map((p, i) => ({ p, i })).filter(({ i }) => !demo.partyOnly || i < 4);
+  const shown = DEMO_PARTY.map((p, i) => ({ p, i })); // every row: the filter is the UI's (domain/meter.ts keepWho), as with the real meter
   const total = shown.reduce((a, { i }) => a + demo.dmg[i], 0) || 1;
   const rows: PlayerRow[] = shown.map(({ p, i }) => ({
     id: i === 4 ? 16546 : i + 1, name: p.name, job: p.job, damage: demo.dmg[i], dps: demo.dmg[i] / Math.max(1, t / 1000),
     share: demo.dmg[i] / total * 100, hps: i === 3 ? 5_200 : 0, heal: i === 3 ? 5.2 * t : 0, combatPower: i < 4 ? [265_800, 231_400, 198_000, 176_500][i] : 0, gearScore: 0, // the game sends CP for you and your party only
     isYou: i === 0, inParty: i < 4, isOthers: false, damageTaken: Math.round([3, 0.5, 0.8, 0.6, 1][i] * t), hitsTaken: Math.round(t / 2000),
+    q: demoQ(Math.round(t / 350), i),
     deaths: i === 2 && t > 40_000 ? 1 : 0, deathTimes: i === 2 && t > 40_000 ? [38_500] : [], reviveTimes: i === 2 && t > 40_000 ? [47_200] : [], hits: Math.round(t / 350), critRate: [0.42, 0.31, 0.55, 0.12, 0.38][i], activeMs: Math.round(t * [0.92, 0.81, 0.74, 0.55, 0.88][i]),
     buffs: [
       { id: 22101071, name: "Critical Hit Scroll", upMs: t, own: true, kind: "scroll" as const, icon: null },
@@ -284,12 +324,12 @@ function demoUpdate(): MeterUpdate {
       { name: "Demo regen", damage: Math.round(1.6 * t), hits: Math.round(t / 1000), critRate: 0, share: 0.3, dot: true, icon: null }] : [],
     skills: DEMO_SPLIT.map((share, k) => ({
       name: `Demo skill ${k + 1}`, damage: Math.round(demo.dmg[i] * share), hits: Math.round(t / 900 / (k + 1)), casts: k === 3 ? 0 : Math.round(t / 2700 / (k + 1)),
-      critRate: 0.3 - k * 0.05, share, dot: k === 3, icon: null,
+      critRate: 0.3 - k * 0.05, share, dot: k === 3, icon: null, ...(k === 3 ? {} : { q: demoQ(Math.round(t / 900 / (k + 1)), i + k) }),
     })),
   })).sort((a, b) => b.damage - a.damage);
   return {
     status: "connected", message: "Demo fight (browser preview, not real data)", port: null, device: null, pingMs: 42,
-    paused: demo.paused, partyOnly: demo.partyOnly, view: demo.view, demo: true, cooldowns: demoCooldowns(Date.now()), buffTimers: demoBuffs(Date.now()),
+    paused: demo.paused, partyOnly: demo.who === "party", who: demo.who, view: demo.view, demo: true, cooldowns: demoCooldowns(Date.now()), buffTimers: demoBuffs(Date.now()),
     bosses: DEMO_BOSSES, odyle: { basic: 30, charged: 840, owner: "Demo Alt" }, fighting: !demo.paused,
     // The amounts after the shop of 2026-10-27 12:47.
     wallet: { owner: "Demo Alt", values: { "930100031": 5_061_092, "930100001": 0, "930100003": 225_824, "930100017": 35_085, "930100011": 235, "930100019": 10_620 }, atMs: DEMO_SEEN - 5 * 60_000,
@@ -298,6 +338,7 @@ function demoUpdate(): MeterUpdate {
     // The battlefield first, then the arena match: the log keeps both.
     arena: t < 3000 ? DEMO_BATTLEFIELD : DEMO_MATCH,
     kills: DEMO_KILLS,
+    dummyRun: demoDummy(Date.now()),
     // Near Safe Haven, walking slowly; as if read 2 s ago.
     position: { x: -82550 + 40 * Math.sin(t / 20_000) * 100, y: -130802 - (t / 1000) * 30, z: 34431, mapId: 1110, atMs: Date.now() - 2000 },
     // A demo cube 40 m north-east of the demo position: in view for 15 s, then opened (by you, then by
@@ -336,10 +377,22 @@ function startDemo() {
   setInterval(() => emit(demoUpdate()), 500);
 }
 
+/** The demo's `dummy_set_goal`: armed only (before its first hit, 1 s after arming), as the meter. */
+function demoSetGoal(id: number, goal: "time" | "damage", limitMs: number | null, damage: number | null): boolean {
+  if (!demoRun || demoRun.id !== id || Date.now() >= demoRun.armedAt + 1_000) return false;
+  demoRun.limitMs = goal === "damage" ? null : limitMs;
+  demoRun.damage = goal === "damage" ? damage : null;
+  return true;
+}
+
 async function demoCall(cmd: string, args?: Record<string, unknown>) {
   if (cmd === "meter_reset") demo = { ...demo, start: Date.now(), dmg: [0, 0, 0, 0, 0] };
-  if (cmd === "meter_party_only") demo.partyOnly = !!args?.on;
+  if (cmd === "meter_who") { const w = String(args?.who); demo.who = w === "party" || w === "me" ? w : "all"; }
   if (cmd === "meter_view") demo.view = args?.view as MeterView;
+  if (cmd === "dummy_arm") demoRun = { id: Number(args?.id), armedAt: Date.now(), limitMs: args?.goal === "damage" ? null : (args?.limitMs as number | null) ?? null,
+    damage: args?.goal === "damage" ? Number(args?.damage) : null, end: null, stopped: false };
+  if (cmd === "dummy_stop" && demoRun) { if (Date.now() < demoRun.armedAt + 1_000) demoRun = null; else if (demoRun.end == null) { demoRun.end = Date.now(); demoRun.stopped = true; } }
+  if (cmd === "dummy_cancel") demoRun = null;
   if (cmd === "meter_pause") demo.paused = !!args?.paused;
   if (cmd === "meter_target_mode") demo.mode = String(args?.mode);
   emit(demoUpdate());

@@ -1,4 +1,4 @@
-//! The app's own files in the app data folder (data.json = the save, fights.json = the DPS Log), saved so that an app
+//! The app's own files in the app data folder (data.json = the save, fights.json = the DPS Log, dummy-runs.json = the Training Dummy runs), saved so that an app
 //! closed mid-save never loses them. tauri-plugin-store wrote them with `fs::write` (the file emptied, then written: a
 //! kill in between left it empty) and took an unreadable file as no file, so the next save wrote the defaults over it:
 //! the player lost his settings and his static after an update closed the app (2026-11-30). Same file shapes as before
@@ -14,7 +14,7 @@ use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager};
 
 /// The only files these commands touch.
-const FILES: [&str; 2] = ["data.json", "fights.json"];
+const FILES: [&str; 3] = ["data.json", "fights.json", "dummy-runs.json"];
 
 fn checked(name: &str) -> Result<&str, String> {
     FILES.iter().find(|f| **f == name).copied().ok_or_else(|| format!("not an app file: {name}"))
@@ -159,6 +159,7 @@ mod tests {
     fn only_the_app_files() {
         assert!(checked("data.json").is_ok());
         assert!(checked("fights.json").is_ok());
+        assert!(checked("dummy-runs.json").is_ok(), "checked allows dummy-runs.json");
         assert!(checked("../x.json").is_err());
         assert!(checked("settings.json").is_err());
     }

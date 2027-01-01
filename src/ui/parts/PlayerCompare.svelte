@@ -17,9 +17,11 @@
   import ChartColumn from "@lucide/svelte/icons/chart-column";
   import Gauge from "@lucide/svelte/icons/gauge";
   import Brain from "@lucide/svelte/icons/brain";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import Check from "@lucide/svelte/icons/check";
   import type { Piece } from "../../domain/armory.ts";
-  import { bisLines, bisSlot, checkBis, slotLabel } from "../../domain/bis.ts";
-  import { boardRows, diffRows, diffText, gearRows, pieceLevel, pieceText, profileRows, skillRows, slotPairs, statRows, type DiffRow } from "../../domain/compare.ts";
+  import { bisLines, bisSlot, checkBis, idealNames, isIdeal, slotLabel } from "../../domain/bis.ts";
+  import { boardRows, diffRows, diffText, gearRows, pieceLevel, pieceLines, pieceText, profileRows, skillRows, slotPairs, statRows, type DiffRow, type LinePair } from "../../domain/compare.ts";
   import { genusTotal, shownPreset, statName, isPct, type GenusRead } from "../../domain/genus.ts";
   import { classIcon } from "../classes.ts";
   import { slotIcon, statIcon } from "../icons.ts";
@@ -46,6 +48,12 @@
   };
   const val = (v: number | null, pct: boolean) => (v == null ? "—" : pct ? `${Math.round(v * 100) / 100}%` : v.toLocaleString("en-US"));
   const tone = (d: number) => (d > 0 ? "text-[var(--ok-ink)]" : d < 0 ? "text-[var(--negative)]" : "text-muted-foreground");
+  // A slot row opens on both pieces' lines (one open at a time).
+  let openSlot = $state<string | null>(null);
+  const idealOf = (s: CharacterSheet, p: Piece | null) => { const slot = p && bisSlot(p.slotName); return idealNames(slot ? bisLines(BIS.classes, ui.data.bis, s.className, slot) : null); };
+  /** What a side shows instead of its lines: "—" empty slot, "Reading…", "Not read"; null = its lines are there. */
+  const sideState = (s: CharacterSheet, p: Piece | null) => (!p ? "—" : s.details[p.slot] === undefined ? (s.errors[p.slot] ? "Not read" : "Reading…") : s.details[p.slot] === null ? "Not read" : null);
+  const KIND: Record<LinePair["kind"], string> = { main: "Main stats", sub: "Bonus lines", stone: "Manastones", skill: "Skills" };
   const reading = (s: CharacterSheet) => (s.reading ? ` · reading ${s.reading.read} / ${s.reading.total}` : "");
 </script>
 
@@ -73,6 +81,28 @@
   {:else}<span class="text-muted-foreground">—</span>{/if}
 {/snippet}
 
+{#snippet lineVal(l: LinePair, side: "a" | "b", names: Set<string>)}{@const v = l[side]}
+  {#if v == null}<span class="text-muted-foreground">—</span>
+  {:else}<span class={["inline-flex items-center justify-end gap-1 tabular-nums", l.better === side && "text-[var(--ok-ink)]", l.better && l.better !== side && "text-muted-foreground"]}>
+    {#if l.added?.[side]}<span class="rounded-sm bg-muted px-1 text-[10px] text-muted-foreground" title="Philosopher's Stone line">P</span>{/if}
+    {#if (l.kind === "sub" || l.kind === "skill") && isIdeal(names, l.name)}<Check class="size-3 text-[var(--star)]" aria-label="ideal line" />{/if}{v}</span>{/if}
+{/snippet}
+
+{#snippet slotLines(a: Piece | null, b: Piece | null)}
+  {@const sa = sideState(L, a)}{@const sb = sideState(R!, b)}
+  {@const list = pieceLines(sa ? null : (L.details[a!.slot] ?? null), sb ? null : (R!.details[b!.slot] ?? null))}
+  {@const na = idealOf(L, a)}{@const nb = idealOf(R!, b)}
+  <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-6 gap-y-0.5 text-sm">
+    {#if sa || sb}<span></span><span class="text-right text-xs text-muted-foreground">{sa ?? ""}</span><span class="text-right text-xs text-muted-foreground">{sb ?? ""}</span>{/if}
+    {#each list as l, i (i)}{@const I = statIcon(l.name)}
+      {#if i === 0 || list[i - 1].kind !== l.kind}<span class="col-span-3 mt-1.5 text-xs text-muted-foreground">{KIND[l.kind]}</span>{/if}
+      <span class="inline-flex min-w-0 items-center gap-2 truncate"><I class="size-3.5 shrink-0 text-muted-foreground" />{l.name}</span>
+      {@render lineVal(l, "a", na)}{@render lineVal(l, "b", nb)}
+    {:else}{#if !sa && !sb}<span class="col-span-3 text-muted-foreground">No lines on either piece.</span>{/if}{/each}
+  </div>
+  <p class="hint mb-0 mt-2">Green = the higher value · ✓ an ideal line for the class · P a Philosopher's Stone line.</p>
+{/snippet}
+
 <div class="flex flex-col gap-3">
   <div class="flex flex-wrap items-center gap-2 text-sm font-semibold">
     {@render who(L)}
@@ -91,11 +121,14 @@
       {@render rows(profileRows(L.profile!, R.profile!), (n) => (n === "Combat power" ? Gauge : n === "Item level" ? ChartColumn : UserIcon))}
       {#if L.eq && R.eq}
         <Table.Root>{@render head(`Equipment${reading(L) || reading(R)}`)}
-          <Table.Body>{#each slotPairs(L.eq, R.eq) as s (s.slot)}{@const slot = bisSlot(s.slot)}{@const I = slotIcon(slot)}{@const d = pieceLevel(s.a) - pieceLevel(s.b)}<Table.Row>
-            <Table.Cell class="text-muted-foreground"><span class="inline-flex items-center gap-2"><I class="size-4" />{slot ? slotLabel(slot) : s.slot}</span></Table.Cell>
+          <Table.Body>{#each slotPairs(L.eq, R.eq) as s (s.slot)}{@const slot = bisSlot(s.slot)}{@const I = slotIcon(slot)}{@const d = pieceLevel(s.a) - pieceLevel(s.b)}{@const open = openSlot === s.slot}
+            <Table.Row class="cursor-pointer" onclick={() => (openSlot = open ? null : s.slot)}>
+            <Table.Cell class="text-muted-foreground"><button type="button" data-slot="slot-toggle" aria-expanded={open} class="inline-flex items-center gap-2 text-left hover:text-foreground"
+              onclick={(e) => { e.stopPropagation(); openSlot = open ? null : s.slot; }}><ChevronRight class={["size-3.5 transition-transform", open && "rotate-90"]} /><I class="size-4" />{slot ? slotLabel(slot) : s.slot}</button></Table.Cell>
             <Table.Cell class="max-w-56 whitespace-normal">{@render side(L, s.a)}</Table.Cell>
             <Table.Cell class="max-w-56 whitespace-normal">{@render side(R, s.b)}</Table.Cell>
-            <Table.Cell class="text-right tabular-nums {tone(d)}">{d ? (d > 0 ? `+${d}` : `−${-d}`) : ""}</Table.Cell></Table.Row>{/each}
+            <Table.Cell class="text-right tabular-nums {tone(d)}">{d ? (d > 0 ? `+${d}` : `−${-d}`) : ""}</Table.Cell></Table.Row>
+            {#if open}<Table.Row class="hover:bg-transparent"><Table.Cell colspan={4} class="bg-muted/40 p-3 whitespace-normal">{@render slotLines(s.a, s.b)}</Table.Cell></Table.Row>{/if}{/each}
             <Table.Row><Table.Cell class="text-muted-foreground"><span class="inline-flex items-center gap-2"><PawPrint class="size-4" />Pet</span></Table.Cell>
               {#each [L.eq, R.eq] as e}<Table.Cell>{#if e.pet}{e.pet.name}{e.pet.level != null ? ` · Lv ${e.pet.level}` : ""}{:else}<span class="text-muted-foreground">—</span>{/if}</Table.Cell>{/each}
               <Table.Cell class="text-right tabular-nums {tone((L.eq.pet?.level ?? 0) - (R.eq.pet?.level ?? 0))}">{diffText({ diff: (L.eq.pet?.level ?? 0) - (R.eq.pet?.level ?? 0), pct: false })}</Table.Cell></Table.Row>

@@ -12,21 +12,29 @@
   // replaces its data (setData), cheap enough for the meter's 5 updates a second.
   import uPlot from "uplot";
   import "uplot/dist/uPlot.min.css";
+  import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { clock, short } from "../../../domain/meter.ts";
-  import { smooth } from "../../../domain/timeline.ts";
+  import { runningAverage, smooth, stackSeries } from "../../../domain/timeline.ts";
 
+  // `stacked` (the Training Dummy's skills): the lines drawn as solid bands on top of each other, bottom first, a hidden
+  // one taken out of the stack; the tooltip gives each line's own value and the total. `mode` "average" = each line's
+  // running average (damage so far over seconds so far) instead of the smoothing.
   // With `onrange`, a drag across the plot picks seconds [from, to) (shaded; `range` is the parent's, so it can clear it);
   // a double click hands back null.
-  let { lines, party = false, hp, deaths = [], height = 240, smoothing = 5, label = "Damage per second over the fight", range = null, onrange }: {
-    lines: ChartLine[]; party?: boolean; hp?: number[]; deaths?: ChartDeath[]; height?: number; smoothing?: number; label?: string;
+  let { lines, party = false, hp, deaths = [], height = 240, smoothing = 5, label = "Damage per second over the fight", range = null, onrange, stacked = false, mode = "smooth" }: {
+    lines: ChartLine[]; party?: boolean; stacked?: boolean; mode?: "smooth" | "average"; hp?: number[]; deaths?: ChartDeath[]; height?: number; smoothing?: number; label?: string;
     range?: [number, number] | null; onrange?: (r: [number, number] | null) => void;
   } = $props();
 
   let box = $state<HTMLDivElement>()!;
   let plot: uPlot | undefined;
   let plotKey = "";
-  const hidden = new SvelteSet<number>(); // series indexes turned off in the legend
+  // Legend entries turned off: stacked by name (kept when a new skill remakes the plot), else by place, cleared on a new
+  // plot as before (two lines can share a name: "Run 1" of two groups in a compare).
+  const hidden = new SvelteSet<string>();
+  const hid = (i: number) => (stacked ? legend[i]?.name : `#${i}`);
+  let raw = $state.raw<(number | null)[][]>([]); // stacked: each line's own drawn values (the plot holds the sums)
   let cur = $state<{ idx: number; left: number } | null>(null);
 
   const token = (c: string) => (c.startsWith("--") ? getComputedStyle(document.documentElement).getPropertyValue(c).trim() : c);
@@ -49,7 +57,15 @@
     const len = Math.max(0, ...lines.map((l) => l.values.length), hp?.length ?? 0);
     const xs = Array.from({ length: len }, (_, i) => i);
     const fit = (v: number[]) => xs.map((i) => v[i] ?? null);
-    const drawn = lines.map((l) => fit(smoothing > 1 ? smooth(l.values, smoothing) : l.values));
+    const drawn = lines.map((l) => fit(mode === "average" ? runningAverage(l.values) : smoothing > 1 ? smooth(l.values, smoothing) : l.values));
+    if (stacked) {
+      // Bottom first, hidden lines out of the sums; the series are drawn top band first, each filled to 0, so the one
+      // below paints over its lower part (uPlot draws in series order).
+      const on = lines.map((l) => !hidden.has(l.name)); // stacked: hid(i) = the name
+      const sums = stackSeries(drawn.map((d, k) => (on[k] ? d.map((v) => v ?? 0) : [])));
+      raw = drawn;
+      return [xs, ...sums.map((v, k) => (on[k] ? fit(v) : xs.map(() => null))).reverse()] as uPlot.AlignedData;
+    }
     const out: (number | null)[][] = [xs, ...drawn];
     if (party) out.push(xs.map((i) => drawn.reduce((a, s) => a + (s[i] ?? 0), 0)));
     if (hp) out.push(fit(hp));
@@ -71,7 +87,8 @@
       ],
       series: [
         {},
-        ...lines.map((l) => ({ label: l.name, stroke: token(l.color), width: 1.5, dash: l.dashed ? [6, 4] : undefined, points: { show: false } })),
+        ...(stacked ? [...lines].reverse().map((l) => ({ label: l.name, stroke: token(l.color), width: 1, fill: token(l.color), points: { show: false } }))
+          : lines.map((l) => ({ label: l.name, stroke: token(l.color), width: 1.5, dash: l.dashed ? [6, 4] : undefined, points: { show: false } }))),
         ...(party ? [{ label: "Party DPS", stroke: muted, width: 1, dash: [4, 4], fill: alpha("--muted-foreground", 0.12), points: { show: false } }] : []),
         ...(hp ? [{ label: "Boss HP", scale: "hp", stroke: taken, width: 1.5, dash: [2, 3], points: { show: false } }] : []),
       ],
@@ -111,10 +128,10 @@
   // A new plot when the set of lines changes; otherwise only new data.
   $effect(() => {
     const d = data();
-    const key = [legend.map((l) => l.name + l.color).join("|"), height].join("#");
+    const key = [legend.map((l) => l.name + l.color).join("|"), height, stacked].join("#");
     if (plot && key === plotKey) { plot.setData(d); return; }
     plot?.destroy();
-    hidden.clear();
+    untrack(() => { for (const n of [...hidden]) if (!stacked || !legend.some((l) => l.name === n)) hidden.delete(n); });
     plot = new uPlot(options(box.clientWidth || 600), d, box);
     plotKey = key;
   });
@@ -126,15 +143,16 @@
   });
 
   function toggle(i: number) {
-    const on = hidden.has(i);
-    if (on) hidden.delete(i); else hidden.add(i);
-    plot?.setSeries(i + 1, { show: on });
+    const k = hid(i), on = hidden.has(k);
+    if (on) hidden.delete(k); else hidden.add(k);
+    if (!stacked) plot?.setSeries(i + 1, { show: on }); // stacked: data() restacks without it
   }
   const tip = $derived.by(() => {
     if (!cur || !plot) return null;
     const d = plot.data, i = cur.idx;
-    const rows = legend.map((l, k) => ({ ...l, v: d[k + 1]?.[i] })).filter((r, k) => r.v != null && !hidden.has(k));
-    return { at: clock(i * 1000), rows: rows.sort((a, b) => (a.kind === "hp" ? 1 : b.kind === "hp" ? -1 : (b.v ?? 0) - (a.v ?? 0))) };
+    const rows = legend.map((l, k) => ({ ...l, v: stacked ? raw[k]?.[i] : d[k + 1]?.[i] })).filter((r, k) => r.v != null && !hidden.has(hid(k)));
+    if (stacked && rows.length) rows.push({ name: "Total", color: "--foreground", dashed: false, kind: "total", v: rows.reduce((a, r) => a + (r.v ?? 0), 0) });
+    return { at: clock(i * 1000), rows: rows.sort((a, b) => (a.kind === "hp" || b.kind === "total" ? 1 : b.kind === "hp" || a.kind === "total" ? -1 : (b.v ?? 0) - (a.v ?? 0))) };
   });
 </script>
 
@@ -147,12 +165,12 @@
       <div class="mb-1 font-medium tabular-nums text-muted-foreground">{tip.at}</div>
       {#each tip.rows as r}<div class="flex items-center gap-2 tabular-nums">
         <span class="size-2 shrink-0 rounded-full" style:background={token(r.color)}></span>
-        <span class="flex-1 truncate">{r.name}</span><span>{r.kind === "hp" ? `${r.v}%` : `${short(r.v ?? 0)}/s`}</span></div>{/each}
+        <span class="flex-1 truncate">{r.name}</span><span>{r.kind === "hp" ? `${r.v}%` : `${short(r.v ?? 0)}/s${mode === "average" ? " avg" : ""}`}</span></div>{/each}
     </div>
   {/if}
   <figcaption class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-    {#each legend as l, i}<button type="button" data-slot="legend-item" class="flex items-center gap-1.5 hover:text-foreground" class:opacity-40={hidden.has(i)}
-        aria-pressed={!hidden.has(i)} onclick={() => toggle(i)}>
-      <span class="inline-block h-0 w-3.5 border-t-2" class:border-dashed={l.dashed} style:border-color={token(l.color)}></span>{l.name}</button>{/each}
+    {#each legend as l, i}<button type="button" data-slot="legend-item" class="flex items-center gap-1.5 hover:text-foreground" class:opacity-40={hidden.has(hid(i))}
+        aria-pressed={!hidden.has(hid(i))} onclick={() => toggle(i)}>
+      {#if stacked}<span class="inline-block size-2.5 rounded-sm" style:background={token(l.color)}></span>{:else}<span class="inline-block h-0 w-3.5 border-t-2" class:border-dashed={l.dashed} style:border-color={token(l.color)}></span>{/if}{l.name}</button>{/each}
   </figcaption>
 </figure>

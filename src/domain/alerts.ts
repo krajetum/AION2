@@ -39,6 +39,7 @@ export const CHANNELS = [
   { id: "check", name: "Task checked (vine boom)", sound: ["check"], on: true },
   { id: "auto", name: "Task ticked by the game (auto-tracked tasks)", sound: ["auto", "check"], on: true },
   { id: "cube", name: "Hidden cube popup", sound: ["cube"], on: true },
+  { id: "dummy", name: "Training dummy: time up or goal reached", sound: ["dummy", "event"], on: true },
 ];
 
 /** Sound themes: a subfolder of public/sounds/ each ("default" = the folder itself). */

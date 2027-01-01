@@ -51,6 +51,8 @@ pub mod cooldowns;
 pub mod buff_timers;
 /// Companion: when you last dealt or took damage (the skill squares' "in combat only").
 pub mod combat_activity;
+/// Companion: Training Dummy runs (your hits on dummies, cut at a time limit or a damage goal).
+pub mod dummy_run;
 /// The companion's readers on the parser's frame tap.
 pub mod tap;
 /// Companion: packet loss on the game connection (TCP resends).

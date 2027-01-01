@@ -82,6 +82,20 @@ test("a packed fight comes back with dps/hps, rounded shares and series to the t
   assert.deepEqual([back.series!.Me, back.timeline], [[30_730_000, 0], [13]]);
 });
 
+test("pack/unpack keeps q", () => {
+  const q = { direct: 20, back: 5, front: 15, perfect: 4, double: 2, multi: 10, multiHits: 30 };
+  const r: FightRecord = rec("a", "Boss", 1000, 60_000);
+  r.rows[0] = { ...r.rows[0], q, skills: [{ ...skill("Slash", 30_000), q }] };
+  const back = unpackFight(JSON.parse(JSON.stringify(packFight(r))));
+  assert.deepEqual([back.rows[0].q, back.rows[0].skills[0].q], [q, q]);
+});
+
+test("a record without q still loads", () => {
+  const back = unpackFight(JSON.parse(JSON.stringify(packFight(rec("a", "Boss", 1000, 60_000)))));
+  assert.equal(back.rows[0].q, undefined);
+  assert.equal(back.rows[0].dps, 1000);
+});
+
 test("savedText: the packed fight as JSON, made once", () => {
   const r = toRecord(fight("Ludra", 60_000), null, 20, 1000);
   const text = savedText(r);

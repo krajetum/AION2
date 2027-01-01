@@ -24,6 +24,8 @@ import petDropsUrl from "./assets/pet-drops.json?url";
 import { toast } from "./infra/notifier.ts";
 import { loadData } from "./infra/storage.ts";
 import { fightsSaved, loadFights, saveFights } from "./infra/fights.ts";
+import { loadRuns, runsSaved, saveRuns } from "./infra/dummy.ts";
+import { goalAfter, nextArm, takeRun } from "./domain/dummy.ts";
 import { findUpdate, getAutostart, installUpdate, isDesktop, mcpServer, onTrayMute, onTrayQuit, openLinksInBrowser } from "./infra/system.ts";
 import { act, celebrate, cue, refreshCodes, refreshDrops, refreshGathers, refreshGuild, refreshNews, refreshSouls, remindCodes, save, saveSoon } from "./ui/actions.ts";
 import App from "./ui/App.svelte";
@@ -46,7 +48,7 @@ import { crashReports } from "./infra/sentry.ts";
 import { soulsPopup } from "./infra/meter.ts";
 import { freshGains, popGains, popRows, popShowMs, progressText, soulPopupMs, type SoulPop } from "./domain/soul-pop.ts";
 import { overlayBosses, tilesChanged, type BossTile } from "./domain/bosses.ts";
-import { bossOverlay, onBossOverlay, sendBossTiles, cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, onSkillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
+import { bossOverlay, onBossOverlay, sendBossTiles, cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, meterWho, dummyArm, dummyCancel, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, onSkillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
 import { showStatus } from "./ui/overlays.ts";
 import { live, ui } from "./ui/state.svelte.ts";
 
@@ -60,8 +62,28 @@ const alert: Toast = (s, title, body, sound) => {
   toast(s, title, body, sound);
 };
 
+/** A Training Dummy run that just ended (done or stopped) is saved once as the run the page armed; with auto-start on,
+ *  the next one is armed in the same group. Time up / goal reached = the "dummy" channel's alert. */
+function takeDummyRun(u: MeterUpdate) {
+  const run = u.dummyRun, plan = ui.dummyPlan;
+  if (!run || !plan || run.id !== plan.id) return; // ids are the app's own clock: exact match is fine
+  const p = u.profile;
+  const next = takeRun(ui.dummyRuns, run, { name: plan.name, group: plan.group, goal: plan.goal, char: p?.name ?? "", job: p?.job ?? "",
+    gearScore: p?.gearScore ?? null, combatPower: p?.combatPower ?? null, mapId: u.position?.mapId ?? null });
+  if (!next) return;
+  ui.dummyRuns = next;
+  saveRuns(next).catch((e) => console.warn("Training Dummy runs not saved", e));
+  if (run.state === "done") alert(ui.data.settings, plan.goal.kind === "damage" ? "Damage goal reached" : "Time's up",
+    `${plan.name}: ${short(run.damage / Math.max(1, run.elapsedMs / 1000))}/s`, ["dummy", "event"]);
+  const arm = nextArm({ auto: ui.dummyAuto, group: ui.dummyGroup ?? plan.group, now: Date.now(), runs: next });
+  const goal = goalAfter(plan); // a goal picked just as this run started goes to the next one
+  ui.dummyPlan = arm && { ...arm, goal };
+  if (!arm) dummyCancel().catch(() => {}); // the meter stops sending the finished run
+  else dummyArm(arm.id, goal.kind, goal.kind === "time" ? goal.limitMs : null, goal.kind === "damage" ? goal.damage : null).catch(() => {});
+}
+
 /** Before the app closes (Quit, an update): what still waits, and a fight being written. */
-const lastSave = async () => { await save(); await fightsSaved(); };
+const lastSave = async () => { await save(); await fightsSaved(); await runsSaved(); };
 
 let picksFor: string | null = null; // the character whose skill picks the overlay got last
 
@@ -77,11 +99,13 @@ async function main() {
   checkNotifications(data, Date.now(), alert);
   ui.data = data;
   ui.fights = await loadFights().catch((e) => { console.warn("DPS Log not loaded", e); return []; });
+  ui.dummyRuns = await loadRuns().catch((e) => { console.warn("Training Dummy runs not loaded", e); return []; });
   await save();
   if (isDesktop()) await onTrayQuit(lastSave);
   app.textContent = "";
   mount(App, { target: app });
 
+  await meterWho(data.settings.meterWho).catch(() => {}); // kept by the app until the engine starts (the browser demo too)
   if (isDesktop()) {
     await onOverlay((on) => { ui.overlay = on; });
     await meterIdle(data.settings.dpsIdleSeconds).catch(() => {});
@@ -138,6 +162,7 @@ async function main() {
         saveFights(ui.fights).catch((e) => console.warn("DPS Log not saved", e));
         if (!latest.demo) uploadFight(ui.data, rec, latest.profile?.serverId);
       }
+      takeDummyRun(latest);
       // Your damage second by second, for the fight's timeline: a new one for each target.
       if (targetEnded(lastFight, latest.fight)) { cum = []; track = newTrack(); }
       cum = sample(cum, latest.fight);

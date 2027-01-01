@@ -9,10 +9,12 @@ import type { AppData } from "../domain/types.ts";
 
 const LS_KEY = "aion2-companion-data";
 
-/** An app file's text (data.json / fights.json), its backup if it was broken, null on a first run. */
-export const loadFile = (name: "data.json" | "fights.json") => invoke<string | null>("file_load", { name });
+/** The app's own files (src-tauri/src/savefile.rs FILES). */
+export type AppFile = "data.json" | "fights.json" | "dummy-runs.json";
+/** An app file's text, its backup if it was broken, null on a first run. */
+export const loadFile = (name: AppFile) => invoke<string | null>("file_load", { name });
 /** Sent as bytes: as an argument the text would be turned into JSON once more. */
-export const saveFile = (name: "data.json" | "fights.json", text: string) =>
+export const saveFile = (name: AppFile, text: string) =>
   invoke<void>("file_save", new TextEncoder().encode(text), { headers: { name } });
 
 export async function loadData(): Promise<AppData> {

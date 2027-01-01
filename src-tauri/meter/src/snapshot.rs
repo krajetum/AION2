@@ -35,6 +35,36 @@ pub fn english_job(job: &str) -> String {
 /// How many skills each row carries for the breakdown.
 pub const TOP_SKILLS: usize = 12;
 
+/// How a player's or skill's direct hits landed (A2Tools' per-skill counters, DoT ticks left out like the crit rate):
+/// on bosses and training dummies only.
+#[derive(Debug, Clone, Copy, Default, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct HitCounts {
+    pub direct: i32,
+    pub back: i32,
+    pub front: i32,
+    pub perfect: i32,
+    pub double: i32,
+    /// Hits that were multi-hits, and the extra hits they made.
+    pub multi: i32,
+    pub multi_hits: i32,
+}
+
+impl HitCounts {
+    pub fn add(&mut self, e: &DetailSkillEntry) {
+        if e.is_dot {
+            return;
+        }
+        self.direct += e.time;
+        self.back += e.back;
+        self.front += e.frontal;
+        self.perfect += e.perfect;
+        self.double += e.double;
+        self.multi += e.multi_hit_count;
+        self.multi_hits += e.multi_hit_hits;
+    }
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SkillRow {
@@ -49,6 +79,9 @@ pub struct SkillRow {
     pub dot: bool,
     /// The skill's icon file on NCSOFT's game-data CDN (`skill_icon`), none for basic attacks and unknown skills.
     pub icon: Option<String>,
+    /// How its direct hits landed; none on DoTs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub q: Option<HitCounts>,
 }
 
 /// The skill → icon table A2Tools ships (first 4 digits of the 8-digit skill code → icon file name).
@@ -147,8 +180,101 @@ pub struct PlayerRow {
     /// Buffs on the player with their uptime, on boss fights (`crate::buffs`); none elsewhere.
     pub buffs: Vec<crate::buffs::BuffUp>,
     pub skills: Vec<SkillRow>,
+    /// How this player's direct hits landed, on bosses and training dummies (`add_totals`); none elsewhere.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub q: Option<HitCounts>,
     /// Healing per skill (`damage` = amount healed, `hits` = ticks), for rows opened in the healing view.
     pub heal_skills: Vec<SkillRow>,
+}
+
+/// A Training Dummy run as the app gets it (`dummy_run.rs` + names and icons): every skill, not `TOP_SKILLS`.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DummyRunLive {
+    pub id: i64,
+    /// "armed" | "running" | "done" | "stopped"
+    pub state: &'static str,
+    pub start_ms: i64,
+    pub elapsed_ms: i64,
+    pub damage: i64,
+    pub hits: i32,
+    pub crit: i32,
+    pub q: HitCounts,
+    pub skills: Vec<SkillRow>,
+    /// Your damage in each second of the run.
+    pub per_second: Vec<i64>,
+    /// The chart's skills per second: the top `SKILL_SERIES` by name, the rest summed as `OTHER` (`skill_series`).
+    pub skill_series: Vec<SkillSeries>,
+    /// The dummy's name, when the fight shown is on one.
+    pub target: String,
+    /// Your buffs over the DPS fight on the dummy (A2Tools doesn't track the run's window: an approximation).
+    pub buffs: Vec<crate::buffs::BuffUp>,
+}
+
+/// A Training Dummy chart's skills: that many bands, the rest as one.
+pub const SKILL_SERIES: usize = 8;
+pub const OTHER: &str = "Other";
+
+/// One skill's damage per second in a Training Dummy run (its shown name; `OTHER` = the rest).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct SkillSeries {
+    pub name: String,
+    pub values: Vec<i64>,
+}
+
+/// The run's skills per second for the chart: merged by shown name (a direct and a DoT part, two codes with one name),
+/// biggest total first (ties by name), the top `SKILL_SERIES` and the rest summed as `OTHER`; each `len` seconds long.
+/// Only that many arrays go out every 200 ms.
+pub fn skill_series(skills: &[crate::dummy_run::SkillTotal], name: &impl Fn(i32) -> String, len: usize) -> Vec<SkillSeries> {
+    let mut by: Vec<(String, i64, Vec<i64>)> = Vec::new();
+    for s in skills {
+        let n = name(s.skill);
+        let n = if n.is_empty() { format!("#{}", s.skill) } else { n };
+        let i = by.iter().position(|x| x.0 == n).unwrap_or_else(|| { by.push((n, 0, vec![0; len])); by.len() - 1 });
+        by[i].1 += s.damage;
+        for (k, v) in s.per_second.iter().enumerate().take(len) {
+            by[i].2[k] += v;
+        }
+    }
+    by.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let rest = by.split_off(by.len().min(SKILL_SERIES));
+    let mut out: Vec<SkillSeries> = by.into_iter().map(|(name, _, values)| SkillSeries { name, values }).collect();
+    if !rest.is_empty() {
+        let mut values = vec![0; len];
+        for (_, _, v) in &rest {
+            for (k, x) in v.iter().enumerate() {
+                values[k] += x;
+            }
+        }
+        out.push(SkillSeries { name: OTHER.into(), values });
+    }
+    out
+}
+
+impl DummyRunLive {
+    /// The run's totals named: `name(code)` = the skill's name ("" when unknown: "#code").
+    pub fn from_run(r: crate::dummy_run::RunState, name: impl Fn(i32) -> String, target: String, buffs: Vec<crate::buffs::BuffUp>) -> Self {
+        let total = r.damage.max(1) as f64;
+        let skill_series = skill_series(&r.skills, &name, r.per_second.len());
+        let skills = r.skills.iter().map(|s| {
+            let n = name(s.skill);
+            SkillRow {
+                name: if n.is_empty() { format!("#{}", s.skill) } else { n },
+                damage: s.damage,
+                hits: s.hits,
+                casts: if s.dot { 0 } else { s.casts },
+                crit_rate: if s.dot || s.hits == 0 { 0.0 } else { s.crit as f64 / s.hits as f64 },
+                share: s.damage as f64 / total,
+                dot: s.dot,
+                icon: skill_icon(s.skill),
+                q: (!s.dot).then_some(s.q),
+            }
+        }).collect();
+        DummyRunLive {
+            id: r.id, state: r.state, start_ms: r.start_ms, elapsed_ms: r.elapsed_ms, damage: r.damage, hits: r.hits, crit: r.crit,
+            q: r.q, skills, per_second: r.per_second, skill_series, target, buffs,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -156,6 +282,8 @@ pub struct PlayerRow {
 pub struct Target {
     pub name: String,
     pub is_boss: bool,
+    /// A training dummy (set by the engine from the mob code): detailed like a boss.
+    pub is_dummy: bool,
     pub max_hp: i64,
     /// Live HP when the game sent it, else -1.
     pub current_hp: i64,
@@ -172,6 +300,11 @@ pub struct Fight {
 }
 
 impl Fight {
+    /// A boss or a training dummy: the targets with everyone's totals, skills and hit-quality counts.
+    pub fn detailed(&self) -> bool {
+        self.target.as_ref().is_some_and(|t| t.is_boss || t.is_dummy)
+    }
+
     pub fn from_dps(d: &DpsData) -> Self {
         let mut rows: Vec<PlayerRow> = d
             .map
@@ -204,6 +337,7 @@ impl Fight {
                     active_ms: 0,
                     buffs: Vec::new(),
                     skills: Vec::new(),
+                    q: None,
                     heal_skills: Vec::new(),
                 }
             })
@@ -212,6 +346,7 @@ impl Fight {
         let target = (d.target_id != 0 || !d.target_name.is_empty()).then(|| Target {
             name: d.target_name.clone(),
             is_boss: d.target_is_boss,
+            is_dummy: false,
             max_hp: d.target_max_hp,
             current_hp: d.target_current_hp,
             damage_dealt: d.target_total_damage,
@@ -233,6 +368,14 @@ impl Fight {
         let total: f64 = self.rows.iter().map(|r| r.damage).sum();
         for r in &mut self.rows {
             r.share = if total > 0.0 { r.damage / total * 100.0 } else { 0.0 };
+        }
+    }
+
+    /// Keeps only your row, at 100% (none while the meter doesn't know you yet).
+    pub fn keep_me(&mut self) {
+        self.rows.retain(|r| r.is_you && !r.is_others);
+        for r in &mut self.rows {
+            r.share = 100.0;
         }
     }
 
@@ -267,14 +410,17 @@ impl Fight {
     pub fn add_totals(&mut self, entries: &[DetailSkillEntry]) {
         for row in &mut self.rows {
             let (mut hits, mut direct, mut crit) = (0, 0, 0);
+            let mut q = HitCounts::default();
             for e in entries.iter().filter(|e| e.actor_id == row.id) {
                 hits += e.time;
+                q.add(e);
                 if !e.is_dot {
                     direct += e.time;
                     crit += e.crit;
                 }
             }
             row.hits = hits;
+            row.q = (hits > 0).then_some(q);
             row.crit_rate = if direct > 0 { crit as f64 / direct as f64 } else { 0.0 };
         }
     }
@@ -310,18 +456,19 @@ impl Fight {
 }
 
 fn sum_skills(entries: &[DetailSkillEntry], actor: i32, total: f64) -> Vec<SkillRow> {
-    let mut by: HashMap<(i32, bool), (String, i64, i32, i32, i32)> = HashMap::new();
+    let mut by: HashMap<(i32, bool), (String, i64, i32, i32, i32, HitCounts)> = HashMap::new();
     for e in entries.iter().filter(|e| e.actor_id == actor) {
-        let v = by.entry((e.code, e.is_dot)).or_insert_with(|| (e.name.clone(), 0, 0, 0, 0));
+        let v = by.entry((e.code, e.is_dot)).or_insert_with(|| (e.name.clone(), 0, 0, 0, 0, HitCounts::default()));
         v.1 += e.dmg as i64;
         v.2 += e.time;
         v.3 += e.crit;
         v.4 += e.casts;
+        v.5.add(e);
     }
     let mut skills: Vec<SkillRow> = by
         .into_iter()
         .filter(|(_, v)| v.1 > 0)
-        .map(|((code, dot), (name, amount, hits, crit, casts))| SkillRow {
+        .map(|((code, dot), (name, amount, hits, crit, casts, q))| SkillRow {
             name: if name.is_empty() { format!("#{code}") } else { name },
             damage: amount,
             hits,
@@ -330,6 +477,7 @@ fn sum_skills(entries: &[DetailSkillEntry], actor: i32, total: f64) -> Vec<Skill
             share: if total > 0.0 { amount as f64 / total } else { 0.0 },
             dot,
             icon: skill_icon(code),
+            q: (!dot).then_some(q),
         })
         .collect();
     skills.sort_by(|a, b| b.damage.cmp(&a.damage).then_with(|| a.name.cmp(&b.name)));
@@ -384,6 +532,53 @@ mod tests {
         ]);
         let t: Vec<_> = f.rows.iter().map(|r| (r.id, r.hits, r.crit_rate)).collect();
         assert_eq!(t, [(8, 5, 0.0), (7, 10, 0.5)]);
+    }
+
+    fn q_entry(actor_id: i32, code: i32, time: i32, back: i32, frontal: i32, perfect: i32, double: i32, multi: i32, multi_hits: i32, is_dot: bool) -> DetailSkillEntry {
+        let mut e = entry(actor_id, code, "S", 100, time, 0, is_dot);
+        (e.back, e.frontal, e.perfect, e.double, e.multi_hit_count, e.multi_hit_hits) = (back, frontal, perfect, double, multi, multi_hits);
+        e
+    }
+
+    #[test]
+    fn snapshot_forwards_hit_quality_counts() {
+        let mut f = Fight::from_dps(&dps());
+        let list = [
+            q_entry(7, 1, 10, 2, 8, 3, 1, 4, 9, false),
+            q_entry(7, 1, 5, 1, 4, 0, 2, 0, 0, false), // same skill, another target
+            q_entry(7, 2, 6, 0, 6, 0, 0, 0, 0, true),  // DoT: not in the counts
+            q_entry(8, 3, 4, 0, 0, 1, 0, 0, 0, false),
+        ];
+        f.add_totals(&list);
+        f.attach_skills(&list);
+        let me = f.rows.iter().find(|r| r.id == 7).unwrap();
+        assert_eq!(me.q, Some(HitCounts { direct: 15, back: 3, front: 12, perfect: 3, double: 3, multi: 4, multi_hits: 9 }));
+        let slash = me.skills.iter().find(|s| !s.dot).unwrap();
+        assert_eq!(slash.q, Some(HitCounts { direct: 15, back: 3, front: 12, perfect: 3, double: 3, multi: 4, multi_hits: 9 }));
+        assert_eq!(me.skills.iter().find(|s| s.dot).unwrap().q, None);
+        assert_eq!(f.rows.iter().find(|r| r.id == 8).unwrap().q.map(|q| (q.direct, q.perfect)), Some((4, 1)));
+        let json = serde_json::to_value(&f).unwrap();
+        assert_eq!(json["rows"][1]["q"]["multiHits"], 9, "camelCase in the update");
+    }
+
+    #[test]
+    fn rows_off_a_detailed_target_have_no_q_in_json() {
+        let f = Fight::from_dps(&dps());
+        let json = serde_json::to_value(&f).unwrap();
+        assert!(json["rows"][0].get("q").is_none(), "absent, never null");
+    }
+
+    #[test]
+    fn dummy_target_counts_as_detailed() {
+        let mut f = Fight::from_dps(&dps());
+        assert!(!f.detailed());
+        f.target.as_mut().unwrap().is_dummy = true;
+        assert!(f.detailed());
+        let json = serde_json::to_value(&f).unwrap();
+        assert_eq!(json["target"]["isDummy"], true);
+        f.target.as_mut().unwrap().is_dummy = false;
+        f.target.as_mut().unwrap().is_boss = true;
+        assert!(f.detailed());
     }
 
     #[test]
@@ -449,6 +644,67 @@ mod tests {
     }
 
     #[test]
+    fn dummy_run_named_with_shares_and_every_skill() {
+        use crate::dummy_run::{Arm, DummyRun, Goal, Hit};
+        let mut r = DummyRun::default();
+        r.set_dummies(&[500], None);
+        r.arm(Arm { goal: Goal::Time(None), id: 1 });
+        for k in 0..15 {
+            r.hit(Hit { actor: 7, target: 500, skill: 11_000_000 + k, dmg: 100, crit: k == 0, ts: 1_000 + k as i64, ..Default::default() }, 7);
+        }
+        r.hit(Hit { actor: 7, target: 500, skill: 99, dot: true, dmg: 500, ts: 1_100, ..Default::default() }, 7);
+        let live = DummyRunLive::from_run(r.live(2_000).unwrap(), |c| if c == 99 { String::new() } else { "Slash".into() }, "Training Scarecrow".into(), Vec::new());
+        assert_eq!(live.skills.len(), 16, "every skill, no TOP_SKILLS cut");
+        assert_eq!((live.skills[0].name.as_str(), live.skills[0].dot, live.skills[0].q), ("#99", true, None));
+        assert!((live.skills[0].share - 0.25).abs() < 1e-9);
+        let json = serde_json::to_value(&live).unwrap();
+        assert_eq!((json["state"].as_str(), json["elapsedMs"].as_i64(), json["perSecond"][0].as_i64()), (Some("running"), Some(1_000), Some(2_000)));
+    }
+
+    fn run_with(hits: &[(i32, i64, i64)]) -> crate::dummy_run::RunState {
+        use crate::dummy_run::{Arm, DummyRun, Goal, Hit};
+        let mut r = DummyRun::default();
+        r.set_dummies(&[500], None);
+        r.arm(Arm { goal: Goal::Time(None), id: 1 });
+        for &(skill, dmg, ts) in hits {
+            r.hit(Hit { actor: 7, target: 500, skill, dmg, ts, ..Default::default() }, 7);
+        }
+        r.live(hits.last().map_or(0, |h| h.2) + 1).unwrap()
+    }
+
+    #[test]
+    fn skill_series_keeps_8_and_sums_the_rest_into_other() {
+        let hits: Vec<_> = (0..10).map(|k| (100 + k, 1_000 - k as i64 * 10, 1_000 + k as i64 * 1_000)).collect();
+        let r = run_with(&hits);
+        let s = skill_series(&r.skills, &|c| format!("S{c}"), r.per_second.len());
+        assert_eq!(s.len(), SKILL_SERIES + 1);
+        assert_eq!(s[0].name, "S100");
+        assert_eq!(s[SKILL_SERIES].name, OTHER);
+        assert!(s.iter().all(|x| x.values.len() == r.per_second.len()), "padded to the run's seconds");
+        for i in 0..r.per_second.len() {
+            assert_eq!(s.iter().map(|x| x.values[i]).sum::<i64>(), r.per_second[i], "second {i}");
+        }
+        assert_eq!(s[SKILL_SERIES].values.iter().sum::<i64>(), 920 + 910);
+    }
+
+    #[test]
+    fn skill_series_merges_one_name() {
+        let r = run_with(&[(1, 100, 1_000), (2, 50, 1_500), (3, 10, 2_000)]);
+        let s = skill_series(&r.skills, &|c| if c == 3 { String::new() } else { "Slash".into() }, r.per_second.len());
+        let names: Vec<_> = s.iter().map(|x| (x.name.as_str(), x.values.clone())).collect();
+        assert_eq!(names, [("Slash", vec![150, 0]), ("#3", vec![0, 10])]);
+    }
+
+    #[test]
+    fn skill_series_order_is_stable_on_ties() {
+        let r = run_with(&[(2, 100, 1_000), (1, 100, 1_100)]);
+        let s = skill_series(&r.skills, &|c| if c == 1 { "B".into() } else { "A".into() }, r.per_second.len());
+        assert_eq!(s.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["A", "B"]);
+        let json = serde_json::to_value(DummyRunLive::from_run(r, |_| "A".into(), String::new(), Vec::new())).unwrap();
+        assert_eq!(json["skillSeries"][0]["values"][0].as_i64(), Some(200));
+    }
+
+    #[test]
     fn ludra_sanctuary_bosses_are_bosses() {
         // Eternal Ludra Easy / Hard and their mini-bosses: missing from the older NPC table, so "Bosses" showed nothing (PR #230).
         let lookup = crate::i18n::lookup::NpcLookup::new();
@@ -457,6 +713,17 @@ mod tests {
         for code in [2301038, 2300290, 2301030, 2301031, 2301032, 2300282, 2300283, 2300284] {
             assert!(lookup.is_boss(code) && !lookup.is_training_dummy(code), "{code}");
         }
+    }
+
+    #[test]
+    fn keep_me_keeps_only_your_row_at_100() {
+        let mut f = Fight::from_dps(&dps());
+        f.keep_me();
+        let rows: Vec<_> = f.rows.iter().map(|r| (r.id, r.share)).collect();
+        assert_eq!(rows, [(7, 100.0)]);
+        let mut none = Fight::from_dps(&{ let mut d = dps(); d.local_player_id = None; d });
+        none.keep_me();
+        assert!(none.rows.is_empty(), "you not known yet: no rows");
     }
 
     #[test]
@@ -479,7 +746,11 @@ mod tests {
     fn skill_icons_resolve_like_a2tools() {
         assert_eq!(skill_icon(10000000), None); // a basic attack
         assert_eq!(skill_icon(11000012), None); // a class auto attack
-        let table_key = icon_table().keys().next().unwrap().clone();
+        // The table's smallest key outside the prefixes skill_icon leaves out on purpose (1000 / 1699 basic attacks, 30
+        // theostones): `keys().next()` was a random key, so the test failed whenever it drew "1699" (beta run of 2027-01-01).
+        let mut keys: Vec<&String> = icon_table().keys().filter(|k| !["1000", "1699"].contains(&k.as_str()) && !k.starts_with("30")).collect();
+        keys.sort();
+        let table_key = keys[0].clone();
         let code: i32 = format!("{table_key}0101").parse().unwrap();
         assert_eq!(skill_icon(code), icon_table().get(&table_key).cloned());
         assert_eq!(skill_icon(30001050), Some("Icon_Item_Usable_Godstone_WP_r_005".into())); // theostone 05
