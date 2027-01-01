@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addFight, addRecent, compareSkills, fightEnded, MAX_FIGHTS, MAX_RECENT, newBests, packFight, targetEnded, personalBests, toRecord, unpackFight, type FightRecord } from "./fights.ts";
+import { addFight, addRecent, compareSkills, fightEnded, savedText, MAX_FIGHTS, MAX_RECENT, newBests, packFight, targetEnded, personalBests, toRecord, unpackFight, type FightRecord } from "./fights.ts";
 import type { Fight, PlayerRow, SkillRow } from "./meter.ts";
 
 const skill = (name: string, damage: number): SkillRow => ({ name, damage, hits: 1, critRate: 0, share: 0, dot: false, icon: null });
@@ -80,4 +80,12 @@ test("a packed fight comes back with dps/hps, rounded shares and series to the t
   const back = unpackFight(packed);
   assert.deepEqual([back.rows[0].dps, back.rows[0].hps, back.rows[0].share], [1000, 2, 33.333]);
   assert.deepEqual([back.series!.Me, back.timeline], [[30_730_000, 0], [13]]);
+});
+
+test("savedText: the packed fight as JSON, made once", () => {
+  const r = toRecord(fight("Ludra", 60_000), null, 20, 1000);
+  const text = savedText(r);
+  assert.equal(text, JSON.stringify(packFight(r)));
+  r.rows = []; // never done to a logged fight: shows the text is kept, not made again
+  assert.equal(savedText(r), text);
 });

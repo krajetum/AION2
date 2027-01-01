@@ -23,7 +23,7 @@
   import { saveFights } from "../../infra/fights.ts";
   import { hm } from "../format.ts";
   import { showStatus } from "../overlays.ts";
-  import { fightsSnapshot, ui } from "../state.svelte.ts";
+  import { ui } from "../state.svelte.ts";
 
   let boss = $state(""), char = $state(""), open = $state(""), who = $state<number | null>(null), picked = $state<string[]>([]);
   const bossNames = $derived([...new Set(ui.fights.map((f) => f.boss))].sort());
@@ -49,7 +49,7 @@
     ui.fights = ui.fights.filter((f) => f.id !== id);
     picked = picked.filter((x) => x !== id);
     if (open === id) open = "";
-    saveFights(fightsSnapshot()).catch((e) => console.warn("DPS Log not saved", e));
+    saveFights(ui.fights).catch((e) => console.warn("DPS Log not saved", e));
   }
   // Personal bests folded away or not, remembered on this PC.
   const BESTS_KEY = "aion2-dpslog-bests-open";

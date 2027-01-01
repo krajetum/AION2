@@ -11,7 +11,9 @@ const LS_KEY = "aion2-companion-data";
 
 /** An app file's text (data.json / fights.json), its backup if it was broken, null on a first run. */
 export const loadFile = (name: "data.json" | "fights.json") => invoke<string | null>("file_load", { name });
-export const saveFile = (name: "data.json" | "fights.json", text: string) => invoke<void>("file_save", { name, text });
+/** Sent as bytes: as an argument the text would be turned into JSON once more. */
+export const saveFile = (name: "data.json" | "fights.json", text: string) =>
+  invoke<void>("file_save", new TextEncoder().encode(text), { headers: { name } });
 
 export async function loadData(): Promise<AppData> {
   let raw: unknown;
@@ -25,9 +27,10 @@ export async function loadData(): Promise<AppData> {
   return raw ? normalize(raw) : defaultData();
 }
 
-export async function saveData(data: AppData) {
-  if (!isTauri()) return localStorage.setItem(LS_KEY, JSON.stringify(data));
-  await saveFile("data.json", JSON.stringify({ data }, null, 2));
+/** `json`: the save file's JSON (ui/state.svelte.ts `dataText`). */
+export async function saveData(json: string) {
+  if (!isTauri()) return localStorage.setItem(LS_KEY, json);
+  await saveFile("data.json", `{"data":${json}}`);
 }
 
 /** Saves `text` as a file (the webview's download: the Downloads folder). */
