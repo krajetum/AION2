@@ -251,6 +251,20 @@ pub fn skill_series(skills: &[crate::dummy_run::SkillTotal], name: &impl Fn(i32)
     out
 }
 
+/// A run's buffs: the fight's on the dummy, with each scroll / food / potion the buff timers counted during the run in
+/// place of the fight's entry of that name (a scroll put on long before isn't in the fight's tracks); the fight's other
+/// consumables kept (none known to the timers, e.g. the meter started in game after them). Scrolls and food first; one
+/// on less than `MIN_SHARE` of the run left out, as the fight's.
+pub fn run_buffs(fight: Vec<crate::buffs::BuffUp>, cons: &[crate::dummy_run::Consumable], elapsed_ms: i64) -> Vec<crate::buffs::BuffUp> {
+    let min = ((elapsed_ms as f64 * crate::buffs::MIN_SHARE) as i64).max(1);
+    let mut out: Vec<crate::buffs::BuffUp> = fight.into_iter().filter(|b| !cons.iter().any(|c| c.name == b.name)).collect();
+    out.extend(cons.iter().filter(|c| c.up_ms >= min).map(|c| crate::buffs::BuffUp {
+        id: c.id, name: c.name.clone(), up_ms: c.up_ms, own: true, kind: c.kind, icon: c.icon.clone(),
+    }));
+    out.sort_by(|a, b| crate::buffs::rank(a.kind).cmp(&crate::buffs::rank(b.kind)).then(b.up_ms.cmp(&a.up_ms)).then(a.name.cmp(&b.name)));
+    out
+}
+
 impl DummyRunLive {
     /// The run's totals named: `name(code)` = the skill's name ("" when unknown: "#code").
     pub fn from_run(r: crate::dummy_run::RunState, name: impl Fn(i32) -> String, target: String, buffs: Vec<crate::buffs::BuffUp>) -> Self {
@@ -702,6 +716,22 @@ mod tests {
         assert_eq!(s.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["A", "B"]);
         let json = serde_json::to_value(DummyRunLive::from_run(r, |_| "A".into(), String::new(), Vec::new())).unwrap();
         assert_eq!(json["skillSeries"][0]["values"][0].as_i64(), Some(200));
+    }
+
+    #[test]
+    fn run_buffs_take_the_timers_consumables_and_keep_the_rest() {
+        use crate::buffs::BuffUp;
+        use crate::dummy_run::Consumable;
+        let b = |name: &str, kind: &'static str, up_ms: i64| BuffUp { id: 1, name: name.into(), up_ms, own: true, kind, icon: None };
+        let fight = vec![b("Noble Aura", "buff", 50_000), b("Attack Scroll", "scroll", 2_000), b("Crit Dish", "food", 60_000)];
+        let cons = vec![
+            Consumable { id: 22_100_001, name: "Attack Scroll".into(), kind: "scroll", icon: None, up_ms: 59_000 },
+            Consumable { id: 20_100_001, name: "Brief Potion".into(), kind: "potion", icon: None, up_ms: 300 }, // under 2% of 60 s
+        ];
+        let got = run_buffs(fight, &cons, 60_000);
+        let names: Vec<_> = got.iter().map(|x| (x.name.as_str(), x.up_ms)).collect();
+        assert_eq!(names, [("Crit Dish", 60_000), ("Attack Scroll", 59_000), ("Noble Aura", 50_000)], "scrolls and food first, the fight's food kept when no timer knows it");
+        assert!(got[1].own);
     }
 
     #[test]

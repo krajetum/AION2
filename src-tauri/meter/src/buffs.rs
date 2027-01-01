@@ -56,7 +56,7 @@ pub fn timer_kind(id: u32) -> &'static str {
 }
 
 /// Scrolls and food first in a player's list, then the rest by time up.
-fn rank(kind: &str) -> u8 {
+pub(crate) fn rank(kind: &str) -> u8 {
     match kind { "scroll" | "food" => 0, _ => 1 }
 }
 

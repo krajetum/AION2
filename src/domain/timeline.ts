@@ -122,21 +122,10 @@ export function phases(hp: number[], series: Record<string, number[]>, me: strin
   return out;
 }
 
-// Training Dummy's stacked skill chart (`training-dummy-fixes.design.md`): a run's `series` = skill name → seconds.
+// Training Dummy skill chart (`training-dummy-fixes` + `dummy-chart-lines-scrolls` plans): a run's `series` = skill name → seconds.
 
 /** The band for the skills past the chart's top 8 (the meter's `snapshot.rs` OTHER). */
 export const OTHER = "Other";
-
-/** Bands stacked bottom first: row i = rows 0..i added up, second by second (a shorter row adds nothing past its end). */
-export function stackSeries(values: number[][]): number[][] {
-  const out: number[][] = [];
-  for (const row of values) {
-    const below = out[out.length - 1] ?? [];
-    const len = Math.max(row.length, below.length);
-    out.push(Array.from({ length: len }, (_, i) => (below[i] ?? 0) + (row[i] ?? 0)));
-  }
-  return out;
-}
 
 /** The chart's "Average": damage so far over seconds so far, at each second. */
 export function runningAverage(v: number[]): number[] {
@@ -144,8 +133,8 @@ export function runningAverage(v: number[]): number[] {
   return v.map((x, i) => (total += x) / (i + 1));
 }
 
-/** Skill colours: the chart tokens, then a few more; "Other" muted. */
-export const SKILL_COLORS = ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5", "#e879f9", "#38bdf8", "#f97316", "#a3e635"];
+/** Skill colours: the DPS meter's chart tokens (its rows without a class), then four softer ones in the same key; "Other" muted. */
+export const SKILL_COLORS = ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5", "#f472b6", "#fb923c", "#2dd4bf", "#818cf8"];
 
 /** A skill's colour from its name (FNV-1a), the same in every update and run. */
 export function skillColor(name: string): string {

@@ -19,7 +19,7 @@
   import { activeText, classColor, clock, displayName, short, skillIconUrl, viewRows, type MeterView } from "../../domain/meter.ts";
   import { phases, windowTotals } from "../../domain/timeline.ts";
 
-  // `skillChart` (Training Dummy runs: you alone): the Damage tab's chart is the run's skills stacked (SkillChart), no
+  // `skillChart` (Training Dummy runs: you alone): the Damage tab's chart is the run's skills as lines over the total (SkillChart), no
   // party numbers, no Healing / Taken / Deaths, no phases or dragged window.
   let { f, back, onback, title, sub, durationSub, actions, notes, skillChart = false }: {
     f: FightRecord; back: string; onback: () => void;
