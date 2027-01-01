@@ -746,7 +746,11 @@ mod tests {
     fn skill_icons_resolve_like_a2tools() {
         assert_eq!(skill_icon(10000000), None); // a basic attack
         assert_eq!(skill_icon(11000012), None); // a class auto attack
-        let table_key = icon_table().keys().next().unwrap().clone();
+        // The table's smallest key outside the prefixes skill_icon leaves out on purpose (1000 / 1699 basic attacks, 30
+        // theostones): `keys().next()` was a random key, so the test failed whenever it drew "1699" (beta run of 2027-01-01).
+        let mut keys: Vec<&String> = icon_table().keys().filter(|k| !["1000", "1699"].contains(&k.as_str()) && !k.starts_with("30")).collect();
+        keys.sort();
+        let table_key = keys[0].clone();
         let code: i32 = format!("{table_key}0101").parse().unwrap();
         assert_eq!(skill_icon(code), icon_table().get(&table_key).cloned());
         assert_eq!(skill_icon(30001050), Some("Icon_Item_Usable_Godstone_WP_r_005".into())); // theostone 05
