@@ -65,6 +65,7 @@ export interface Settings {
   netOverlay: boolean;        // small always-on-top window with the ping and packet loss
   skillOverlay: boolean;      // the picked skills' cooldowns, one small always-on-top square each (src/domain/skill-tracker.ts, src-tauri/src/skill_squares.rs)
   skillSquareSize: number;    // a square's side, logical px (SKILL_SQUARE_SIZES)
+  meterWho: "all" | "party" | "me"; // the DPS page's filter (the meter applies it; the overlay follows)
   skillOverlayMode: "combat" | "always"; // squares only in combat (a fight the meter shows or a cast of yours, within the DPS idle seconds) or always; default combat
   soulPopupSize: number;      // the popup's size, 1 = M (SOUL_POPUP_SIZES)
   soulPopupSeconds: number;   // how long the popup stays after the last gain (SOUL_POPUP_SECONDS)

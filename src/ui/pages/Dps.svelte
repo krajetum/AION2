@@ -13,12 +13,12 @@
   import StatTile from "$lib/components/app/StatTile.svelte";
   import UnderlineTabs from "$lib/components/app/UnderlineTabs.svelte";
   import FightChart from "$lib/components/charts/FightChart.svelte";
-  import { activeText, clock, cpText, displayName, headText, hpLeft, hpLine, odyleFor, short, STATUS_TEXT, TARGET_MODES, viewRows, VIEWS, type MeterUpdate, type MeterView, classColor, skillIconUrl } from "../../domain/meter.ts";
+  import { activeText, clock, cpText, displayName, headText, hpLeft, hpLine, odyleFor, short, STATUS_TEXT, TARGET_MODES, viewRows, VIEWS, type MeterUpdate, type MeterView, type MeterWho, classColor, skillIconUrl } from "../../domain/meter.ts";
   import { trackSeries } from "../../domain/timeline.ts";
   import Gem from "@lucide/svelte/icons/gem";
   import TargetBlock from "../parts/TargetBlock.svelte";
   import { hm } from "../format.ts";
-  import { meterOverlay, netOverlay, meterPartyOnly, meterPause, meterReconnect, meterReset, meterTargetMode, meterView, meterWatch, onMeter } from "../../infra/meter.ts";
+  import { meterOverlay, netOverlay, meterWho, meterPause, meterReconnect, meterReset, meterTargetMode, meterView, meterWatch, onMeter } from "../../infra/meter.ts";
   import { isDesktop } from "../../infra/system.ts";
   import { act } from "../actions.ts";
   import { classIcon } from "../classes.ts";
@@ -113,10 +113,11 @@
     <span class="text-muted-foreground">Target</span>
     <NativeSelect size="sm" aria-label="Target mode" value={f.targetMode} onchange={(e) => run(() => meterTargetMode(e.currentTarget.value))}>
       {#each TARGET_MODES as [id, label]}<NativeSelectOption value={id}>{label}</NativeSelectOption>{/each}</NativeSelect>
-    <ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Who to show" value={u.partyOnly ? "party" : "all"}
-      onValueChange={(v) => v && run(() => meterPartyOnly(v === "party"))}>
+    <ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Who to show" value={ui.data.settings.meterWho}
+      onValueChange={(v) => v && run(async () => { const who = v as MeterWho; await act(() => { ui.data.settings.meterWho = who; }); await meterWho(who); })}>
       <ToggleGroup.Item value="all" title="Everyone on the target">Everyone</ToggleGroup.Item>
       <ToggleGroup.Item value="party">My party</ToggleGroup.Item>
+      <ToggleGroup.Item value="me">Just me</ToggleGroup.Item>
     </ToggleGroup.Root>
     {#if ui.recentFights.length}<span class="ml-2 text-muted-foreground">Showing</span>
       <NativeSelect size="sm" aria-label="Fight shown" value={past ? String(past.endMs) : ""} onchange={(e) => { picked = e.currentTarget.value ? Number(e.currentTarget.value) : null; }}>
@@ -160,7 +161,7 @@
           <Table.Cell class="w-8 text-muted-foreground">{#if expandable}<ChevronRight class="size-4 transition-transform {open.has(r.id) ? 'rotate-90' : ''}" />{/if}</Table.Cell>
           <Table.Cell><span class="flex items-center gap-2">{#if classIcon(r.job)}<img class="size-5 object-contain" src={classIcon(r.job)} alt={r.job} title={r.job}>{:else}<span class="size-5" aria-hidden="true"></span>{/if}
             <span class="font-medium {r.isYou ? 'text-primary' : ''} {!r.name ? 'font-normal text-muted-foreground' : ''}">{displayName(r)}</span>
-            {#if r.inParty && !r.isYou && !u.partyOnly}<span class="text-xs text-muted-foreground">party</span>{/if}
+            {#if r.inParty && !r.isYou && u.who !== "party" && !u.partyOnly}<span class="text-xs text-muted-foreground">party</span>{/if}
             {#if cp}<span class="inline-flex items-center gap-0.5 text-xs text-chart-2" title="Combat power"><Gem class="size-3" aria-hidden="true" />{cp}</span>{/if}</span></Table.Cell>
           <Table.Cell class="text-right tabular-nums">{short(value)}</Table.Cell>
           <Table.Cell class="text-right font-semibold tabular-nums">{short(perSec)}</Table.Cell>
@@ -182,6 +183,6 @@
       {/each}</Table.Body></Table.Root></div>
       <p class="hint px-4">{view === "taken" ? "Damage taken from the fight's monsters." : "Click a player for the skill breakdown (on a boss: hits, deaths and damage taken too)."}{#if unnamed}&nbsp;Players shown as #number: the game sends
         names on loading screens (teleport, zone change, dungeon), so start the companion before you enter.{/if}</p>
-    {:else}<div class="px-4"><Empty>{view === "healing" ? "No healing yet." : view === "taken" ? "No damage taken yet." : u.partyOnly ? "No damage from your party yet." : "No fight yet. Hit something."}</Empty></div>{/if}
+    {:else}<div class="px-4"><Empty>{view === "healing" ? "No healing yet." : view === "taken" ? "No damage taken yet." : u.who === "me" ? (ui.meter?.profile ? "No damage from you yet." : "No damage from you yet: the meter learns who you are on the next loading screen.") : u.partyOnly ? "No damage from your party yet." : "No fight yet. Hit something."}</Empty></div>{/if}
   </Card.Root>
 {/if}

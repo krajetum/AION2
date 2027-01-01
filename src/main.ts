@@ -46,7 +46,7 @@ import { crashReports } from "./infra/sentry.ts";
 import { soulsPopup } from "./infra/meter.ts";
 import { freshGains, popGains, popRows, popShowMs, progressText, soulPopupMs, type SoulPop } from "./domain/soul-pop.ts";
 import { overlayBosses, tilesChanged, type BossTile } from "./domain/bosses.ts";
-import { bossOverlay, onBossOverlay, sendBossTiles, cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, onSkillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
+import { bossOverlay, onBossOverlay, sendBossTiles, cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, meterWho, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, onSkillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
 import { showStatus } from "./ui/overlays.ts";
 import { live, ui } from "./ui/state.svelte.ts";
 
@@ -82,6 +82,7 @@ async function main() {
   app.textContent = "";
   mount(App, { target: app });
 
+  await meterWho(data.settings.meterWho).catch(() => {}); // kept by the app until the engine starts (the browser demo too)
   if (isDesktop()) {
     await onOverlay((on) => { ui.overlay = on; });
     await meterIdle(data.settings.dpsIdleSeconds).catch(() => {});

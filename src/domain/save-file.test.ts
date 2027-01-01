@@ -218,3 +218,11 @@ test("save file: malformed Daevanion presets dropped", () => {
   assert.deepEqual(normalize({ ...defaultData(), daevanionPresets: [good, { name: "" }, "x"] }).daevanionPresets, [good]);
   assert.deepEqual(normalize({ ...defaultData(), daevanionPresets: "junk" }).daevanionPresets, []);
 });
+
+test("normalize fills meterWho", () => {
+  const base = { tasks: [], characters: [{ id: "c", name: "Main" }] };
+  assert.equal(defaultData().settings.meterWho, "all");
+  assert.equal(normalize(base).settings.meterWho, "all");
+  assert.equal(normalize({ ...base, settings: { meterWho: "me" } }).settings.meterWho, "me");
+  assert.equal(normalize({ ...base, settings: { meterWho: "boss" } }).settings.meterWho, "all");
+});

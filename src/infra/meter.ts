@@ -6,7 +6,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { SoulPop } from "../domain/soul-pop.ts";
 import { buffKey, type BuffTimer, type Cooldown, type SeenPick } from "../domain/skill-tracker.ts";
 import { listen } from "@tauri-apps/api/event";
-import type { ArenaMatch, BossTimer, Kill, MeterUpdate, MeterView, PlayerRow, RecorderStatus } from "../domain/meter.ts";
+import type { ArenaMatch, BossTimer, Kill, MeterUpdate, MeterView, MeterWho, PlayerRow, RecorderStatus } from "../domain/meter.ts";
 
 let started = false;
 let last: MeterUpdate | undefined;
@@ -38,7 +38,8 @@ export const meterPause = (paused: boolean) => call("meter_pause", { paused });
 export const meterTargetMode = (mode: string) => call("meter_target_mode", { mode });
 export const meterReconnect = () => call("meter_reconnect");
 /** Only you and your party, or everyone who hit the target. */
-export const meterPartyOnly = (on: boolean) => call("meter_party_only", { on });
+/** Whose rows the meter sends (the DPS page's filter; kept by the app until the engine starts). */
+export const meterWho = (who: MeterWho) => call("meter_who", { who });
 /** What the rows are ranked by: damage, healing or damage taken. */
 export const meterView = (view: string) => call("meter_view", { view });
 /** The rows whose skill breakdown is open: only they get per-skill details. */
@@ -182,7 +183,7 @@ export const recorderStop = () => rec("recorder_stop");
 export const recorderStatus = () => rec("recorder_status");
 
 // ---------- demo (browser preview only) ----------
-let demo = { start: Date.now(), paused: false, partyOnly: false, view: "damage" as MeterView, mode: "bossTargets", dmg: [0, 0, 0, 0, 0] };
+let demo = { start: Date.now(), paused: false, who: "all" as MeterWho, view: "damage" as MeterView, mode: "bossTargets", dmg: [0, 0, 0, 0, 0] };
 const DEMO_PARTY = [
   { name: "You", job: "Gladiator", rate: 21_000 },
   { name: "Partymate A", job: "Sorcerer", rate: 26_000 },
@@ -267,7 +268,7 @@ function demoBuffs(now: number): BuffTimer[] {
 function demoUpdate(): MeterUpdate {
   const t = Date.now() - demo.start;
   if (!demo.paused) demo.dmg = DEMO_PARTY.map((p, i) => Math.round(p.rate * t / 1000 * (0.9 + 0.2 * Math.abs(Math.sin(t / 3000 + i)))));
-  const shown = DEMO_PARTY.map((p, i) => ({ p, i })).filter(({ i }) => !demo.partyOnly || i < 4);
+  const shown = DEMO_PARTY.map((p, i) => ({ p, i })).filter(({ i }) => demo.who === "all" || (demo.who === "party" ? i < 4 : i === 0));
   const total = shown.reduce((a, { i }) => a + demo.dmg[i], 0) || 1;
   const rows: PlayerRow[] = shown.map(({ p, i }) => ({
     id: i === 4 ? 16546 : i + 1, name: p.name, job: p.job, damage: demo.dmg[i], dps: demo.dmg[i] / Math.max(1, t / 1000),
@@ -289,7 +290,7 @@ function demoUpdate(): MeterUpdate {
   })).sort((a, b) => b.damage - a.damage);
   return {
     status: "connected", message: "Demo fight (browser preview, not real data)", port: null, device: null, pingMs: 42,
-    paused: demo.paused, partyOnly: demo.partyOnly, view: demo.view, demo: true, cooldowns: demoCooldowns(Date.now()), buffTimers: demoBuffs(Date.now()),
+    paused: demo.paused, partyOnly: demo.who === "party", who: demo.who, view: demo.view, demo: true, cooldowns: demoCooldowns(Date.now()), buffTimers: demoBuffs(Date.now()),
     bosses: DEMO_BOSSES, odyle: { basic: 30, charged: 840, owner: "Demo Alt" }, fighting: !demo.paused,
     // The amounts after the shop of 2026-10-27 12:47.
     wallet: { owner: "Demo Alt", values: { "930100031": 5_061_092, "930100001": 0, "930100003": 225_824, "930100017": 35_085, "930100011": 235, "930100019": 10_620 }, atMs: DEMO_SEEN - 5 * 60_000,
@@ -338,7 +339,7 @@ function startDemo() {
 
 async function demoCall(cmd: string, args?: Record<string, unknown>) {
   if (cmd === "meter_reset") demo = { ...demo, start: Date.now(), dmg: [0, 0, 0, 0, 0] };
-  if (cmd === "meter_party_only") demo.partyOnly = !!args?.on;
+  if (cmd === "meter_who") { const w = String(args?.who); demo.who = w === "party" || w === "me" ? w : "all"; }
   if (cmd === "meter_view") demo.view = args?.view as MeterView;
   if (cmd === "meter_pause") demo.paused = !!args?.paused;
   if (cmd === "meter_target_mode") demo.mode = String(args?.mode);
