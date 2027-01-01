@@ -66,6 +66,8 @@ pub struct SkillTotal {
     pub crit: i32,
     pub casts: i32,
     pub q: HitCounts,
+    /// This skill's damage in each second of the run (the run's `per_second` slots; trailing seconds may be missing).
+    pub per_second: Vec<i64>,
     last_ms: i64,
 }
 
@@ -288,6 +290,10 @@ impl DummyRun {
         let s = self.skills.entry((h.skill, h.dot)).or_insert_with(|| SkillTotal { skill: h.skill, dot: h.dot, ..SkillTotal::default() });
         s.damage += h.dmg;
         s.hits += 1;
+        if s.per_second.len() <= sec {
+            s.per_second.resize(sec + 1, 0);
+        }
+        s.per_second[sec] += h.dmg;
         if !h.dot {
             if s.last_ms == 0 || h.ts - s.last_ms > CAST_GAP_MS {
                 s.casts += 1;
@@ -496,6 +502,23 @@ mod tests {
         let mut armed_only = armed(Goal::Time(None));
         armed_only.stop(1);
         assert_eq!(armed_only.live(1), None, "stop before any hit = nothing to keep");
+    }
+
+    #[test]
+    fn skill_seconds_add_up_to_the_total() {
+        let mut r = armed(Goal::Time(None));
+        r.hit(h(1_000, 100), ME);
+        r.hit(Hit { skill: 11020000, ..h(1_500, 30) }, ME);
+        r.hit(h(3_200, 50), ME);
+        let s = r.live(3_300).unwrap();
+        let slash = s.skills.iter().find(|k| k.skill == 11010000).unwrap();
+        let other = s.skills.iter().find(|k| k.skill == 11020000).unwrap();
+        assert_eq!(slash.per_second, vec![100, 0, 50]);
+        assert_eq!(other.per_second, vec![30]);
+        for (i, total) in s.per_second.iter().enumerate() {
+            let sum: i64 = s.skills.iter().map(|k| k.per_second.get(i).copied().unwrap_or(0)).sum();
+            assert_eq!(sum, *total, "second {i}");
+        }
     }
 
     #[test]
