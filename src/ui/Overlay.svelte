@@ -8,7 +8,7 @@
   // TargetBlock on top (combat line, time, Odyle, the target's red HP bar), then one row per player: class icon, name, CP, total,
   // per second and share over the class-coloured bar (`.bar-row`). Moved by dragging the header unless locked; the lock is this
   // PC's (localStorage, the overlay's own: it has no save file). Edit overlays moves it either way (EditFrame). Never takes the focus.
-  import { classColor, cpText, displayName, headText, odyleFor, short, viewRows, type MeterUpdate } from "../domain/meter.ts";
+  import { keepWho, classColor, cpText, displayName, headText, odyleFor, short, viewRows, type MeterUpdate } from "../domain/meter.ts";
   import { meterOverlayHide, meterReset, onMeter } from "../infra/meter.ts";
   import { classIcon } from "./classes.ts";
   import { ICON } from "./icons.ts";
@@ -23,7 +23,7 @@
     try { if (locked) localStorage.setItem(LOCK_KEY, "1"); else localStorage.removeItem(LOCK_KEY); } catch { /* not kept */ }
   }
 
-  const f = $derived(u?.fight);
+  const f = $derived(u?.fight && keepWho(u.fight, u.who)); // the DPS page's filter, as the meter echoes it
   const rows = $derived(f ? viewRows(f, u!.view) : []);
   const top = $derived(rows[0]?.perSec || 1);
 </script>

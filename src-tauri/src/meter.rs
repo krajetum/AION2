@@ -298,9 +298,10 @@ fn start(app: AppHandle) -> Update {
             return e.update();
         }
         let e = Engine::start();
+        *state.engine.lock().expect("meter state poisoned") = Some(e.clone());
+        // After storing the engine: a `meter_who` landing meanwhile reaches it, one before is read here.
         let who = state.auto.lock().map(|a| a.who.clone()).unwrap_or_default();
         e.set_who(&who);
-        *state.engine.lock().expect("meter state poisoned") = Some(e.clone());
         e
     };
     let first = e.update();
@@ -404,32 +405,28 @@ pub fn meter_target_mode(app: AppHandle, mode: String) {
 }
 
 /// Arms a Training Dummy run (`id` = the app's run id): goal "damage" with `damage`, else a time run with `limit_ms` (none = no limit).
+/// Arms a Training Dummy run (`id` = the app's run id): goal "damage" with `damage`, else a time run with `limit_ms` (none = no limit).
 #[tauri::command]
-pub fn dummy_arm(app: AppHandle, id: i64, goal: String, limit_ms: Option<i64>, damage: Option<i64>) {
-    use aion2_meter::dummy_run::Goal;
+pub fn dummy_arm(id: i64, goal: String, limit_ms: Option<i64>, damage: Option<i64>) {
+    use aion2_meter::dummy_run::{Arm, Goal};
     let goal = match (goal.as_str(), damage) {
         ("damage", Some(d)) if d > 0 => Goal::Damage(d),
         _ => Goal::Time(limit_ms.filter(|&l| l > 0)),
     };
-    if let Some(e) = engine(&app) {
-        e.dummy_arm(id, goal);
-    }
+    // The run is the meter crate's global: it works before the engine exists (it is fed once the capture runs).
+    aion2_meter::dummy_run::arm(Arm { goal, id });
 }
 
-/// Ends the running Training Dummy run as it is (kept).
+/// Ends the running Training Dummy run now (kept).
 #[tauri::command]
-pub fn dummy_stop(app: AppHandle) {
-    if let Some(e) = engine(&app) {
-        e.dummy_stop();
-    }
+pub fn dummy_stop() {
+    aion2_meter::dummy_run::stop(aion2_meter::clock::now_ms());
 }
 
 /// Drops the Training Dummy run, armed or going.
 #[tauri::command]
-pub fn dummy_cancel(app: AppHandle) {
-    if let Some(e) = engine(&app) {
-        e.dummy_cancel();
-    }
+pub fn dummy_cancel() {
+    aion2_meter::dummy_run::cancel();
 }
 
 /// Whose rows the meter sends: "all" | "party" | "me". Works before the engine starts: kept and applied at launch.

@@ -64,9 +64,9 @@ pub struct Update {
     /// Segments resent on the game connection over the last minute, % (`netstats.rs`): the loss, at most.
     pub loss_pct: Option<f64>,
     pub paused: bool,
-    /// Only you and your party (else everyone who hit the target): `who == "party"`, for older code paths.
+    /// `who == "party"`, for older code paths (the rows are never filtered here).
     pub party_only: bool,
-    /// Whose rows: "all" | "party" | "me" (the DPS page's filter; the overlay follows it).
+    /// The DPS page's filter, "all" | "party" | "me": the page and the overlay show the rows it keeps (`keepWho`).
     pub who: &'static str,
     /// "damage" | "healing" | "taken": what the rows are ranked by (the overlay follows it too).
     pub view: String,
@@ -394,11 +394,8 @@ impl Engine {
             }
             let dummy_target = fight.target.as_ref().is_some_and(|t| t.is_dummy).then_some(dps.target_id);
             fight.mark_party(self.storage.get_party_members().keys());
-            match who {
-                1 => fight.keep_party(),
-                2 => fight.keep_me(),
-                _ => {}
-            }
+            // The filter (`who`) is the UI's to apply (`src/domain/meter.ts` `keepWho`): the DPS Log's records and the
+            // static's uploads are built from this fight and keep every row.
             let mut targets = dps.detail_target_ids.clone();
             if targets.is_empty() && dps.target_id != 0 {
                 targets.push(dps.target_id);
@@ -658,22 +655,11 @@ impl Engine {
         self.paused.store(on, Ordering::Relaxed);
     }
 
-    /// The Training Dummy run: arm / stop / cancel (the app's buttons and its auto-start).
-    pub fn dummy_arm(&self, id: i64, goal: crate::dummy_run::Goal) {
-        crate::dummy_run::arm(crate::dummy_run::Arm { goal, id });
-    }
-    pub fn dummy_stop(&self) {
-        crate::dummy_run::stop();
-    }
-    pub fn dummy_cancel(&self) {
-        crate::dummy_run::cancel();
-    }
-
     /// The run for this update: the dummies known (storage read before the run's lock), named skills, your buffs on the dummy.
     fn dummy_run(&self, fight: &Fight, dummy_target: Option<i32>) -> Option<crate::snapshot::DummyRunLive> {
         let mut ids = self.storage.dummy_ids();
         ids.extend(dummy_target);
-        crate::dummy_run::set_dummies(&ids);
+        crate::dummy_run::set_dummies(&ids, crate::position::map_id());
         let run = crate::dummy_run::live(crate::clock::now_ms())?;
         let on_dummy = fight.target.as_ref().filter(|t| t.is_dummy);
         let target = on_dummy.map(|t| t.name.clone()).unwrap_or_default();

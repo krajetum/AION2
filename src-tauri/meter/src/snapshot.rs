@@ -604,7 +604,7 @@ mod tests {
     fn dummy_run_named_with_shares_and_every_skill() {
         use crate::dummy_run::{Arm, DummyRun, Goal, Hit};
         let mut r = DummyRun::default();
-        r.set_dummies(&[500]);
+        r.set_dummies(&[500], None);
         r.arm(Arm { goal: Goal::Time(None), id: 1 });
         for k in 0..15 {
             r.hit(Hit { actor: 7, target: 500, skill: 11_000_000 + k, dmg: 100, crit: k == 0, ts: 1_000 + k as i64, ..Default::default() }, 7);

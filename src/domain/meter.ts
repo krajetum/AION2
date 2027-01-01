@@ -285,6 +285,15 @@ export interface DummyRunLive {
 export type MeterWho = "all" | "party" | "me";
 export const METER_WHO: MeterWho[] = ["all", "party", "me"];
 
+/** The rows the DPS page and the overlay show for the filter; the fight itself (the DPS Log's record, the static's
+ *  upload) keeps every row. Party = you and your party members, reshared; me = your row at 100%. */
+export function keepWho(f: Fight, who: MeterWho | undefined): Fight {
+  if (!who || who === "all") return f;
+  const rows = f.rows.filter((r) => (who === "me" ? r.isYou : r.inParty) && !r.isOthers);
+  const total = rows.reduce((a, r) => a + r.damage, 0);
+  return { ...f, rows: rows.map((r) => ({ ...r, share: who === "me" ? 100 : total > 0 ? (r.damage / total) * 100 : 0 })) };
+}
+
 export interface HitRates { back: number; front: number; perfect: number; double: number; multi: number }
 /** Each count over the direct hits; null without direct hits (or counts). */
 export function hitRates(q: HitCounts | undefined | null): HitRates | null {

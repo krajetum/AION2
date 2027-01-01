@@ -37,8 +37,7 @@ export const meterReset = () => call("meter_reset");
 export const meterPause = (paused: boolean) => call("meter_pause", { paused });
 export const meterTargetMode = (mode: string) => call("meter_target_mode", { mode });
 export const meterReconnect = () => call("meter_reconnect");
-/** Only you and your party, or everyone who hit the target. */
-/** Whose rows the meter sends (the DPS page's filter; kept by the app until the engine starts). */
+/** The DPS page's filter, echoed in every update for the overlay (`keepWho`; the meter keeps it until its engine starts). */
 export const meterWho = (who: MeterWho) => call("meter_who", { who });
 /** Training Dummy runs (the meter's dummy_run.rs; the browser demo scripts one). */
 export const dummyArm = (id: number, goal: "time" | "damage", limitMs: number | null, damage: number | null) => call("dummy_arm", { id, goal, limitMs, damage });
@@ -297,7 +296,7 @@ function demoDummy(now: number): DummyRunLive | undefined {
 function demoUpdate(): MeterUpdate {
   const t = Date.now() - demo.start;
   if (!demo.paused) demo.dmg = DEMO_PARTY.map((p, i) => Math.round(p.rate * t / 1000 * (0.9 + 0.2 * Math.abs(Math.sin(t / 3000 + i)))));
-  const shown = DEMO_PARTY.map((p, i) => ({ p, i })).filter(({ i }) => demo.who === "all" || (demo.who === "party" ? i < 4 : i === 0));
+  const shown = DEMO_PARTY.map((p, i) => ({ p, i })); // every row: the filter is the UI's (domain/meter.ts keepWho), as with the real meter
   const total = shown.reduce((a, { i }) => a + demo.dmg[i], 0) || 1;
   const rows: PlayerRow[] = shown.map(({ p, i }) => ({
     id: i === 4 ? 16546 : i + 1, name: p.name, job: p.job, damage: demo.dmg[i], dps: demo.dmg[i] / Math.max(1, t / 1000),

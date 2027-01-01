@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hitRates, pctText, sumCounts, activeShare, activeText, advancedStats, clock, combatText, cpText, headText, hpLine, odyleText, hpText, fileSize, hpLeft, odyleFor, short, viewRows, type Fight, type MeterUpdate, type PlayerRow } from "./meter.ts";
+import { keepWho, hitRates, pctText, sumCounts, activeShare, activeText, advancedStats, clock, combatText, cpText, headText, hpLine, odyleText, hpText, fileSize, hpLeft, odyleFor, short, viewRows, type Fight, type MeterUpdate, type PlayerRow } from "./meter.ts";
 
 test("Odyle energy only for the character it belongs to", () => {
   const u = { odyle: { basic: 30, charged: 840, owner: "Naicha" } } as MeterUpdate;
@@ -146,4 +146,14 @@ test("advancedStats adds the hit quality when the meter sent it", () => {
   assert.equal(s["Double hit"], "10% | 2 of 20 direct hits");
   assert.equal(s["Multi-hit"], "50% | 30 extra hits");
   assert.equal(s["Back / Front"], "25% / 75% | of direct hits");
+});
+
+test("keepWho: everyone, your party reshared, or only you at 100% (the DPS Log keeps every row)", () => {
+  const r = (id: number, damage: number, o: Partial<PlayerRow> = {}) => ({ id, name: String(id), job: "", dps: 0, damage, share: 0, hps: 0, heal: 0, combatPower: 0, gearScore: 0,
+    isYou: false, inParty: false, isOthers: false, damageTaken: 0, hitsTaken: 0, skills: [], healSkills: [], ...o }) as PlayerRow;
+  const f: Fight = { target: null, targetMode: "", battleTimeMs: 1000, rows: [r(1, 300, { isYou: true, inParty: true }), r(2, 100, { inParty: true }), r(3, 600), r(4, 50, { isOthers: true, inParty: true })] };
+  assert.equal(keepWho(f, "all"), f);
+  assert.deepEqual(keepWho(f, "party").rows.map((x) => [x.id, x.share]), [[1, 75], [2, 25]]);
+  assert.deepEqual(keepWho(f, "me").rows.map((x) => [x.id, x.share]), [[1, 100]]);
+  assert.equal(f.rows.length, 4, "the fight itself is left alone");
 });

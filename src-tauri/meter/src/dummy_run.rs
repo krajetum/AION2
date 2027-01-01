@@ -17,6 +17,9 @@ use crate::snapshot::HitCounts;
 pub const BUFFER_MS: i64 = 3_000;
 /// A Time run ends this long after its limit by the wall clock: hits timed inside it can be parsed ~1 s late.
 pub const END_GRACE_MS: i64 = 1_500;
+/// A run armed right after another (auto-start) starts only after this long without your hits on a dummy: you keep
+/// attacking until the time-up sound, and those trailing hits must not start the next run.
+pub const QUIET_MS: i64 = 2_000;
 /// A hit more than this after your last hit of the skill is a new cast (as A2Tools' `CAST_GAP_MS`).
 pub const CAST_GAP_MS: i64 = 400;
 
@@ -102,6 +105,10 @@ pub struct DummyRun {
     elapsed: i64,
     last_hit: i64,
     dummies: HashSet<i32>,
+    /// The map the dummies were seen on: entity ids mean nothing on another one.
+    map: Option<i32>,
+    /// A re-arm's last own dummy hit: the run starts only after `QUIET_MS` without one (0 = at once).
+    quiet_from: i64,
     /// Your hits on targets not tagged yet, newest last.
     waiting: VecDeque<Hit>,
     skills: HashMap<(i32, bool), SkillTotal>,
@@ -116,7 +123,7 @@ impl Default for DummyRun {
     fn default() -> Self {
         Self {
             state: State::Idle, id: 0, goal: Goal::Time(None), start: 0, elapsed: 0, last_hit: 0,
-            dummies: HashSet::new(), waiting: VecDeque::new(), skills: HashMap::new(), per_second: Vec::new(),
+            dummies: HashSet::new(), map: None, quiet_from: 0, waiting: VecDeque::new(), skills: HashMap::new(), per_second: Vec::new(),
             damage: 0, hits: 0, crit: 0, q: HitCounts::default(),
         }
     }
@@ -124,17 +131,26 @@ impl Default for DummyRun {
 
 impl DummyRun {
     /// A new run waits for your first hit on a dummy (the dummies already known stay known).
+    /// Right after a run (auto-start), the new one waits for a pause in your hits (`QUIET_MS`).
     pub fn arm(&mut self, a: Arm) {
-        let dummies = std::mem::take(&mut self.dummies);
-        *self = DummyRun { state: State::Armed, id: a.id, goal: a.goal, dummies, ..DummyRun::default() };
+        let quiet_from = if matches!(self.state, State::Idle | State::Armed) { 0 } else { self.last_hit };
+        let (dummies, map) = (std::mem::take(&mut self.dummies), self.map);
+        *self = DummyRun { state: State::Armed, id: a.id, goal: a.goal, dummies, map, quiet_from, ..DummyRun::default() };
     }
 
-    /// Ends a running run as it is (its length = the last hit); before any hit there is nothing to keep.
-    pub fn stop(&mut self) {
+    /// Ends a running run at `now` (the time the player pressed Stop; at least 1 ms); past a time limit it is simply done.
+    /// Before any hit there is nothing to keep.
+    pub fn stop(&mut self, now: i64) {
         match self.state {
             State::Running => {
-                self.state = State::Stopped;
-                self.elapsed = (self.last_hit - self.start).max(0);
+                let e = (now.max(self.last_hit) - self.start).max(1);
+                match self.goal {
+                    Goal::Time(Some(limit)) if e >= limit => self.finish(limit),
+                    _ => {
+                        self.state = State::Stopped;
+                        self.elapsed = e;
+                    }
+                }
             }
             State::Armed => self.cancel(),
             _ => {}
@@ -142,8 +158,8 @@ impl DummyRun {
     }
 
     pub fn cancel(&mut self) {
-        let dummies = std::mem::take(&mut self.dummies);
-        *self = DummyRun { dummies, ..DummyRun::default() };
+        let (dummies, map) = (std::mem::take(&mut self.dummies), self.map);
+        *self = DummyRun { dummies, map, ..DummyRun::default() };
     }
 
     /// One damage packet; only yours (`me`, 0 = not known yet: none) with damage count.
@@ -152,10 +168,7 @@ impl DummyRun {
             return;
         }
         if self.dummies.contains(&h.target) {
-            if self.state == State::Armed {
-                self.begin(h.ts);
-            }
-            self.apply(h);
+            self.start_or_apply(h);
         } else {
             while self.waiting.front().is_some_and(|w| w.ts < h.ts - BUFFER_MS) {
                 self.waiting.pop_front();
@@ -164,8 +177,15 @@ impl DummyRun {
         }
     }
 
-    /// The dummies the engine knows now (kept: an id once a dummy stays one); hits waiting on them count.
-    pub fn set_dummies(&mut self, ids: &[i32]) {
+    /// The dummies the engine knows now on `map` (kept while on it; another map forgets them); hits waiting on them count.
+    pub fn set_dummies(&mut self, ids: &[i32], map: Option<i32>) {
+        if let Some(m) = map {
+            if self.map.is_some_and(|old| old != m) {
+                self.dummies.clear();
+                self.waiting.clear();
+            }
+            self.map = Some(m);
+        }
         self.dummies.extend(ids.iter().copied());
         if self.waiting.is_empty() || !self.active() {
             return;
@@ -173,13 +193,8 @@ impl DummyRun {
         let (mut on, rest): (Vec<Hit>, Vec<Hit>) = self.waiting.drain(..).partition(|w| self.dummies.contains(&w.target));
         self.waiting = rest.into();
         on.sort_by_key(|w| w.ts);
-        if self.state == State::Armed {
-            if let Some(first) = on.first() {
-                self.begin(first.ts);
-            }
-        }
         for w in on {
-            self.apply(w);
+            self.start_or_apply(w);
         }
     }
 
@@ -215,6 +230,18 @@ impl DummyRun {
         matches!(self.state, State::Armed | State::Running)
     }
 
+    /// A hit on a dummy: starts an armed run (a re-arm only after a pause), else counts.
+    fn start_or_apply(&mut self, h: Hit) {
+        if self.state == State::Armed {
+            if self.quiet_from > 0 && h.ts - self.quiet_from <= QUIET_MS {
+                self.quiet_from = self.quiet_from.max(h.ts);
+                return;
+            }
+            self.begin(h.ts);
+        }
+        self.apply(h);
+    }
+
     fn begin(&mut self, ts: i64) {
         self.state = State::Running;
         self.start = ts;
@@ -237,6 +264,7 @@ impl DummyRun {
         }
         if let Goal::Time(Some(limit)) = self.goal {
             if off > limit {
+                self.last_hit = self.last_hit.max(h.ts); // a re-arm's pause counts from here
                 self.finish(limit);
                 return;
             }
@@ -292,7 +320,7 @@ fn with<T>(f: impl FnOnce(&mut DummyRun) -> T) -> T {
 }
 
 pub fn arm(a: Arm) { with(|r| r.arm(a)) }
-pub fn stop() { with(|r| r.stop()) }
+pub fn stop(now: i64) { with(|r| r.stop(now)) }
 pub fn cancel() { with(|r| r.cancel()) }
 /// A run armed or running (one atomic load: `append_damage` asks before building a `Hit`).
 pub fn is_active() -> bool {
@@ -305,8 +333,8 @@ pub fn hit(h: Hit) {
         with(|r| r.hit(h, me));
     }
 }
-/// The training dummies the engine knows (ids), each update.
-pub fn set_dummies(ids: &[i32]) { with(|r| r.set_dummies(ids)) }
+/// The training dummies the engine knows (ids) and the map they are on, each update.
+pub fn set_dummies(ids: &[i32], map: Option<i32>) { with(|r| r.set_dummies(ids, map)) }
 pub fn live(now: i64) -> Option<RunState> { with(|r| r.live(now)) }
 
 #[cfg(test)]
@@ -322,7 +350,7 @@ mod tests {
 
     fn armed(goal: Goal) -> DummyRun {
         let mut r = DummyRun::default();
-        r.set_dummies(&[DUMMY]);
+        r.set_dummies(&[DUMMY], None);
         r.arm(Arm { goal, id: 42 });
         r
     }
@@ -343,7 +371,7 @@ mod tests {
         r.hit(h(1_000, 50), ME); // the engine hasn't tagged the dummy yet
         r.hit(h(1_400, 70), ME);
         assert_eq!(r.live(1_500).unwrap().state, "armed");
-        r.set_dummies(&[DUMMY]);
+        r.set_dummies(&[DUMMY], None);
         let s = r.live(1_600).unwrap();
         assert_eq!((s.state, s.start_ms, s.damage, s.hits), ("running", 1_000, 120, 2));
         // A hit older than the buffer when the tag comes is not kept.
@@ -351,7 +379,7 @@ mod tests {
         late.arm(Arm { goal: Goal::Time(None), id: 2 });
         late.hit(h(1_000, 50), ME);
         late.hit(h(1_000 + BUFFER_MS + 500, 70), ME);
-        late.set_dummies(&[DUMMY]);
+        late.set_dummies(&[DUMMY], None);
         assert_eq!(late.live(5_000).unwrap().start_ms, 1_000 + BUFFER_MS + 500);
     }
 
@@ -372,7 +400,7 @@ mod tests {
     #[test]
     fn counts_every_dummy() {
         let mut r = armed(Goal::Time(None));
-        r.set_dummies(&[DUMMY, 501]);
+        r.set_dummies(&[DUMMY, 501], None);
         r.hit(h(1_000, 100), ME);
         r.hit(Hit { target: 501, ..h(1_200, 50) }, ME);
         assert_eq!(r.live(1_300).unwrap().damage, 150);
@@ -451,14 +479,62 @@ mod tests {
         let mut r = armed(Goal::Time(None));
         r.hit(h(1_000, 100), ME);
         r.hit(h(4_000, 100), ME);
-        r.stop();
+        r.stop(4_000);
         let s = r.live(9_000).unwrap();
         assert_eq!((s.state, s.elapsed_ms, s.damage), ("stopped", 3_000, 200));
         r.cancel();
         assert_eq!(r.live(9_100), None);
         let mut armed_only = armed(Goal::Time(None));
-        armed_only.stop();
+        armed_only.stop(1);
         assert_eq!(armed_only.live(1), None, "stop before any hit = nothing to keep");
+    }
+
+    #[test]
+    fn a_rearm_waits_for_a_pause_in_your_hits() {
+        let mut r = armed(Goal::Time(Some(1_000)));
+        r.hit(h(1_000, 100), ME);
+        r.hit(h(2_500, 100), ME); // past the limit: done
+        assert_eq!(r.live(2_600).unwrap().state, "done");
+        r.arm(Arm { goal: Goal::Time(Some(1_000)), id: 43 }); // auto-start re-arms at once
+        r.hit(h(2_800, 100), ME); // still hitting: no new run
+        r.hit(h(3_500, 100), ME);
+        assert_eq!(r.live(3_600).unwrap().state, "armed");
+        r.hit(h(3_500 + QUIET_MS + 1, 100), ME); // after a pause: the next run
+        let s = r.live(6_000).unwrap();
+        assert_eq!((s.id, s.state, s.start_ms), (43, "running", 3_500 + QUIET_MS + 1));
+        let mut fresh = armed(Goal::Time(None)); // a first arm starts at once
+        fresh.hit(h(100, 5), ME);
+        assert_eq!(fresh.live(200).unwrap().state, "running");
+    }
+
+    #[test]
+    fn stop_keeps_the_time_pressed_and_after_the_limit_is_done() {
+        let mut r = armed(Goal::Time(None));
+        r.hit(h(1_000, 100), ME);
+        r.stop(1_000); // one hit, stopped at once: not 0 ms
+        assert_eq!(r.live(1_100).unwrap().elapsed_ms, 1);
+        let mut t = armed(Goal::Time(Some(2_000)));
+        t.hit(h(1_000, 100), ME);
+        t.stop(2_500);
+        assert_eq!(t.live(2_600).unwrap().elapsed_ms, 1_500, "stopped = the time pressed");
+        let mut late = armed(Goal::Time(Some(2_000)));
+        late.hit(h(1_000, 100), ME);
+        late.stop(3_200); // between the limit and the grace
+        let s = late.live(3_300).unwrap();
+        assert_eq!((s.state, s.elapsed_ms), ("done", 2_000));
+    }
+
+    #[test]
+    fn dummies_are_forgotten_on_another_map() {
+        let mut r = DummyRun::default();
+        r.set_dummies(&[DUMMY], Some(1));
+        r.arm(Arm { goal: Goal::Time(None), id: 1 });
+        r.set_dummies(&[], Some(2)); // a map change: the old ids may be anything now
+        r.hit(h(1_000, 100), ME);
+        assert_eq!(r.live(1_100).unwrap().state, "armed");
+        r.set_dummies(&[], None); // map not known: kept
+        r.set_dummies(&[DUMMY], Some(2));
+        assert_eq!(r.live(1_200).unwrap().state, "running", "the waiting hit counts once tagged on this map");
     }
 
     #[test]

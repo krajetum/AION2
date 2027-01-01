@@ -14,7 +14,7 @@
   import StatTile from "$lib/components/app/StatTile.svelte";
   import UnderlineTabs from "$lib/components/app/UnderlineTabs.svelte";
   import FightChart from "$lib/components/charts/FightChart.svelte";
-  import { activeText, clock, cpText, displayName, headText, hpLeft, hpLine, odyleFor, short, STATUS_TEXT, TARGET_MODES, viewRows, VIEWS, type MeterUpdate, type MeterView, type MeterWho, classColor, skillIconUrl } from "../../domain/meter.ts";
+  import { keepWho, activeText, clock, cpText, displayName, headText, hpLeft, hpLine, odyleFor, short, STATUS_TEXT, TARGET_MODES, viewRows, VIEWS, type MeterUpdate, type MeterView, type MeterWho, classColor, skillIconUrl } from "../../domain/meter.ts";
   import { trackSeries } from "../../domain/timeline.ts";
   import Gem from "@lucide/svelte/icons/gem";
   import TargetBlock from "../parts/TargetBlock.svelte";
@@ -34,7 +34,7 @@
 
   let picked = $state<number | null>(null); // endMs of a recent target shown instead of the live fight
   const past = $derived(picked == null ? undefined : ui.recentFights.find((r) => r.endMs === picked));
-  const f = $derived(past?.fight ?? u?.fight);
+  const f = $derived.by(() => { const x = past?.fight ?? u?.fight; return x && keepWho(x, ui.data.settings.meterWho); });
   const left = $derived(f?.target ? hpLeft(f.target) : undefined);
   const idle = $derived(ui.data.settings.dpsIdleSeconds);
   const idleText = $derived(idle ? `${idle} s without activity` : "never (Settings)");
@@ -165,7 +165,7 @@
           <Table.Cell class="w-8 text-muted-foreground">{#if expandable}<ChevronRight class="size-4 transition-transform {open.has(r.id) ? 'rotate-90' : ''}" />{/if}</Table.Cell>
           <Table.Cell><span class="flex items-center gap-2">{#if classIcon(r.job)}<img class="size-5 object-contain" src={classIcon(r.job)} alt={r.job} title={r.job}>{:else}<span class="size-5" aria-hidden="true"></span>{/if}
             <span class="font-medium {r.isYou ? 'text-primary' : ''} {!r.name ? 'font-normal text-muted-foreground' : ''}">{displayName(r)}</span>
-            {#if r.inParty && !r.isYou && u.who !== "party" && !u.partyOnly}<span class="text-xs text-muted-foreground">party</span>{/if}
+            {#if r.inParty && !r.isYou && ui.data.settings.meterWho === "all"}<span class="text-xs text-muted-foreground">party</span>{/if}
             {#if cp}<span class="inline-flex items-center gap-0.5 text-xs text-chart-2" title="Combat power"><Gem class="size-3" aria-hidden="true" />{cp}</span>{/if}</span></Table.Cell>
           <Table.Cell class="text-right tabular-nums">{short(value)}</Table.Cell>
           <Table.Cell class="text-right font-semibold tabular-nums">{short(perSec)}</Table.Cell>
@@ -187,6 +187,6 @@
       {/each}</Table.Body></Table.Root></div>
       <p class="hint px-4">{view === "taken" ? "Damage taken from the fight's monsters." : "Click a player for the skill breakdown (on a boss: hits, deaths and damage taken too)."}{#if unnamed}&nbsp;Players shown as #number: the game sends
         names on loading screens (teleport, zone change, dungeon), so start the companion before you enter.{/if}</p>
-    {:else}<div class="px-4"><Empty>{view === "healing" ? "No healing yet." : view === "taken" ? "No damage taken yet." : u.who === "me" ? (ui.meter?.profile ? "No damage from you yet." : "No damage from you yet: the meter learns who you are on the next loading screen.") : u.partyOnly ? "No damage from your party yet." : "No fight yet. Hit something."}</Empty></div>{/if}
+    {:else}<div class="px-4"><Empty>{view === "healing" ? "No healing yet." : view === "taken" ? "No damage taken yet." : ui.data.settings.meterWho === "me" ? (ui.meter?.profile ? "No damage from you yet." : "No damage from you yet: the meter learns who you are on the next loading screen.") : ui.data.settings.meterWho === "party" ? "No damage from your party yet." : "No fight yet. Hit something."}</Empty></div>{/if}
   </Card.Root>
 {/if}
