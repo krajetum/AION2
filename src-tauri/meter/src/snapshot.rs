@@ -449,6 +449,17 @@ mod tests {
     }
 
     #[test]
+    fn ludra_sanctuary_bosses_are_bosses() {
+        // Eternal Ludra Easy / Hard and their mini-bosses: missing from the older NPC table, so "Bosses" showed nothing (PR #230).
+        let lookup = crate::i18n::lookup::NpcLookup::new();
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/i18n/npcs");
+        lookup.load_from_json(&std::fs::read_to_string(dir.join("en.json")).unwrap());
+        for code in [2301038, 2300290, 2301030, 2301031, 2301032, 2300282, 2300283, 2300284] {
+            assert!(lookup.is_boss(code) && !lookup.is_training_dummy(code), "{code}");
+        }
+    }
+
+    #[test]
     fn healing_skills_and_damage_taken() {
         let mut d = dps();
         d.map.get_mut(&7).unwrap().heal_amount = 400.0;
