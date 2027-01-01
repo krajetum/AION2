@@ -19,6 +19,7 @@ export const PAGE: Record<Tab, [string, string]> = {
   pets: ["Pets", "Your pet collection: what is left to collect, and where."],
   dps: ["DPS Meter", "Live damage, healing and damage taken."],
   fights: ["DPS Log", "Every boss fight: personal bests and runs side by side."],
+  dummy: ["Training Dummy", "Runs on a training dummy, against the clock or to a damage goal: only your own damage counts."],
   arena: ["PvP Log", "Arena and battlefield matches, PvP kills, assists and deaths."],
   players: ["Players", "Any character's official profile: combat power, item level, stats."],
   guild: ["Static", "Boss alerts in Discord, the members' gear and their boss fights."],

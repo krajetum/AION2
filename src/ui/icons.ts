@@ -12,7 +12,7 @@ import {
 export const ICON: Record<string, Component> = {
   home: House, daily: Sun, weekly: CalendarDays, monthly: CalendarRange, plan: Timer, daevanion: Waypoints, gearopt: Shirt, season: Coins,
   crafting: Hammer, bell: Bell, bosses: Crown, arena: Swords, map: MapIcon, pets: PawPrint, dps: ChartColumn,
-  fights: ScrollText, enhance: Sparkles, players: UserSearch, guild: Users, wiki: BookOpen, trophies: Trophy,
+  fights: ScrollText, dummy: Crosshair, enhance: Sparkles, players: UserSearch, guild: Users, wiki: BookOpen, trophies: Trophy,
   news: Newspaper, settings: Settings, credits: Heart, download: Download, upload: Upload, pin: MapPin, search: Search,
   panel: PanelRight, chevron: ChevronRight, close: X, sound: Volume2, muted: VolumeX, play: Play, move: Move,
 };

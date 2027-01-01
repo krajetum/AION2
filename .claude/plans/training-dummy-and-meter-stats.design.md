@@ -280,7 +280,7 @@ export function packRuns(runs: DummyRun[]): unknown; export function unpackRuns(
 - [x] **T4.6** `infra/dummy.ts` (file + commands + browser demo run) and `app/dummy.ts` — files: `src/infra/dummy.ts`, `src/infra/meter.ts`, `src/app/dummy.ts`, `src/app/dummy.test.ts` — proves: "rename / notes / delete run / delete group"; the demo run shows in the browser
 - [x] **T4.7** Extract `FightView.svelte` from `Fights.svelte` (a pure move) — files: `src/ui/parts/FightView.svelte`, `src/ui/pages/Fights.svelte` — proves: browser-pane check of the DPS Log's opened fight
 - [x] **T4.7b** `FightView`: the damage chart also without `f.hp` (FightChart's `hp` is optional; no HP axis) — files: `FightView.svelte` — proves: browser check on a record without `hp`
-- [ ] **T4.8** Wiring: tab `dummy` in Combat after DPS Log, `ui.dummyRuns` load at start, `main.ts` takeRun + alert + nextArm + `lastSave` — files: `ui/state.svelte.ts`, `ui/App.svelte`, `main.ts` — proves: browser check (demo run saved once)
+- [x] **T4.8** Wiring: tab `dummy` in Combat after DPS Log, `ui.dummyRuns` load at start, `main.ts` takeRun + alert + nextArm + `lastSave` — files: `ui/state.svelte.ts`, `ui/App.svelte`, `main.ts` — proves: browser check (demo run saved once)
 - [ ] **T4.9** `Dummy.svelte`: setup (name, Time/Damage switch, limits + Custom, damage input, auto-start switch, Start run, New group, status), live card, runs list by group (Continue, tick two, rename, delete run / group) — files: `src/ui/pages/Dummy.svelte` — proves: browser-pane check
 - [ ] **T4.10** Opened run (FightView + notes) and Compare (summary table + SkillCompare + Timeline) — files: `Dummy.svelte` — proves: browser-pane check with two demo runs
 
