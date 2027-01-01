@@ -281,10 +281,11 @@ export function packRuns(runs: DummyRun[]): unknown; export function unpackRuns(
 - [x] **T4.7** Extract `FightView.svelte` from `Fights.svelte` (a pure move) — files: `src/ui/parts/FightView.svelte`, `src/ui/pages/Fights.svelte` — proves: browser-pane check of the DPS Log's opened fight
 - [x] **T4.7b** `FightView`: the damage chart also without `f.hp` (FightChart's `hp` is optional; no HP axis) — files: `FightView.svelte` — proves: browser check on a record without `hp`
 - [x] **T4.8** Wiring: tab `dummy` in Combat after DPS Log, `ui.dummyRuns` load at start, `main.ts` takeRun + alert + nextArm + `lastSave` — files: `ui/state.svelte.ts`, `ui/App.svelte`, `main.ts` — proves: browser check (demo run saved once)
-- [ ] **T4.9** `Dummy.svelte`: setup (name, Time/Damage switch, limits + Custom, damage input, auto-start switch, Start run, New group, status), live card, runs list by group (Continue, tick two, rename, delete run / group) — files: `src/ui/pages/Dummy.svelte` — proves: browser-pane check
-- [ ] **T4.10** Opened run (FightView + notes) and Compare (summary table + SkillCompare + Timeline) — files: `Dummy.svelte` — proves: browser-pane check with two demo runs
+- [x] **T4.9** `Dummy.svelte`: setup (name, Time/Damage switch, limits + Custom, damage input, auto-start switch, Start run, New group, status), live card, runs list by group (Continue, tick two, rename, delete run / group) — files: `src/ui/pages/Dummy.svelte` — proves: browser-pane check
+- [x] **T4.10** Opened run (FightView + notes) and Compare (summary table + SkillCompare + Timeline) — files: `Dummy.svelte` — proves: browser-pane check with two demo runs
 
 ## Build changes
+- 2027-01-01, T4.9: `parseAmount` added to `domain/dummy.ts` (the damage goal typed as "10M" / "500k"); auto-start arms once per page visit when the meter connects, so Cancel stays cancelled.
 - 2027-01-01, T4.4: `groupsOf` returns each group's `startMs` instead of a label (the date text is the UI's, the domain stays locale-free).
 
 ## Risks

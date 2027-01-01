@@ -33,6 +33,14 @@ export function parseClock(s: string): number | null {
   return secs > 0 ? secs * 1000 : null;
 }
 
+/** A damage goal as typed: "41,222,626", "500k", "41.2M"; zero or anything else → null. */
+export function parseAmount(s: string): number | null {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*([kKmM]?)\s*$/.exec(s.replace(/,/g, ""));
+  if (!m) return null;
+  const n = Math.round(Number(m[1]) * (m[2].toLowerCase() === "m" ? 1e6 : m[2].toLowerCase() === "k" ? 1e3 : 1));
+  return n > 0 ? n : null;
+}
+
 /** A finished run as a record: one row (you), the DPS Log's fields, no boss HP. */
 export function runFrom(live: DummyRunLive, meta: RunMeta): DummyRun {
   const ms = Math.max(1, live.elapsedMs), secs = ms / 1000;

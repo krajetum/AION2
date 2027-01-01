@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupsOf, nextArm, nextName, packRuns, parseClock, runFrom, startGroup, summary, takeRun, unpackRuns, type DummyRun, type RunMeta } from "./dummy.ts";
+import { parseAmount, groupsOf, nextArm, nextName, packRuns, parseClock, runFrom, startGroup, summary, takeRun, unpackRuns, type DummyRun, type RunMeta } from "./dummy.ts";
 import type { DummyRunLive } from "./meter.ts";
 
 const Q = { direct: 10, back: 1, front: 9, perfect: 3, double: 2, multi: 4, multiHits: 8 };
@@ -92,4 +92,12 @@ test("packRuns/unpackRuns round trip, bad entries dropped", () => {
   assert.deepEqual(unpackRuns({ format: 1, runs: [{ id: 5 }, null, "x"] }), []);
   assert.deepEqual(unpackRuns(null), []);
   assert.deepEqual(unpackRuns({ format: 99, runs: [] }), []);
+});
+
+test("parseAmount reads plain numbers and K / M", () => {
+  assert.equal(parseAmount("41,222,626"), 41_222_626);
+  assert.equal(parseAmount("500k"), 500_000);
+  assert.equal(parseAmount("41.2M"), 41_200_000);
+  assert.equal(parseAmount("0"), null);
+  assert.equal(parseAmount("lots"), null);
 });
