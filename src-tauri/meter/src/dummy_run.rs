@@ -601,8 +601,27 @@ mod tests {
         for t in (3_000..6_000).step_by(500) {
             r.hit(tick(t, 10), ME); // ticking all along: not a hit of yours that holds the pause
         }
-        r.hit(h(2_500 + QUIET_MS + 1, 100), ME);
+        r.hit(h(6_000, 100), ME); // 3.5 s after your last direct hit, 0.5 s after a tick
         assert_eq!(r.live(6_100).unwrap().state, "running");
+    }
+
+    #[test]
+    fn a_damage_run_counts_no_tick_before_its_start() {
+        let mut r = armed(Goal::Damage(150));
+        r.hit(tick(1_000, 100), ME); // before the start: not counted
+        r.hit(h(1_200, 100), ME);
+        assert_eq!(r.live(1_300).unwrap().state, "running");
+        r.hit(tick(1_500, 60), ME); // a tick once it runs reaches the goal
+        let s = r.live(1_600).unwrap();
+        assert_eq!((s.state, s.damage), ("done", 160));
+    }
+
+    #[test]
+    fn stop_with_only_ticks_keeps_nothing() {
+        let mut r = armed(Goal::Time(None));
+        r.hit(tick(1_000, 10), ME);
+        r.stop(2_000);
+        assert_eq!(r.live(2_100), None);
     }
 
     #[test]

@@ -30,7 +30,7 @@ should and only the DoT is a problem.)
 
 ## Deferred
 - **D1. The last run's DoT inside the next run** — ticks of a DoT applied before the next run's first direct hit still count in
-  it once it started. Why later: telling them apart needs the DoT's application time per skill; usually a few ticks. Revisit
+  it once it started; an opener that is only a DoT moves the start to your first direct hit (its earlier ticks are lost). Why later: telling them apart needs the DoT's application time per skill; usually a few ticks. Revisit
   when: the player sees runs with DoT damage before their own casts.
 
 ## Open questions
