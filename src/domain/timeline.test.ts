@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Fight, PlayerRow } from "./meter.ts";
-import { OTHER, keepOrder, runningAverage, skillColor, skillLines, stackSeries, burst, downtime, MAX_SECONDS, newTrack, opener, perSecond, sample, sampleTrack, phases, smooth, trackSeries, windowTotals } from "./timeline.ts";
+import { OTHER, SKILL_COLORS, keepOrder, runningAverage, skillColor, skillLines, burst, downtime, MAX_SECONDS, newTrack, opener, perSecond, sample, sampleTrack, phases, smooth, trackSeries, windowTotals } from "./timeline.ts";
 
 const fight = (ms: number, damage: number, isBoss = true): Fight =>
   ({ target: { name: "Boss", isBoss, maxHp: 1, currentHp: -1, damageDealt: 0 }, targetMode: "", battleTimeMs: ms, rows: [{ isYou: true, damage } as PlayerRow] });
@@ -63,11 +63,6 @@ test("HP phases cut at the first second under each mark, the last one to the end
   assert.deepEqual(phases([100, 40, 10], {}, undefined).map((x) => [x.from, x.to, x.hpFrom, x.hpTo]), [[0, 1, 100, 75], [1, 2, 75, 25], [2, 3, 25, 10]]);
 });
 
-test("stackSeries", () => {
-  assert.deepEqual(stackSeries([[1, 2], [10, 20], [100]]), [[1, 2], [11, 22], [111, 22]]);
-  assert.deepEqual(stackSeries([]), []);
-});
-
 test("runningAverage", () => {
   assert.deepEqual(runningAverage([10, 20, 0, 30]), [10, 15, 10, 15]);
   assert.deepEqual(runningAverage([]), []);
@@ -102,4 +97,10 @@ test("keepOrder: names keep their places, new ones after them, Other last, gone 
   assert.deepEqual(keepOrder([], ["B", "A", OTHER]), ["B", "A", OTHER]);
   assert.deepEqual(keepOrder(["B", "A", OTHER], ["A", "B", "C", OTHER]), ["B", "A", "C", OTHER]);
   assert.deepEqual(keepOrder(["B", "A", "C"], ["C", "A"]), ["A", "C"]);
+});
+
+test("skill colours start with the chart tokens, as the DPS meter's rows", () => {
+  assert.deepEqual(SKILL_COLORS.slice(0, 5), ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5"]);
+  assert.ok(SKILL_COLORS.length >= 8, "8 skills, no colour twice");
+  assert.ok(SKILL_COLORS.slice(5).every((c) => !/^#(e879f9|38bdf8|f97316|a3e635)$/i.test(c)), "no bright extras");
 });

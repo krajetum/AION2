@@ -14,7 +14,7 @@ export interface DummyRun extends FightRecord {
   limitMs: number | null; // a Time run's limit (null = none)
   damageGoal: number | null; // a Damage run's goal
   notes: string;
-  seriesKind?: "skills"; // `series` = skill name → seconds (the stacked chart); absent = older runs: one line, your total
+  seriesKind?: "skills"; // `series` = skill name → seconds (the skill chart's lines); absent = older runs: one line, your total
 }
 
 export { OTHER } from "./timeline.ts";

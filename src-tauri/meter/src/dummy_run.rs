@@ -96,6 +96,30 @@ pub struct RunState {
     pub skills: Vec<SkillTotal>,
     /// Your damage in each second of the run.
     pub per_second: Vec<i64>,
+    /// Your scrolls, food and potions and how long each was on during the run (`note_buffs`), by name.
+    pub consumables: Vec<Consumable>,
+}
+
+/// One of your timed buffs on now (`buff_timers`), as the engine hands it over each update.
+#[derive(Debug, Clone)]
+pub struct OnBuff {
+    pub id: u32,
+    pub name: String,
+    /// `buffs::timer_kind`: only "scroll", "food" and "potion" are counted here.
+    pub kind: &'static str,
+    pub icon: Option<String>,
+    /// When it ends, this machine's clock (as the run's times).
+    pub end_ms: i64,
+}
+
+/// A consumable's time on within the run.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Consumable {
+    pub id: u32,
+    pub name: String,
+    pub kind: &'static str,
+    pub icon: Option<String>,
+    pub up_ms: i64,
 }
 
 #[derive(Debug)]
@@ -119,6 +143,11 @@ pub struct DummyRun {
     hits: i32,
     crit: i32,
     q: HitCounts,
+    /// Scrolls, food and potions on during the run, from your buff timers (the fight's tracks miss one put on long
+    /// before the dummy fight: "No scroll or food" with a scroll on, 2027-01-01, `dummy-chart-lines-scrolls.plan.md`).
+    consumables: Vec<Consumable>,
+    /// Up to when `consumables` counted.
+    noted: i64,
 }
 
 impl Default for DummyRun {
@@ -126,7 +155,7 @@ impl Default for DummyRun {
         Self {
             state: State::Idle, id: 0, goal: Goal::Time(None), start: 0, elapsed: 0, last_hit: 0,
             dummies: HashSet::new(), map: None, quiet_from: 0, waiting: VecDeque::new(), skills: HashMap::new(), per_second: Vec::new(),
-            damage: 0, hits: 0, crit: 0, q: HitCounts::default(),
+            damage: 0, hits: 0, crit: 0, q: HitCounts::default(), consumables: Vec::new(), noted: 0,
         }
     }
 }
@@ -233,8 +262,45 @@ impl DummyRun {
         skills.sort_by(|a, b| b.damage.cmp(&a.damage).then(a.skill.cmp(&b.skill)));
         Some(RunState {
             id: self.id, state, start_ms: self.start, elapsed_ms: elapsed, damage: self.damage, hits: self.hits,
-            crit: self.crit, q: self.q, skills, per_second: self.per_second.clone(),
+            crit: self.crit, q: self.q, skills, per_second: self.per_second.clone(), consumables: self.consumables.clone(),
         })
+    }
+
+    /// Your timed buffs on at `now` (each update): the time since the last call that falls inside the run, up to each
+    /// scroll / food / potion's end, is added to it. Armed: nothing yet; after the run's end: nothing more.
+    pub fn note_buffs(&mut self, now: i64, on: &[OnBuff]) {
+        let end = match (self.state, self.goal) {
+            (State::Running, Goal::Time(Some(limit))) => self.start + limit,
+            (State::Running, _) => now,
+            (State::Done | State::Stopped, _) => self.start + self.elapsed,
+            _ => return,
+        };
+        let from = self.noted.max(self.start);
+        let to = now.min(end);
+        if to <= from {
+            return;
+        }
+        let mut seen: HashSet<&str> = HashSet::new();
+        for b in on.iter().filter(|b| matches!(b.kind, "scroll" | "food" | "potion") && b.end_ms > from) {
+            if !seen.insert(b.name.as_str()) {
+                continue; // one name = one buff, however many instances (the longest: they overlap)
+            }
+            let up = on.iter().filter(|o| o.name == b.name).map(|o| o.end_ms).max().unwrap_or(b.end_ms).min(to) - from;
+            match self.consumables.iter_mut().find(|c| c.name == b.name) {
+                Some(c) => c.up_ms += up,
+                None => self.consumables.push(Consumable { id: b.id, name: b.name.clone(), kind: b.kind, icon: b.icon.clone(), up_ms: up }),
+            }
+        }
+        self.noted = to;
+    }
+
+    /// A run whose consumables still need a `note_buffs`: running, or done / stopped with its last stretch not counted yet.
+    pub fn counting(&self) -> bool {
+        match self.state {
+            State::Running => true,
+            State::Done | State::Stopped => self.noted < self.start + self.elapsed,
+            _ => false,
+        }
     }
 
     /// Armed or running: hits matter.
@@ -243,8 +309,13 @@ impl DummyRun {
     }
 
     /// A hit on a dummy: starts an armed run (a re-arm only after a pause), else counts.
+    /// Only a direct hit of yours starts a run: a DoT tick (a DoT still ticking after the last run's limit) is ignored while
+    /// armed, and doesn't hold the re-arm's pause either (the pause is you still attacking).
     fn start_or_apply(&mut self, h: Hit) {
         if self.state == State::Armed {
+            if h.dot {
+                return;
+            }
             if self.quiet_from > 0 && h.ts - self.quiet_from <= QUIET_MS {
                 self.quiet_from = self.quiet_from.max(h.ts);
                 return;
@@ -353,6 +424,8 @@ pub fn hit(h: Hit) {
 /// The training dummies the engine knows (ids) and the map they are on, each update.
 pub fn set_dummies(ids: &[i32], map: Option<i32>) { with(|r| r.set_dummies(ids, map)) }
 pub fn live(now: i64) -> Option<RunState> { with(|r| r.live(now)) }
+pub fn note_buffs(now: i64, on: &[OnBuff]) { with(|r| r.note_buffs(now, on)) }
+pub fn counting() -> bool { with(|r| r.counting()) }
 
 #[cfg(test)]
 mod tests {
@@ -523,6 +596,65 @@ mod tests {
         }
     }
 
+    fn scroll(end_ms: i64) -> OnBuff {
+        OnBuff { id: 22_100_001, name: "Attack Scroll".into(), kind: "scroll", icon: None, end_ms }
+    }
+
+    #[test]
+    fn a_scroll_on_before_the_run_counts_the_whole_run() {
+        let mut r = armed(Goal::Time(Some(3_000)));
+        r.note_buffs(500, &[scroll(900_000)]); // armed: nothing yet
+        r.hit(h(1_000, 100), ME);
+        for now in [1_200, 2_200, 3_200, 4_600] {
+            r.note_buffs(now, &[scroll(900_000), OnBuff { kind: "class", name: "Noble Aura".into(), ..scroll(900_000) }]);
+        }
+        r.hit(h(4_100, 100), ME); // past the limit: done at 3 s
+        r.note_buffs(5_000, &[scroll(900_000)]);
+        let s = r.live(5_100).unwrap();
+        assert_eq!(s.state, "done");
+        assert_eq!(s.consumables.iter().map(|c| (c.name.as_str(), c.up_ms)).collect::<Vec<_>>(), [("Attack Scroll", 3_000)], "class buffs stay the fight's");
+    }
+
+    #[test]
+    fn a_scroll_that_ends_mid_run_counts_until_it_ends() {
+        let mut r = armed(Goal::Time(None));
+        r.hit(h(1_000, 100), ME);
+        r.note_buffs(2_000, &[scroll(2_500)]);
+        r.note_buffs(3_000, &[scroll(2_500)]); // still listed a moment after its end
+        r.note_buffs(4_000, &[]);
+        assert_eq!(r.live(4_100).unwrap().consumables[0].up_ms, 1_500);
+    }
+
+    #[test]
+    fn the_tail_after_a_damage_goal_counts_once_done() {
+        let mut r = armed(Goal::Damage(200));
+        r.hit(h(1_000, 100), ME);
+        r.note_buffs(1_200, &[scroll(900_000)]);
+        r.hit(h(1_350, 100), ME); // reaches the goal between two updates: done at 350 ms
+        assert!(r.counting(), "the engine must still hand over the buffs once");
+        r.note_buffs(1_400, &[scroll(900_000)]);
+        assert!(!r.counting());
+        let s = r.live(1_500).unwrap();
+        assert_eq!((s.state, s.consumables[0].up_ms), ("done", 350));
+    }
+
+    #[test]
+    fn one_name_counts_once_in_an_update() {
+        let mut r = armed(Goal::Time(None));
+        r.hit(h(1_000, 100), ME);
+        r.note_buffs(2_000, &[scroll(900_000), OnBuff { id: 22_100_002, ..scroll(1_500) }]);
+        assert_eq!(r.live(2_100).unwrap().consumables[0].up_ms, 1_000);
+    }
+
+    #[test]
+    fn consumables_start_again_with_each_run() {
+        let mut r = armed(Goal::Time(Some(1_000)));
+        r.hit(h(1_000, 100), ME);
+        r.note_buffs(1_500, &[scroll(900_000)]);
+        r.arm(Arm { goal: Goal::Time(Some(1_000)), id: 43 });
+        assert!(r.live(1_600).unwrap().consumables.is_empty());
+    }
+
     #[test]
     fn set_goal_on_an_armed_run_the_run_ends_at_the_new_limit() {
         let mut r = armed(Goal::Time(Some(120_000)));
@@ -552,6 +684,82 @@ mod tests {
         assert!(!r.set_goal(42, Goal::Time(Some(60_000))), "running: the page must keep the old goal for this run");
         r.hit(h(3_500, 100), ME);
         assert_eq!(r.live(3_600).unwrap().state, "done");
+    }
+
+    fn tick(ts: i64, dmg: i64) -> Hit {
+        Hit { dot: true, skill: 11090000, ..h(ts, dmg) }
+    }
+
+    #[test]
+    fn a_dot_tick_after_a_time_run_doesnt_start_the_next() {
+        let mut r = armed(Goal::Time(Some(1_000)));
+        r.hit(h(1_000, 100), ME);
+        r.hit(tick(1_900, 10), ME);
+        r.hit(tick(2_100, 10), ME); // past the limit: done
+        assert_eq!(r.live(2_200).unwrap().state, "done");
+        r.arm(Arm { goal: Goal::Time(Some(1_000)), id: 43 });
+        for t in [5_000, 8_000, 11_000] {
+            r.hit(tick(t, 10), ME); // the DoT goes on, 3 s apart: no run
+        }
+        let s = r.live(11_100).unwrap();
+        assert_eq!((s.id, s.state, s.damage), (43, "armed", 0));
+        r.hit(h(12_000, 100), ME); // your next direct hit starts it
+        let s = r.live(12_100).unwrap();
+        assert_eq!((s.state, s.start_ms, s.damage), ("running", 12_000, 100));
+        r.hit(tick(12_500, 10), ME); // ticks count once it runs
+        assert_eq!(r.live(12_600).unwrap().damage, 110);
+    }
+
+    #[test]
+    fn a_dot_tick_doesnt_start_a_first_armed_run() {
+        let mut r = armed(Goal::Time(None));
+        r.hit(tick(1_000, 10), ME);
+        assert_eq!(r.live(1_100).unwrap().state, "armed");
+        r.hit(h(1_200, 100), ME);
+        assert_eq!(r.live(1_300).unwrap().start_ms, 1_200);
+    }
+
+    #[test]
+    fn the_pause_counts_direct_hits_only() {
+        let mut r = armed(Goal::Time(Some(1_000)));
+        r.hit(h(1_000, 100), ME);
+        r.hit(h(2_500, 100), ME); // done
+        r.arm(Arm { goal: Goal::Time(Some(1_000)), id: 43 });
+        for t in (3_000..6_000).step_by(500) {
+            r.hit(tick(t, 10), ME); // ticking all along: not a hit of yours that holds the pause
+        }
+        r.hit(h(6_000, 100), ME); // 3.5 s after your last direct hit, 0.5 s after a tick
+        assert_eq!(r.live(6_100).unwrap().state, "running");
+    }
+
+    #[test]
+    fn a_damage_run_counts_no_tick_before_its_start() {
+        let mut r = armed(Goal::Damage(150));
+        r.hit(tick(1_000, 100), ME); // before the start: not counted
+        r.hit(h(1_200, 100), ME);
+        assert_eq!(r.live(1_300).unwrap().state, "running");
+        r.hit(tick(1_500, 60), ME); // a tick once it runs reaches the goal
+        let s = r.live(1_600).unwrap();
+        assert_eq!((s.state, s.damage), ("done", 160));
+    }
+
+    #[test]
+    fn stop_with_only_ticks_keeps_nothing() {
+        let mut r = armed(Goal::Time(None));
+        r.hit(tick(1_000, 10), ME);
+        r.stop(2_000);
+        assert_eq!(r.live(2_100), None);
+    }
+
+    #[test]
+    fn a_buffered_dot_tick_doesnt_start_a_run() {
+        let mut r = DummyRun::default();
+        r.arm(Arm { goal: Goal::Time(None), id: 42 });
+        r.hit(tick(1_000, 10), ME); // the dummy not tagged yet: waits
+        r.hit(h(1_500, 100), ME);
+        r.set_dummies(&[DUMMY], None);
+        let s = r.live(1_600).unwrap();
+        assert_eq!((s.state, s.start_ms, s.damage), ("running", 1_500, 100));
     }
 
     #[test]
