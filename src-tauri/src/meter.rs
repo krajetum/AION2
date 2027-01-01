@@ -403,6 +403,35 @@ pub fn meter_target_mode(app: AppHandle, mode: String) {
     }
 }
 
+/// Arms a Training Dummy run (`id` = the app's run id): goal "damage" with `damage`, else a time run with `limit_ms` (none = no limit).
+#[tauri::command]
+pub fn dummy_arm(app: AppHandle, id: i64, goal: String, limit_ms: Option<i64>, damage: Option<i64>) {
+    use aion2_meter::dummy_run::Goal;
+    let goal = match (goal.as_str(), damage) {
+        ("damage", Some(d)) if d > 0 => Goal::Damage(d),
+        _ => Goal::Time(limit_ms.filter(|&l| l > 0)),
+    };
+    if let Some(e) = engine(&app) {
+        e.dummy_arm(id, goal);
+    }
+}
+
+/// Ends the running Training Dummy run as it is (kept).
+#[tauri::command]
+pub fn dummy_stop(app: AppHandle) {
+    if let Some(e) = engine(&app) {
+        e.dummy_stop();
+    }
+}
+
+/// Drops the Training Dummy run, armed or going.
+#[tauri::command]
+pub fn dummy_cancel(app: AppHandle) {
+    if let Some(e) = engine(&app) {
+        e.dummy_cancel();
+    }
+}
+
 /// Whose rows the meter sends: "all" | "party" | "me". Works before the engine starts: kept and applied at launch.
 #[tauri::command]
 pub fn meter_who(app: AppHandle, who: String) {

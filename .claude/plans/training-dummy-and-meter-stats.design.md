@@ -274,7 +274,7 @@ export function packRuns(runs: DummyRun[]): unknown; export function unpackRuns(
 **Tasks**
 - [x] **T4.1** `dummy_run.rs`: `DummyRun` struct + thin global + tests (start, buffer, filter, summons, cut, grace, goal, idle gap, casts, stop/cancel) — files: `src-tauri/meter/src/dummy_run.rs`, `lib.rs` — proves: the cargo tests above
 - [x] **T4.2** Hook in `append_damage` + engine `set_dummies` / named `Update.dummy_run` / buffs + NOTICE entry — files: `combat/data_storage.rs`, `engine.rs`, `src-tauri/meter/NOTICE.md` — proves: cargo test suite green, `replay` of a dummy recording prints the run (manual)
-- [ ] **T4.3** Tauri commands + `savefile.rs` allow-list — files: `src-tauri/src/meter.rs`, `lib.rs`, `savefile.rs` — proves: cargo "checked allows dummy-runs.json"; `cargo build`
+- [x] **T4.3** Tauri commands + `savefile.rs` allow-list — files: `src-tauri/src/meter.rs`, `lib.rs`, `savefile.rs` — proves: cargo "checked allows dummy-runs.json"; `cargo build`
 - [ ] **T4.4** `domain/dummy.ts` (`parseClock`, `runFrom`, `takeRun`, `nextArm`, `startGroup`, `nextName`, `groupsOf`, `summary`, pack/unpack) + tests — files: `src/domain/dummy.ts`, `dummy.test.ts`, `domain/meter.ts` (`DummyRunLive`) — proves: the dummy.test.ts cases
 - [ ] **T4.5** Channel `dummy` + sound fallback — files: `src/domain/alerts.ts`, `alerts.test.ts` — proves: "dummy channel exists"
 - [ ] **T4.6** `infra/dummy.ts` (file + commands + browser demo run) and `app/dummy.ts` — files: `src/infra/dummy.ts`, `src/infra/meter.ts`, `src/app/dummy.ts`, `src/app/dummy.test.ts` — proves: "rename / notes / delete run / delete group"; the demo run shows in the browser
