@@ -141,6 +141,14 @@ fn claim(s: &mut State, profile: Option<&str>) -> Option<Wallet> {
     Some(w)
 }
 
+/// The Power Shard stacks of one frame into the Training Dummy run (`dummy_run::shard_stack`). Only frames the parser reads
+/// (`tap::install`), never embedded copies: a late copy of an older amount would make the next drop count twice.
+pub fn observe_shards(frame: &[u8], now_ms: i64) {
+    for (id, code, n, change) in shard_changes(frame) {
+        crate::dummy_run::shard_stack(id, code, n as i64, now_ms, change);
+    }
+}
+
 /// Reads one game frame (its length varint, 2-byte type, body), as the parser hands it on.
 pub fn observe(frame: &[u8], now_ms: i64) {
     let mut guard = STATE.lock();
@@ -206,6 +214,23 @@ fn amounts(body: &[u8]) -> BTreeMap<u32, u64> {
     stacks(body, |c| CODES.contains(&c)).into_iter().map(|(_, code, n, _)| (code, n)).collect()
 }
 
+/// The Power Shard stacks in the bag of a bag-change record (`1b 56`, change true) or a whole inventory (`11 56`, false):
+/// (stack id, code, amount, change). Every shard, whatever the Crafting codes: a Training Dummy run counts the drops.
+pub(crate) fn shard_changes(frame: &[u8]) -> Vec<(u32, u32, u64, bool)> {
+    let len = read_varint(frame, 0);
+    if len.length <= 0 {
+        return Vec::new();
+    }
+    let body = len.length as usize + 2;
+    let change = match frame.get(body - 2..body) {
+        Some([0x1B, 0x56]) => true,
+        Some([0x11, 0x56]) => false,
+        _ => return Vec::new(),
+    };
+    stacks(&frame[body..], |c| crate::dummy_run::SHARDS.iter().any(|s| s.0 == c))
+        .into_iter().filter(|s| s.3 == 1).map(|(id, code, n, _)| (id, code, n, change)).collect()
+}
+
 /// Every item of a code `wanted` takes in a record: (stack id, code, pieces, where), the id the u32 before `00 <place u16> 00`
 /// (0 when the record starts too close to read it), where the byte after the amount.
 pub(crate) fn stacks(body: &[u8], wanted: impl Fn(u32) -> bool) -> Vec<(u32, u32, u64, u8)> {
@@ -231,6 +256,17 @@ mod tests {
 
     /// 2026-10-27 12:47, the shop: Nightmare Coins 35,085 (spent 3k of "38k"), then a record of three items: the
     /// bound Kina used up, Kina 5,061,092, and another item.
+    /// 2027-01-01, the player's recording: a Power Shard used on a dummy = one bag change of its stack, −1 (30,241 here);
+    /// an item of another code in the same kind of record is no shard.
+    #[test]
+    fn shard_changes_from_the_recording() {
+        let used = hex("2f1b56010100378405000008010021f4cb1f2176000000000000012d00000000000000000000000000001600");
+        assert_eq!(shard_changes(&used), vec![(0x0005_8437, 533_460_001, 30_241, true)]);
+        let other = hex("2f1b560101005531080000d000009e15a21f0901000000000000011b00000002008025cce9a2010000002600");
+        assert!(shard_changes(&other).is_empty());
+        assert!(shard_changes(&hex("0e0036c30992d2a2010000")).is_empty(), "another record");
+    }
+
     #[test]
     fn changed_items_update_the_amounts() {
         let mut s = State::default();

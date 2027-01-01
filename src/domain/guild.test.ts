@@ -82,6 +82,15 @@ test("parseGuildFights: bad records dropped, rows filled in", () => {
   assert.deepEqual(got[1].rows[0].skills, []);
 });
 
+test("parseGuildFights keeps a skill's hit counts (Static > Fights' Perfect / Double / Multi-hit)", () => {
+  const q = { direct: 10, back: 1, front: 9, perfect: 2, double: 3, multi: 1, multiHits: 2 };
+  const skill = { name: "Slash", damage: 100, hits: 10, critRate: 0.4, share: 1, dot: false, icon: null, q };
+  const bad = { ...skill, name: "Bolt", q: { direct: "10", back: -1 } };
+  const got = parseGuildFights({ fights: [fight("A", 1, 10, true, [{ ...row("A", 1, { isYou: true }), skills: [skill, bad] }])] });
+  assert.deepEqual(got[0].rows[0].skills[0].q, q);
+  assert.equal(got[0].rows[0].skills[1].q, undefined, "a malformed one dropped");
+});
+
 test("memberBests: per member, best DPS first; fastest kill only from kills", () => {
   const b = memberBests([fight("A", 100, 90_000), fight("A", 150, 120_000, false), fight("B", 200, 60_000)]);
   assert.deepEqual(b.map((x) => [x.char, x.fights, x.dps?.battleTimeMs, x.fastest?.battleTimeMs]),

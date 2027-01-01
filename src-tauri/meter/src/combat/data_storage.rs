@@ -1494,7 +1494,7 @@ impl DataStorage {
                 actor: resolved, target: target_id, skill: skill_code, dot: pdp.is_dot(), dmg: pdp.total_damage() as i64,
                 crit: pdp.is_crit(), back: sp.contains(&SpecialDamage::Back), front: sp.contains(&SpecialDamage::Frontal),
                 perfect: sp.contains(&SpecialDamage::Perfect), double: sp.contains(&SpecialDamage::Double),
-                multi_hits: pdp.multi_hit_count(), ts: pdp.timestamp(),
+                multi_hits: pdp.multi_hit_count(), shard: pdp.shard(), ts: pdp.timestamp(),
             });
         }
 

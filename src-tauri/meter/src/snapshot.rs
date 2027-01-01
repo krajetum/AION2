@@ -205,10 +205,20 @@ pub struct DummyRunLive {
     pub per_second: Vec<i64>,
     /// The chart's skills per second: the top `SKILL_SERIES` by name, the rest summed as `OTHER` (`skill_series`).
     pub skill_series: Vec<SkillSeries>,
+    /// Power Shards used during the run (`dummy_run::SHARDS` names), and your direct hits the game flagged with one.
+    pub shards: Vec<ShardLive>,
+    pub shard_hits: i32,
     /// The dummy's name, when the fight shown is on one.
     pub target: String,
     /// Your buffs over the DPS fight on the dummy (A2Tools doesn't track the run's window: an approximation).
     pub buffs: Vec<crate::buffs::BuffUp>,
+}
+
+/// A Power Shard type used in a run.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct ShardLive {
+    pub name: String,
+    pub used: i64,
 }
 
 /// A Training Dummy chart's skills: that many bands, the rest as one.
@@ -286,7 +296,11 @@ impl DummyRunLive {
         }).collect();
         DummyRunLive {
             id: r.id, state: r.state, start_ms: r.start_ms, elapsed_ms: r.elapsed_ms, damage: r.damage, hits: r.hits, crit: r.crit,
-            q: r.q, skills, per_second: r.per_second, skill_series, target, buffs,
+            q: r.q, skills, per_second: r.per_second, skill_series, target, buffs, shard_hits: r.shard_hits,
+            shards: r.shards.iter().map(|u| ShardLive {
+                name: crate::dummy_run::SHARDS.iter().find(|s| s.0 == u.code).map_or_else(|| format!("Shard #{}", u.code), |s| s.1.to_string()),
+                used: u.used,
+            }).collect(),
         }
     }
 }
@@ -716,6 +730,22 @@ mod tests {
         assert_eq!(s.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["A", "B"]);
         let json = serde_json::to_value(DummyRunLive::from_run(r, |_| "A".into(), String::new(), Vec::new())).unwrap();
         assert_eq!(json["skillSeries"][0]["values"][0].as_i64(), Some(200));
+        assert_eq!(json["shardHits"].as_i64(), Some(0));
+    }
+
+    #[test]
+    fn a_runs_shards_are_named_and_sent() {
+        use crate::dummy_run::{Arm, DummyRun, Goal, Hit};
+        let mut r = DummyRun::default();
+        r.set_dummies(&[500], None);
+        r.arm(Arm { goal: Goal::Time(None), id: 1 });
+        r.shard_stack(3, 533_460_006, 50, 900, false);
+        r.hit(Hit { actor: 7, target: 500, skill: 1, dmg: 10, shard: true, ts: 1_000, ..Default::default() }, 7);
+        r.shard_stack(3, 533_460_006, 49, 1_100, true);
+        r.shard_stack(4, 533_460_099, 10, 1_150, false); // a login amount: counts nothing
+        let json = serde_json::to_value(DummyRunLive::from_run(r.live(1_200).unwrap(), |_| "A".into(), String::new(), Vec::new())).unwrap();
+        assert_eq!(json["shards"], serde_json::json!([{ "name": "Abyssal Power Shard", "used": 1 }]));
+        assert_eq!(json["shardHits"].as_i64(), Some(1));
     }
 
     #[test]

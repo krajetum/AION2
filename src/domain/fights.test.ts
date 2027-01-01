@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addFight, addRecent, compareSkills, fightEnded, savedText, MAX_FIGHTS, MAX_RECENT, newBests, packFight, targetEnded, personalBests, toRecord, unpackFight, type FightRecord } from "./fights.ts";
+import { addFight, addRecent, compareSkills, rateDiff, type SkillDiff, fightEnded, savedText, MAX_FIGHTS, MAX_RECENT, newBests, packFight, targetEnded, personalBests, toRecord, unpackFight, type FightRecord } from "./fights.ts";
 import type { Fight, PlayerRow, SkillRow } from "./meter.ts";
 
 const skill = (name: string, damage: number): SkillRow => ({ name, damage, hits: 1, critRate: 0, share: 0, dot: false, icon: null });
@@ -102,4 +102,18 @@ test("savedText: the packed fight as JSON, made once", () => {
   assert.equal(text, JSON.stringify(packFight(r)));
   r.rows = []; // never done to a logged fight: shows the text is kept, not made again
   assert.equal(savedText(r), text);
+});
+
+test("rateDiff: A → B per skill, the better side, a missing side or DoT gives —", () => {
+  const q = (direct: number, perfect: number, double: number, multi: number) => ({ direct, back: 0, front: 0, perfect, double, multi, multiHits: multi });
+  const row = (over: Partial<SkillRow>): SkillRow => ({ name: "Slash", damage: 1, hits: 10, critRate: 0.4, share: 1, dot: false, icon: null, ...over });
+  const d: SkillDiff = { name: "Slash", icon: null, dot: false, dpsA: 1, dpsB: 1, a: row({ q: q(10, 2, 1, 0) }), b: row({ critRate: 0.5, q: q(10, 2, 3, 1) }) };
+  assert.deepEqual(rateDiff(d, "crit"), { a: 0.4, b: 0.5, better: "b" });
+  assert.deepEqual(rateDiff(d, "perfect"), { a: 0.2, b: 0.2, better: null }, "equal: neither coloured");
+  assert.equal(rateDiff({ ...d, a: row({ critRate: 0.401 }), b: row({ critRate: 0.404 }) }, "crit").better, null, "both shown as 40%: neither coloured");
+  assert.deepEqual(rateDiff(d, "double"), { a: 0.1, b: 0.3, better: "b" });
+  assert.deepEqual(rateDiff(d, "multi"), { a: 0, b: 0.1, better: "b" });
+  assert.deepEqual(rateDiff({ ...d, b: undefined }, "crit"), { a: 0.4, b: null, better: null }, "skill missing in B");
+  assert.deepEqual(rateDiff({ ...d, a: row({}) }, "perfect"), { a: null, b: 0.2, better: null }, "older record: no counts");
+  assert.deepEqual(rateDiff({ ...d, dot: true, a: row({ dot: true }), b: row({ dot: true }) }, "crit"), { a: null, b: null, better: null });
 });
