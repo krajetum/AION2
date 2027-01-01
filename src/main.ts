@@ -25,7 +25,7 @@ import { toast } from "./infra/notifier.ts";
 import { loadData } from "./infra/storage.ts";
 import { fightsSaved, loadFights, saveFights } from "./infra/fights.ts";
 import { loadRuns, runsSaved, saveRuns } from "./infra/dummy.ts";
-import { nextArm, takeRun } from "./domain/dummy.ts";
+import { goalAfter, nextArm, takeRun } from "./domain/dummy.ts";
 import { findUpdate, getAutostart, installUpdate, isDesktop, mcpServer, onTrayMute, onTrayQuit, openLinksInBrowser } from "./infra/system.ts";
 import { act, celebrate, cue, refreshCodes, refreshDrops, refreshGathers, refreshGuild, refreshNews, refreshSouls, remindCodes, save, saveSoon } from "./ui/actions.ts";
 import App from "./ui/App.svelte";
@@ -76,9 +76,10 @@ function takeDummyRun(u: MeterUpdate) {
   if (run.state === "done") alert(ui.data.settings, plan.goal.kind === "damage" ? "Damage goal reached" : "Time's up",
     `${plan.name}: ${short(run.damage / Math.max(1, run.elapsedMs / 1000))}/s`, ["dummy", "event"]);
   const arm = nextArm({ auto: ui.dummyAuto, group: ui.dummyGroup ?? plan.group, now: Date.now(), runs: next });
-  ui.dummyPlan = arm && { ...arm, goal: plan.goal };
+  const goal = goalAfter(plan); // a goal picked just as this run started goes to the next one
+  ui.dummyPlan = arm && { ...arm, goal };
   if (!arm) dummyCancel().catch(() => {}); // the meter stops sending the finished run
-  else dummyArm(arm.id, plan.goal.kind, plan.goal.kind === "time" ? plan.goal.limitMs : null, plan.goal.kind === "damage" ? plan.goal.damage : null).catch(() => {});
+  else dummyArm(arm.id, goal.kind, goal.kind === "time" ? goal.limitMs : null, goal.kind === "damage" ? goal.damage : null).catch(() => {});
 }
 
 /** Before the app closes (Quit, an update): what still waits, and a fight being written. */

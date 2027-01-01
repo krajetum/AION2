@@ -11,19 +11,21 @@
   import * as Table from "$lib/components/ui/table/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Crosshair from "@lucide/svelte/icons/crosshair";
   import Empty from "../parts/Empty.svelte";
   import FightView from "../parts/FightView.svelte";
   import PlayerDetail from "../parts/PlayerDetail.svelte";
+  import SkillChart from "../parts/SkillChart.svelte";
   import SkillCompare from "../parts/SkillCompare.svelte";
   import Timeline from "../parts/Timeline.svelte";
   import { classIcon } from "../classes.ts";
   import { hm } from "../format.ts";
   import { ui } from "../state.svelte.ts";
   import { deleteGroup, deleteRun, renameRun, setNotes } from "../../app/dummy.ts";
-  import { groupsOf, nextName, parseAmount, parseClock, runFrom, startGroup, summary, TIME_LIMITS, type DummyRun, type Goal, type SummaryRow } from "../../domain/dummy.ts";
+  import { goalChange, groupsOf, nextName, parseAmount, parseClock, runFrom, startGroup, summary, TIME_LIMITS, type DummyRun, type Goal, type SummaryRow } from "../../domain/dummy.ts";
   import { clock, short } from "../../domain/meter.ts";
-  import { dummyArm, dummyCancel, dummyStop } from "../../infra/meter.ts";
+  import { dummyArm, dummyCancel, dummySetGoal, dummyStop } from "../../infra/meter.ts";
   import { saveRuns } from "../../infra/dummy.ts";
 
   // ---- setup (page state; the limit and goal are remembered on this PC) ----
@@ -69,6 +71,17 @@
     name = "";
     dummyArm(now, goal.kind, goal.kind === "time" ? goal.limitMs : null, goal.kind === "damage" ? goal.damage : null).catch((e) => console.warn("Run not armed", e));
   }
+  // A goal changed on the setup while a run is armed: the meter takes it (no re-arm: that would reset a run that just
+  // started); on each control's change, never per keystroke. main.ts re-arms the next run with the plan's goal.
+  function applyGoal() {
+    const p = goalChange(ui.dummyPlan, goal, live?.state);
+    if (!p) return;
+    // The plan takes the goal only once the meter did: a run that started in the last update keeps its own (its
+    // timer, save and toast), and the setup, still showing the new goal, applies to the next arm.
+    dummySetGoal(p.id, p.goal.kind, p.goal.kind === "time" ? p.goal.limitMs : null, p.goal.kind === "damage" ? p.goal.damage : null)
+      .then((ok) => { if (ui.dummyPlan?.id === p.id) ui.dummyPlan = ok ? { ...p, nextGoal: undefined } : { ...ui.dummyPlan, nextGoal: p.goal }; })
+      .catch((e) => console.warn("Goal not sent", e));
+  }
   function cancel() { ui.dummyPlan = null; dummyCancel().catch(() => {}); }
   function setAuto(on: boolean) {
     ui.dummyAuto = on;
@@ -100,6 +113,9 @@
 
   // ---- runs ----
   let open = $state(""), picked = $state<string[]>([]);
+  // Compare: its own view behind the Runs' button (two runs ticked); Back keeps the ticks. Fewer than two (one deleted) = the list.
+  let view = $state<"list" | "compare">("list"), side = $state<"a" | "b">("b");
+  $effect(() => { if (view === "compare" && pair.length < 2) view = "list"; });
   const f = $derived(open ? ui.dummyRuns.find((r) => r.id === open) : undefined);
   const pair = $derived(picked.map((id) => ui.dummyRuns.find((r) => r.id === id)).filter((r): r is DummyRun => !!r).sort((a, b) => a.endMs - b.endMs));
   const keep = (list: DummyRun[]) => { ui.dummyRuns = list; saveRuns(list).catch((e) => console.warn("Training Dummy runs not saved", e)); };
@@ -121,7 +137,7 @@
 </script>
 
 {#if f}
-  {#key f.id}<FightView {f} back="Training Dummy" onback={() => { open = ""; }} title={f.name} durationSub={goalText(f)}
+  {#key f.id}<FightView {f} skillChart back="Training Dummy" onback={() => { open = ""; }} title={f.name} durationSub={goalText(f)}
     sub="{when(startOf(f))} · {f.boss}{f.char ? ` · ${f.char}` : ''}">
     {#snippet actions()}
       <Input class="h-8 w-48" aria-label="Run name" value={f.name} onchange={(e) => keep(renameRun(ui.dummyRuns, f.id, e.currentTarget.value))} />
@@ -132,6 +148,31 @@
         onchange={(e) => keep(setNotes(ui.dummyRuns, f.id, e.currentTarget.value))} />
     {/snippet}
   </FightView>{/key}
+{:else if view === "compare" && pair.length === 2}{@const [a, b] = pair}
+  <Button variant="ghost" size="sm" class="-ml-2 mb-2 text-muted-foreground" onclick={() => { view = "list"; }}><ArrowLeft />Training Dummy</Button>
+    <Card.Root class="mb-3 gap-2 pb-3">
+      <Card.Header><Card.Title>{a.name} vs {b.name}</Card.Title></Card.Header>
+      <div class="px-2"><Table.Root>
+        <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head></Table.Head><Table.Head class="text-right">{a.name}</Table.Head>
+          <Table.Head class="text-right">{b.name}</Table.Head><Table.Head class="w-24 text-right">Δ</Table.Head></Table.Row></Table.Header>
+        <Table.Body>{#each summary(a, b) as r (r.key)}<Table.Row><Table.Cell class="text-muted-foreground">{r.label}</Table.Cell>
+          <Table.Cell class="text-right tabular-nums">{val(r, r.a)}</Table.Cell><Table.Cell class="text-right tabular-nums">{val(r, r.b)}</Table.Cell>
+          <Table.Cell class="text-right tabular-nums {tone(r)}">{diffText(r)}</Table.Cell></Table.Row>{/each}</Table.Body>
+      </Table.Root></div>
+      <p class="hint m-0 px-4">Δ = {a.name} minus {b.name}: green where {a.name} is better.</p>
+    </Card.Root>
+    <Card.Root class="mb-3 gap-2 pb-3">
+      <Card.Header><Card.Title>Your DPS over the run</Card.Title></Card.Header>
+      <div class="px-4">{#if a.timeline && b.timeline}<Timeline runs={[{ label: a.name, t: a.timeline }, { label: b.name, t: b.timeline }]} />{/if}</div>
+    </Card.Root>
+    <Card.Root class="mb-3 gap-2 pb-3">
+      <div class="flex items-center gap-2 px-4"><b>Skills of</b>
+        <ToggleGroup.Root type="single" variant="outline" size="sm" value={side} onValueChange={(v) => { if (v === "a" || v === "b") side = v; }}>
+          <ToggleGroup.Item value="a">{a.name}</ToggleGroup.Item><ToggleGroup.Item value="b">{b.name}</ToggleGroup.Item></ToggleGroup.Root></div>
+      {@const s = side === "a" ? a : b}
+      <div class="px-4">{#if s.series}{#key s.id}<SkillChart series={s.series} />{/key}{/if}</div>
+    </Card.Root>
+    <SkillCompare {a} {b} labelA={a.name} labelB={b.name} title="{a.name} → {b.name}" onclear={() => { picked = []; }} />
 {:else}
   <Intro><p>A run starts with your first hit on a training dummy and stops exactly at the time limit (hits after it don't count),
     or at the hit that reaches your damage goal. Only your own damage counts, on any dummy. Tick two runs to compare them.</p></Intro>
@@ -147,6 +188,7 @@
         <Button size="sm" onclick={() => dummyStop().catch(() => {})}>Stop and save</Button>
         <Button size="sm" variant="outline" onclick={cancel}>Cancel</Button>
       </div>
+      {#if live.skillSeries?.length}<div class="px-4"><SkillChart series={Object.fromEntries(live.skillSeries.map((x) => [x.name, x.values]))} height={200} /></div>{/if}
       {#if liveRow}<div class="px-4"><PlayerDetail row={liveRow} ms={Math.max(1, live.elapsedMs)} noSkills="No hits yet." /></div>{/if}
     </Card.Root>
   {:else}
@@ -158,18 +200,18 @@
         <label class="flex flex-col gap-1 text-xs text-muted-foreground">Name
           <Input class="h-9 w-56" placeholder={groupNow ? nextName(ui.dummyRuns, groupNow) : "Run 1"} bind:value={name} /></label>
         <div class="flex flex-col gap-1 text-xs text-muted-foreground">Goal
-          <ToggleGroup.Root type="single" variant="outline" size="sm" value={kind} onValueChange={(v) => { if (v) kind = v as typeof kind; }}>
+          <ToggleGroup.Root type="single" variant="outline" size="sm" value={kind} onValueChange={(v) => { if (v) { kind = v as typeof kind; applyGoal(); } }}>
             <ToggleGroup.Item value="time">Time</ToggleGroup.Item><ToggleGroup.Item value="damage">Damage</ToggleGroup.Item></ToggleGroup.Root></div>
         {#if kind === "time"}
           <div class="flex flex-col gap-1 text-xs text-muted-foreground">Time limit
-            <ToggleGroup.Root type="single" variant="outline" size="sm" value={limit} onValueChange={(v) => { if (v) limit = v; }}>
+            <ToggleGroup.Root type="single" variant="outline" size="sm" value={limit} onValueChange={(v) => { if (v) { limit = v; applyGoal(); } }}>
               {#each TIME_LIMITS as l}<ToggleGroup.Item value={l == null ? "none" : String(l)}>{l == null ? "None" : clock(l)}</ToggleGroup.Item>{/each}
               <ToggleGroup.Item value="custom">Custom</ToggleGroup.Item></ToggleGroup.Root></div>
           {#if limit === "custom"}<label class="flex flex-col gap-1 text-xs text-muted-foreground">m:ss
-            <Input class="h-9 w-24" bind:value={custom} aria-invalid={!parseClock(custom)} /></label>{/if}
+            <Input class="h-9 w-24" bind:value={custom} onchange={applyGoal} aria-invalid={!parseClock(custom)} /></label>{/if}
         {:else}
           <label class="flex flex-col gap-1 text-xs text-muted-foreground">Damage goal
-            <Input class="h-9 w-32" bind:value={damageText} placeholder="10M" aria-invalid={!parseAmount(damageText)} /></label>
+            <Input class="h-9 w-32" bind:value={damageText} onchange={applyGoal} placeholder="10M" aria-invalid={!parseAmount(damageText)} /></label>
         {/if}
         <Button disabled={!goal || !connected} onclick={() => arm()}>{armed ? "Arm again" : "Start run"}</Button>
         <Button variant="outline" onclick={() => setGroup(startGroup(Date.now()))}>New group</Button>
@@ -179,23 +221,8 @@
     </Card.Root>
   {/if}
 
-  {#if pair.length === 2}{@const [a, b] = pair}
-    <Card.Root class="mb-3 gap-2 pb-3">
-      <Card.Header><Card.Title>{a.name} vs {b.name}</Card.Title></Card.Header>
-      <div class="px-2"><Table.Root>
-        <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head></Table.Head><Table.Head class="text-right">{a.name}</Table.Head>
-          <Table.Head class="text-right">{b.name}</Table.Head><Table.Head class="w-24 text-right">Δ</Table.Head></Table.Row></Table.Header>
-        <Table.Body>{#each summary(a, b) as r (r.key)}<Table.Row><Table.Cell class="text-muted-foreground">{r.label}</Table.Cell>
-          <Table.Cell class="text-right tabular-nums">{val(r, r.a)}</Table.Cell><Table.Cell class="text-right tabular-nums">{val(r, r.b)}</Table.Cell>
-          <Table.Cell class="text-right tabular-nums {tone(r)}">{diffText(r)}</Table.Cell></Table.Row>{/each}</Table.Body>
-      </Table.Root></div>
-      <p class="hint m-0 px-4">Δ = {a.name} minus {b.name}: green where {a.name} is better.</p>
-    </Card.Root>
-    <SkillCompare {a} {b} labelA={a.name} labelB={b.name} title="{a.name} → {b.name}" onclear={() => { picked = []; }} />
-    {#if a.timeline && b.timeline}<Timeline runs={[{ label: a.name, t: a.timeline }, { label: b.name, t: b.timeline }]} />{/if}
-  {/if}
-
-  <div class="mb-2 flex items-baseline gap-2"><h3 class="m-0 text-base font-semibold">Runs</h3><span class="text-xs text-muted-foreground">Tick two runs to compare them.</span></div>
+  <div class="mb-2 flex items-center gap-2"><h3 class="m-0 text-base font-semibold">Runs</h3><span class="text-xs text-muted-foreground">Tick two runs to compare them.</span>
+    <span class="grow"></span><Button size="sm" variant={pair.length === 2 ? "default" : "outline"} disabled={pair.length !== 2} onclick={() => { view = "compare"; }}>Compare ({pair.length}/2)</Button></div>
   {#if !groups.length}<Empty>No run yet. Start one and hit a training dummy.</Empty>
   {:else}
     {#each groups as g (g.id)}

@@ -60,6 +60,7 @@ pub fn run() {
             meter::meter_target_mode,
             meter::meter_who,
             meter::dummy_arm,
+            meter::dummy_set_goal,
             meter::dummy_stop,
             meter::dummy_cancel,
             meter::meter_watch,

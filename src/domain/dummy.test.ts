@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseAmount, groupsOf, nextArm, nextName, packRuns, parseClock, runFrom, startGroup, summary, takeRun, unpackRuns, type DummyRun, type RunMeta } from "./dummy.ts";
+import { OTHER, goalAfter, goalChange, sameGoal, parseAmount, groupsOf, nextArm, nextName, packRuns, parseClock, runFrom, startGroup, summary, takeRun, unpackRuns, type DummyRun, type RunMeta } from "./dummy.ts";
 import type { DummyRunLive } from "./meter.ts";
 
 const Q = { direct: 10, back: 1, front: 9, perfect: 3, double: 2, multi: 4, multiHits: 8 };
@@ -102,4 +102,46 @@ test("parseAmount reads plain numbers and K / M", () => {
   assert.equal(parseAmount("41.2M"), 41_200_000);
   assert.equal(parseAmount("0"), null);
   assert.equal(parseAmount("lots"), null);
+});
+
+const PLAN = { id: 7, name: "Run 2", group: "900", goal: { kind: "time", limitMs: 120_000 } as const };
+
+test("sameGoal: none vs 60 s, time vs damage", () => {
+  assert.equal(sameGoal({ kind: "time", limitMs: 60_000 }, { kind: "time", limitMs: 60_000 }), true);
+  assert.equal(sameGoal({ kind: "time", limitMs: null }, { kind: "time", limitMs: 60_000 }), false);
+  assert.equal(sameGoal({ kind: "time", limitMs: 60_000 }, { kind: "damage", damage: 60_000 }), false);
+  assert.equal(sameGoal({ kind: "damage", damage: 5 }, { kind: "damage", damage: 5 }), true);
+});
+
+test("goalChange: new limit on an armed plan", () => {
+  assert.deepEqual(goalChange(PLAN, { kind: "time", limitMs: 60_000 }, "armed"), { ...PLAN, goal: { kind: "time", limitMs: 60_000 } });
+  assert.deepEqual(goalChange(PLAN, { kind: "time", limitMs: 60_000 }, undefined)?.goal, { kind: "time", limitMs: 60_000 });
+});
+
+test("goalChange: same goal, running, no plan or invalid goal → null", () => {
+  assert.equal(goalChange(PLAN, { kind: "time", limitMs: 120_000 }, "armed"), null);
+  assert.equal(goalChange(PLAN, { kind: "time", limitMs: 60_000 }, "running"), null);
+  assert.equal(goalChange(null, { kind: "time", limitMs: 60_000 }, "armed"), null);
+  assert.equal(goalChange(PLAN, null, "armed"), null);
+});
+
+test("runFrom keeps skill series and seriesKind", () => {
+  const r = runFrom(live({ skillSeries: [{ name: "Slash", values: [8, 15] }, { name: OTHER, values: [2, 5] }] }), META);
+  assert.deepEqual(r.series, { Slash: [8, 15], Other: [2, 5] });
+  assert.equal(r.seriesKind, "skills");
+  assert.deepEqual(Object.keys(unpackRuns(JSON.parse(JSON.stringify(packRuns([r]))))[0].series ?? {}), ["Slash", "Other"]);
+  assert.equal(unpackRuns(JSON.parse(JSON.stringify(packRuns([r]))))[0].seriesKind, "skills");
+});
+
+test("runFrom without skillSeries keeps the total line", () => {
+  for (const skillSeries of [undefined, []]) {
+    const r = runFrom(live({ skillSeries }), META);
+    assert.deepEqual(r.series, { Kiizune: [10, 20, 30] });
+    assert.equal(r.seriesKind, undefined);
+  }
+});
+
+test("goalAfter: a change refused while running goes to the next run", () => {
+  assert.deepEqual(goalAfter(PLAN), PLAN.goal);
+  assert.deepEqual(goalAfter({ ...PLAN, nextGoal: { kind: "time", limitMs: 60_000 } }), { kind: "time", limitMs: 60_000 });
 });

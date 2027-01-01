@@ -14,12 +14,29 @@ export interface DummyRun extends FightRecord {
   limitMs: number | null; // a Time run's limit (null = none)
   damageGoal: number | null; // a Damage run's goal
   notes: string;
+  seriesKind?: "skills"; // `series` = skill name → seconds (the stacked chart); absent = older runs: one line, your total
 }
+
+export { OTHER } from "./timeline.ts";
 
 /** What the app knows about a run besides the meter's numbers. */
 export interface RunMeta {
   name: string; group: string; goal: Goal;
   char: string; job: string; gearScore: number | null; combatPower: number | null; mapId: number | null;
+}
+
+/** A run armed by the page (`ui.dummyPlan`): the app's id (its clock when it armed), name, group, goal. */
+export interface DummyPlan { id: number; name: string; group: string; goal: Goal; nextGoal?: Goal } // nextGoal = set after this run started: the next arm's
+
+/** Two goals equal (numbers the app computed: an exact match is fine). */
+export function sameGoal(a: Goal, b: Goal): boolean {
+  return a.kind === "time" ? b.kind === "time" && a.limitMs === b.limitMs : b.kind === "damage" && a.damage === b.damage;
+}
+
+/** The armed plan with the goal the setup now shows, when it differs and the run hasn't started; else null (nothing to send). */
+export function goalChange(plan: DummyPlan | null, goal: Goal | null, liveState: DummyRunLive["state"] | undefined): DummyPlan | null {
+  if (!plan || !goal || (liveState && liveState !== "armed") || sameGoal(plan.goal, goal)) return null;
+  return { ...plan, goal };
 }
 
 /** The time limits offered (None … 5:00); Custom = `parseClock`. */
@@ -53,7 +70,9 @@ export function runFrom(live: DummyRunLive, meta: RunMeta): DummyRun {
   return {
     id: String(live.id), endMs: live.startMs + live.elapsedMs, battleTimeMs: ms, boss: live.target || "Training dummy",
     maxHp: 0, killed: false, mapId: meta.mapId, char: meta.char, gearScore: meta.gearScore, combatPower: meta.combatPower,
-    rows: [me], timeline: live.perSecond, series: { [meta.char || "You"]: live.perSecond },
+    rows: [me], timeline: live.perSecond,
+    ...(live.skillSeries?.length ? { series: Object.fromEntries(live.skillSeries.map((s) => [s.name, s.values])), seriesKind: "skills" as const }
+      : { series: { [meta.char || "You"]: live.perSecond } }),
     name: meta.name, group: meta.group, goal: meta.goal.kind,
     limitMs: meta.goal.kind === "time" ? meta.goal.limitMs : null, damageGoal: meta.goal.kind === "damage" ? meta.goal.damage : null, notes: "",
   };
@@ -75,6 +94,9 @@ export function nextName(runs: DummyRun[], group: string): string {
   const top = Math.max(mine.length, ...mine.map((r) => Number(/^Run (\d+)$/.exec(r.name)?.[1] ?? 0)));
   return `Run ${top + 1}`;
 }
+
+/** The goal the run after `plan` is armed with: a change the meter refused (this run had started), else the same. */
+export const goalAfter = (plan: DummyPlan): Goal => plan.nextGoal ?? plan.goal;
 
 /** After a run is taken: with auto-start on, the next run's id, group (kept, else a new one) and name; off, null. */
 export function nextArm(s: { auto: boolean; group: string | null; now: number; runs: DummyRun[] }): { id: number; group: string; name: string } | null {

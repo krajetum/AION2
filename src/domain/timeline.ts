@@ -121,3 +121,61 @@ export function phases(hp: number[], series: Record<string, number[]>, me: strin
   }
   return out;
 }
+
+// Training Dummy's stacked skill chart (`training-dummy-fixes.design.md`): a run's `series` = skill name → seconds.
+
+/** The band for the skills past the chart's top 8 (the meter's `snapshot.rs` OTHER). */
+export const OTHER = "Other";
+
+/** Bands stacked bottom first: row i = rows 0..i added up, second by second (a shorter row adds nothing past its end). */
+export function stackSeries(values: number[][]): number[][] {
+  const out: number[][] = [];
+  for (const row of values) {
+    const below = out[out.length - 1] ?? [];
+    const len = Math.max(row.length, below.length);
+    out.push(Array.from({ length: len }, (_, i) => (below[i] ?? 0) + (row[i] ?? 0)));
+  }
+  return out;
+}
+
+/** The chart's "Average": damage so far over seconds so far, at each second. */
+export function runningAverage(v: number[]): number[] {
+  let total = 0;
+  return v.map((x, i) => (total += x) / (i + 1));
+}
+
+/** Skill colours: the chart tokens, then a few more; "Other" muted. */
+export const SKILL_COLORS = ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5", "#e879f9", "#38bdf8", "#f97316", "#a3e635"];
+
+/** A skill's colour from its name (FNV-1a), the same in every update and run. */
+export function skillColor(name: string): string {
+  if (name === OTHER) return "--muted-foreground";
+  let h = 0x811c9dc5;
+  for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 0x01000193);
+  return SKILL_COLORS[(h >>> 0) % SKILL_COLORS.length];
+}
+
+/** A run's series as chart lines, in their order (biggest first, as the meter sends them), "Other" last. Colours: a name
+ *  in `memo` keeps the one it got (the same skill, one colour, live and across charts: the page keeps one memo); a new
+ *  name takes its hashed colour, else the next one no line of this chart holds. */
+export function skillLines(series: Record<string, number[]>, memo = new Map<string, string>()): { name: string; values: number[]; color: string }[] {
+  const names = Object.keys(series).sort((a, b) => Number(a === OTHER) - Number(b === OTHER));
+  const used = new Set(names.filter((n) => memo.has(n)).map((n) => memo.get(n)!));
+  for (const name of [...names].sort()) {
+    if (memo.has(name)) continue;
+    let c = skillColor(name);
+    if (name !== OTHER) for (let k = SKILL_COLORS.indexOf(c); used.has(c) && used.size < SKILL_COLORS.length; k++) c = SKILL_COLORS[(k + 1) % SKILL_COLORS.length];
+    used.add(c);
+    memo.set(name, c);
+  }
+  return names.map((name) => ({ name, values: series[name], color: memo.get(name)! }));
+}
+
+/** The live chart's band order: names already drawn keep their places (a rank swap doesn't remake the plot), new ones
+ *  after them in the meter's order, "Other" last, names gone dropped. */
+export function keepOrder(prev: string[], names: string[]): string[] {
+  const now = new Set(names);
+  const kept = prev.filter((n) => now.has(n) && n !== OTHER);
+  const added = names.filter((n) => !kept.includes(n) && n !== OTHER);
+  return [...kept, ...added, ...(now.has(OTHER) ? [OTHER] : [])];
+}

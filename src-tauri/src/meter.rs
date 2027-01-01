@@ -405,16 +405,26 @@ pub fn meter_target_mode(app: AppHandle, mode: String) {
 }
 
 /// Arms a Training Dummy run (`id` = the app's run id): goal "damage" with `damage`, else a time run with `limit_ms` (none = no limit).
-/// Arms a Training Dummy run (`id` = the app's run id): goal "damage" with `damage`, else a time run with `limit_ms` (none = no limit).
 #[tauri::command]
 pub fn dummy_arm(id: i64, goal: String, limit_ms: Option<i64>, damage: Option<i64>) {
-    use aion2_meter::dummy_run::{Arm, Goal};
-    let goal = match (goal.as_str(), damage) {
-        ("damage", Some(d)) if d > 0 => Goal::Damage(d),
-        _ => Goal::Time(limit_ms.filter(|&l| l > 0)),
-    };
+    use aion2_meter::dummy_run::Arm;
+    let goal = dummy_goal(&goal, limit_ms, damage);
     // The run is the meter crate's global: it works before the engine exists (it is fed once the capture runs).
     aion2_meter::dummy_run::arm(Arm { goal, id });
+}
+
+fn dummy_goal(goal: &str, limit_ms: Option<i64>, damage: Option<i64>) -> aion2_meter::dummy_run::Goal {
+    use aion2_meter::dummy_run::Goal;
+    match (goal, damage) {
+        ("damage", Some(d)) if d > 0 => Goal::Damage(d),
+        _ => Goal::Time(limit_ms.filter(|&l| l > 0)),
+    }
+}
+
+/// The armed run `id`'s goal changed on the page: true when taken (false once it runs: the page keeps the run's goal).
+#[tauri::command]
+pub fn dummy_set_goal(id: i64, goal: String, limit_ms: Option<i64>, damage: Option<i64>) -> bool {
+    aion2_meter::dummy_run::set_goal(id, dummy_goal(&goal, limit_ms, damage))
 }
 
 /// Ends the running Training Dummy run now (kept).

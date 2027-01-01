@@ -41,6 +41,9 @@ export const meterReconnect = () => call("meter_reconnect");
 export const meterWho = (who: MeterWho) => call("meter_who", { who });
 /** Training Dummy runs (the meter's dummy_run.rs; the browser demo scripts one). */
 export const dummyArm = (id: number, goal: "time" | "damage", limitMs: number | null, damage: number | null) => call("dummy_arm", { id, goal, limitMs, damage });
+/** The armed run's new goal (the meter ignores it once the run started). */
+export const dummySetGoal = (id: number, goal: "time" | "damage", limitMs: number | null, damage: number | null): Promise<boolean> =>
+  isTauri() ? invoke<boolean>("dummy_set_goal", { id, goal, limitMs, damage }) : Promise.resolve(demoSetGoal(id, goal, limitMs, damage));
 export const dummyStop = () => call("dummy_stop");
 export const dummyCancel = () => call("dummy_cancel");
 /** What the rows are ranked by: damage, healing or damage taken. */
@@ -290,7 +293,14 @@ function demoDummy(now: number): DummyRunLive | undefined {
   const perSecond = Array.from({ length: Math.ceil(elapsed / 1000) }, (_, i) => Math.round(RATE * (0.8 + 0.4 * Math.abs(Math.sin(i / 4)))));
   const skills = DEMO_SPLIT.map((share, k) => ({ name: `Demo skill ${k + 1}`, damage: Math.round(damage * share), hits: Math.round(hits * share), casts: k === 3 ? 0 : Math.round(hits * share / 2),
     critRate: 0.3 - k * 0.05, share, dot: k === 3, icon: null, ...(k === 3 ? {} : { q: demoQ(Math.round(hits * share), k) }) }));
-  return { ...base, state, elapsedMs: elapsed, damage, hits, crit: Math.round(q.direct * 0.42), q, skills, perSecond };
+  // Each demo skill's seconds (their shares move a little over time), adding up to perSecond as the meter's do.
+  const parts = perSecond.map((v, i) => {
+    const w = DEMO_SPLIT.map((x, j) => x * (1 + 0.5 * Math.sin(i / 3 + j))), sum = w.reduce((p, y) => p + y, 0);
+    const p = w.slice(0, -1).map((x) => Math.round(v * x / sum));
+    return [...p, v - p.reduce((a, x) => a + x, 0)]; // the last takes the rounding: each second adds up
+  });
+  const skillSeries = DEMO_SPLIT.map((_, k) => ({ name: `Demo skill ${k + 1}`, values: parts.map((p) => p[k]) }));
+  return { ...base, state, elapsedMs: elapsed, damage, hits, crit: Math.round(q.direct * 0.42), q, skills, perSecond, skillSeries };
 }
 
 function demoUpdate(): MeterUpdate {
@@ -365,6 +375,14 @@ function demoCubes(t: number) {
 function startDemo() {
   emit(demoUpdate());
   setInterval(() => emit(demoUpdate()), 500);
+}
+
+/** The demo's `dummy_set_goal`: armed only (before its first hit, 1 s after arming), as the meter. */
+function demoSetGoal(id: number, goal: "time" | "damage", limitMs: number | null, damage: number | null): boolean {
+  if (!demoRun || demoRun.id !== id || Date.now() >= demoRun.armedAt + 1_000) return false;
+  demoRun.limitMs = goal === "damage" ? null : limitMs;
+  demoRun.damage = goal === "damage" ? damage : null;
+  return true;
 }
 
 async function demoCall(cmd: string, args?: Record<string, unknown>) {
