@@ -203,16 +203,59 @@ pub struct DummyRunLive {
     pub skills: Vec<SkillRow>,
     /// Your damage in each second of the run.
     pub per_second: Vec<i64>,
+    /// The chart's skills per second: the top `SKILL_SERIES` by name, the rest summed as `OTHER` (`skill_series`).
+    pub skill_series: Vec<SkillSeries>,
     /// The dummy's name, when the fight shown is on one.
     pub target: String,
     /// Your buffs over the DPS fight on the dummy (A2Tools doesn't track the run's window: an approximation).
     pub buffs: Vec<crate::buffs::BuffUp>,
 }
 
+/// A Training Dummy chart's skills: that many bands, the rest as one.
+pub const SKILL_SERIES: usize = 8;
+pub const OTHER: &str = "Other";
+
+/// One skill's damage per second in a Training Dummy run (its shown name; `OTHER` = the rest).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct SkillSeries {
+    pub name: String,
+    pub values: Vec<i64>,
+}
+
+/// The run's skills per second for the chart: merged by shown name (a direct and a DoT part, two codes with one name),
+/// biggest total first (ties by name), the top `SKILL_SERIES` and the rest summed as `OTHER`; each `len` seconds long.
+/// Only that many arrays go out every 200 ms.
+pub fn skill_series(skills: &[crate::dummy_run::SkillTotal], name: &impl Fn(i32) -> String, len: usize) -> Vec<SkillSeries> {
+    let mut by: Vec<(String, i64, Vec<i64>)> = Vec::new();
+    for s in skills {
+        let n = name(s.skill);
+        let n = if n.is_empty() { format!("#{}", s.skill) } else { n };
+        let i = by.iter().position(|x| x.0 == n).unwrap_or_else(|| { by.push((n, 0, vec![0; len])); by.len() - 1 });
+        by[i].1 += s.damage;
+        for (k, v) in s.per_second.iter().enumerate().take(len) {
+            by[i].2[k] += v;
+        }
+    }
+    by.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let rest = by.split_off(by.len().min(SKILL_SERIES));
+    let mut out: Vec<SkillSeries> = by.into_iter().map(|(name, _, values)| SkillSeries { name, values }).collect();
+    if !rest.is_empty() {
+        let mut values = vec![0; len];
+        for (_, _, v) in &rest {
+            for (k, x) in v.iter().enumerate() {
+                values[k] += x;
+            }
+        }
+        out.push(SkillSeries { name: OTHER.into(), values });
+    }
+    out
+}
+
 impl DummyRunLive {
     /// The run's totals named: `name(code)` = the skill's name ("" when unknown: "#code").
     pub fn from_run(r: crate::dummy_run::RunState, name: impl Fn(i32) -> String, target: String, buffs: Vec<crate::buffs::BuffUp>) -> Self {
         let total = r.damage.max(1) as f64;
+        let skill_series = skill_series(&r.skills, &name, r.per_second.len());
         let skills = r.skills.iter().map(|s| {
             let n = name(s.skill);
             SkillRow {
@@ -229,7 +272,7 @@ impl DummyRunLive {
         }).collect();
         DummyRunLive {
             id: r.id, state: r.state, start_ms: r.start_ms, elapsed_ms: r.elapsed_ms, damage: r.damage, hits: r.hits, crit: r.crit,
-            q: r.q, skills, per_second: r.per_second, target, buffs,
+            q: r.q, skills, per_second: r.per_second, skill_series, target, buffs,
         }
     }
 }
@@ -616,6 +659,49 @@ mod tests {
         assert!((live.skills[0].share - 0.25).abs() < 1e-9);
         let json = serde_json::to_value(&live).unwrap();
         assert_eq!((json["state"].as_str(), json["elapsedMs"].as_i64(), json["perSecond"][0].as_i64()), (Some("running"), Some(1_000), Some(2_000)));
+    }
+
+    fn run_with(hits: &[(i32, i64, i64)]) -> crate::dummy_run::RunState {
+        use crate::dummy_run::{Arm, DummyRun, Goal, Hit};
+        let mut r = DummyRun::default();
+        r.set_dummies(&[500], None);
+        r.arm(Arm { goal: Goal::Time(None), id: 1 });
+        for &(skill, dmg, ts) in hits {
+            r.hit(Hit { actor: 7, target: 500, skill, dmg, ts, ..Default::default() }, 7);
+        }
+        r.live(hits.last().map_or(0, |h| h.2) + 1).unwrap()
+    }
+
+    #[test]
+    fn skill_series_keeps_8_and_sums_the_rest_into_other() {
+        let hits: Vec<_> = (0..10).map(|k| (100 + k, 1_000 - k as i64 * 10, 1_000 + k as i64 * 1_000)).collect();
+        let r = run_with(&hits);
+        let s = skill_series(&r.skills, &|c| format!("S{c}"), r.per_second.len());
+        assert_eq!(s.len(), SKILL_SERIES + 1);
+        assert_eq!(s[0].name, "S100");
+        assert_eq!(s[SKILL_SERIES].name, OTHER);
+        assert!(s.iter().all(|x| x.values.len() == r.per_second.len()), "padded to the run's seconds");
+        for i in 0..r.per_second.len() {
+            assert_eq!(s.iter().map(|x| x.values[i]).sum::<i64>(), r.per_second[i], "second {i}");
+        }
+        assert_eq!(s[SKILL_SERIES].values.iter().sum::<i64>(), 920 + 910);
+    }
+
+    #[test]
+    fn skill_series_merges_one_name() {
+        let r = run_with(&[(1, 100, 1_000), (2, 50, 1_500), (3, 10, 2_000)]);
+        let s = skill_series(&r.skills, &|c| if c == 3 { String::new() } else { "Slash".into() }, r.per_second.len());
+        let names: Vec<_> = s.iter().map(|x| (x.name.as_str(), x.values.clone())).collect();
+        assert_eq!(names, [("Slash", vec![150, 0]), ("#3", vec![0, 10])]);
+    }
+
+    #[test]
+    fn skill_series_order_is_stable_on_ties() {
+        let r = run_with(&[(2, 100, 1_000), (1, 100, 1_100)]);
+        let s = skill_series(&r.skills, &|c| if c == 1 { "B".into() } else { "A".into() }, r.per_second.len());
+        assert_eq!(s.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["A", "B"]);
+        let json = serde_json::to_value(DummyRunLive::from_run(r, |_| "A".into(), String::new(), Vec::new())).unwrap();
+        assert_eq!(json["skillSeries"][0]["values"][0].as_i64(), Some(200));
     }
 
     #[test]
