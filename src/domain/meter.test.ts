@@ -136,3 +136,14 @@ test("hitRates null without direct hits", () => {
   assert.equal(hitRates(undefined), null);
   assert.equal(hitRates({ direct: 0, back: 0, front: 0, perfect: 0, double: 0, multi: 0, multiHits: 0 }), null);
 });
+
+test("advancedStats adds the hit quality when the meter sent it", () => {
+  const base = { id: 1, name: "A", job: "Templar", dps: 10, damage: 600, share: 100, hps: 0, heal: 0, combatPower: 0, gearScore: 0, isYou: true, inParty: true,
+    isOthers: false, damageTaken: 0, hitsTaken: 0, skills: [], healSkills: [] } as PlayerRow;
+  assert.equal(advancedStats(base, 60_000).some((x) => x.label === "Perfect"), false);
+  const s = Object.fromEntries(advancedStats({ ...base, q: { direct: 20, back: 5, front: 15, perfect: 4, double: 2, multi: 10, multiHits: 30 } }, 60_000).map((x) => [x.label, `${x.value} | ${x.sub}`]));
+  assert.equal(s["Perfect"], "20% | 4 of 20 direct hits");
+  assert.equal(s["Double hit"], "10% | 2 of 20 direct hits");
+  assert.equal(s["Multi-hit"], "50% | 30 extra hits");
+  assert.equal(s["Back / Front"], "25% / 75% | of direct hits");
+});

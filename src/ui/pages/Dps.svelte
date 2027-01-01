@@ -2,6 +2,7 @@
   import Intro from "$lib/components/app/Intro.svelte";
   import Empty from "../parts/Empty.svelte";
   import BuffList from "../parts/BuffList.svelte";
+  import HitQuality from "../parts/HitQuality.svelte";
   import PlayerStats from "../parts/PlayerStats.svelte";
   import { SvelteSet } from "svelte/reactivity";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -43,8 +44,11 @@
   // Column labels per view: per second, total, and what the breakdown lists.
   const COLS = { damage: ["DPS", "Damage"], healing: ["HPS", "Healing"], taken: ["Taken/s", "Taken"] } as const;
   // Active time: on a boss, damage view (the meter sends it for boss fights only).
-  const active = $derived(view === "damage" && !!f?.target?.isBoss);
-  const span = $derived(active ? 6 : 5);
+  const detailed = $derived(!!f?.target && (f.target.isBoss || !!f.target.isDummy));
+  const active = $derived(view === "damage" && detailed);
+  // The hit quality (bosses and dummies): 5 more columns once the meter sent counts.
+  const quality = $derived(active && rows.some((x) => x.row.q));
+  const span = $derived((active ? 6 : 5) + (quality ? 5 : 0));
   // The fight's totals for the stat tiles.
   const secs = $derived(Math.max(1, (f?.battleTimeMs ?? 0) / 1000));
   const totals = $derived.by(() => {
@@ -153,7 +157,7 @@
       <Table.Header><Table.Row class="hover:bg-transparent">
         <Table.Head class="w-8"></Table.Head><Table.Head class="text-muted-foreground">Player</Table.Head>
         <Table.Head class="text-right text-muted-foreground">{COLS[view][1]}</Table.Head><Table.Head class="text-right text-muted-foreground">{COLS[view][0]}</Table.Head>
-        <Table.Head class="text-right text-muted-foreground">{view === "taken" ? "Hits" : "Share"}</Table.Head>{#if active}<Table.Head class="text-right" title="How much of the fight the player spent hitting the boss (a gap of more than 2 s between hits is time not hitting)">Active</Table.Head>{/if}</Table.Row></Table.Header>
+        <Table.Head class="text-right text-muted-foreground">{view === "taken" ? "Hits" : "Share"}</Table.Head>{#if active}<Table.Head class="text-right" title="How much of the fight the player spent hitting the boss (a gap of more than 2 s between hits is time not hitting)">Active</Table.Head>{/if}{#if quality}<HitQuality head />{/if}</Table.Row></Table.Header>
       <Table.Body>{#each rows as { row: r, value, perSec, share } (r.id)}{@const expandable = view !== "taken"}{@const cp = cpText(r.combatPower)}
         <Table.Row class="bar-row border-0 {view === 'healing' ? 'heal' : view === 'taken' ? 'taken' : ''} {expandable ? 'cursor-pointer' : ''}"
           style="--p: {Math.min(1, share / 100)}; {classColor(r.job) && view === 'damage' ? `--cls: ${classColor(r.job)}` : ''}"
@@ -165,20 +169,20 @@
             {#if cp}<span class="inline-flex items-center gap-0.5 text-xs text-chart-2" title="Combat power"><Gem class="size-3" aria-hidden="true" />{cp}</span>{/if}</span></Table.Cell>
           <Table.Cell class="text-right tabular-nums">{short(value)}</Table.Cell>
           <Table.Cell class="text-right font-semibold tabular-nums">{short(perSec)}</Table.Cell>
-          <Table.Cell class="text-right tabular-nums">{view === "taken" ? r.hitsTaken : share.toFixed(1) + "%"}</Table.Cell>{#if active}<Table.Cell class="text-right">{activeText(r, f.battleTimeMs)}</Table.Cell>{/if}</Table.Row>
-        {#if expandable && open.has(r.id)}{@const list = view === "healing" ? r.healSkills : r.skills}<Table.Row class="hover:bg-transparent"><Table.Cell colspan={span} class="bg-muted/40 p-3 whitespace-normal">
-          {#if f.target?.isBoss}<PlayerStats row={r} ms={f.battleTimeMs} />{/if}
+          <Table.Cell class="text-right tabular-nums">{view === "taken" ? r.hitsTaken : share.toFixed(1) + "%"}</Table.Cell>{#if active}<Table.Cell class="text-right">{activeText(r, f.battleTimeMs)}</Table.Cell>{/if}{#if quality}<HitQuality q={r.q} />{/if}</Table.Row>
+        {#if expandable && open.has(r.id)}{@const list = view === "healing" ? r.healSkills : r.skills}{@const sq = view === "damage" && list.some((s) => s.q)}<Table.Row class="hover:bg-transparent"><Table.Cell colspan={span} class="bg-muted/40 p-3 whitespace-normal">
+          {#if detailed}<PlayerStats row={r} ms={f.battleTimeMs} />{/if}
           <Table.Root><Table.Header><Table.Row class="hover:bg-transparent">
             <Table.Head class="text-muted-foreground">Skill</Table.Head><Table.Head class="text-right text-muted-foreground">{view === "healing" ? "Healing" : "Damage"}</Table.Head>
             <Table.Head class="text-right text-muted-foreground">Share</Table.Head><Table.Head class="text-right text-muted-foreground">{view === "healing" ? "Ticks" : "Hits"}</Table.Head>
-            <Table.Head class="text-right text-muted-foreground" title="Times used: hits of a skill close together count as one cast">Used</Table.Head><Table.Head class="text-right text-muted-foreground">Crit</Table.Head></Table.Row></Table.Header>
+            <Table.Head class="text-right text-muted-foreground" title="Times used: hits of a skill close together count as one cast">Used</Table.Head><Table.Head class="text-right text-muted-foreground">Crit</Table.Head>{#if sq}<HitQuality head />{/if}</Table.Row></Table.Header>
           <Table.Body>{#each list as s}<Table.Row><Table.Cell><span class="flex items-center gap-2">{#if s.icon}<img class="size-5 rounded" src={skillIconUrl(s.icon)} alt="" loading="lazy"
                 onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = "hidden")}>{:else}<span class="size-5 rounded bg-secondary" aria-hidden="true"></span>{/if}{s.name}{#if s.dot}<span class="text-xs text-muted-foreground">{view === "healing" ? "HoT" : "DoT"}</span>{/if}</span></Table.Cell>
               <Table.Cell class="text-right tabular-nums">{short(s.damage)}</Table.Cell><Table.Cell class="text-right tabular-nums">{(s.share * 100).toFixed(1)}%</Table.Cell>
               <Table.Cell class="text-right tabular-nums">{s.hits}</Table.Cell><Table.Cell class="text-right tabular-nums">{s.dot || view === "healing" || s.casts == null ? "–" : s.casts}</Table.Cell>
-              <Table.Cell class="text-right tabular-nums">{s.dot || view === "healing" ? "–" : Math.round(s.critRate * 100) + "%"}</Table.Cell></Table.Row>
+              <Table.Cell class="text-right tabular-nums">{s.dot || view === "healing" ? "–" : Math.round(s.critRate * 100) + "%"}</Table.Cell>{#if sq}<HitQuality q={s.q} />{/if}</Table.Row>
             {:else}<Table.Row><Table.Cell colspan={6} class="text-muted-foreground">{past ? "Skills kept only for you and the players open during the fight." : "No skill data yet."}</Table.Cell></Table.Row>{/each}</Table.Body></Table.Root>
-          {#if f.target?.isBoss && view === "damage"}<BuffList row={r} ms={f.battleTimeMs} />{/if}
+          {#if detailed && view === "damage"}<BuffList row={r} ms={f.battleTimeMs} />{/if}
         </Table.Cell></Table.Row>{/if}
       {/each}</Table.Body></Table.Root></div>
       <p class="hint px-4">{view === "taken" ? "Damage taken from the fight's monsters." : "Click a player for the skill breakdown (on a boss: hits, deaths and damage taken too)."}{#if unnamed}&nbsp;Players shown as #number: the game sends

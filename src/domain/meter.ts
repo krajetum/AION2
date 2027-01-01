@@ -222,6 +222,7 @@ export function advancedStats(r: PlayerRow, ms: number): Stat[] {
     { label: "Healing", value: r.heal ? short(r.heal) : "—", sub: r.heal ? `${short(r.hps)}/s` : "" },
     { label: "Deaths", value: r.deaths == null ? "—" : String(r.deaths), sub: times.length ? `at ${times.map(dead).join(", ")}` : "" },
     { label: "Damage taken", value: r.damageTaken ? short(r.damageTaken) : "—", sub: r.hitsTaken ? `${r.hitsTaken} hits` : "" },
+    ...qualityStats(r.q),
   ];
 }
 
@@ -286,6 +287,18 @@ export function sumCounts(qs: (HitCounts | undefined | null)[]): HitCounts | und
   const out: HitCounts = { direct: 0, back: 0, front: 0, perfect: 0, double: 0, multi: 0, multiHits: 0 };
   for (const q of have) for (const k of Object.keys(out) as (keyof HitCounts)[]) out[k] += q[k];
   return out;
+}
+/** The hit quality as stat tiles (bosses and dummies; none when the meter sent none). */
+function qualityStats(q: HitCounts | undefined): Stat[] {
+  const r = hitRates(q);
+  if (!q || !r) return [];
+  const of = (n: number) => `${n} of ${q.direct} direct hits`;
+  return [
+    { label: "Perfect", value: pctText(r.perfect), sub: of(q.perfect) },
+    { label: "Double hit", value: pctText(r.double), sub: of(q.double) },
+    { label: "Multi-hit", value: pctText(r.multi), sub: `${q.multiHits} extra hits` },
+    { label: "Back / Front", value: `${pctText(r.back)} / ${pctText(r.front)}`, sub: "of direct hits" },
+  ];
 }
 /** 0.31 → "31%", none → "—". */
 export const pctText = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);

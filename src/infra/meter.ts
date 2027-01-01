@@ -265,6 +265,13 @@ function demoBuffs(now: number): BuffTimer[] {
   return out;
 }
 
+/** Demo hit quality: fixed shares of `direct` per player (and skill), so the columns show something. */
+function demoQ(direct: number, i: number) {
+  const f = (p: number) => Math.round(direct * p);
+  return { direct, back: f([0.08, 0.3, 0, 0.12, 0.2][i % 5]), front: f([0.92, 0.7, 1, 0.88, 0.8][i % 5]), perfect: f([0.25, 0.18, 0.31, 0.1, 0.22][i % 5]),
+    double: f([0.31, 0.12, 0.2, 0.05, 0.15][i % 5]), multi: f([0.32, 0.4, 0.28, 0, 0.35][i % 5]), multiHits: f([0.6, 0.9, 0.5, 0, 0.7][i % 5]) };
+}
+
 function demoUpdate(): MeterUpdate {
   const t = Date.now() - demo.start;
   if (!demo.paused) demo.dmg = DEMO_PARTY.map((p, i) => Math.round(p.rate * t / 1000 * (0.9 + 0.2 * Math.abs(Math.sin(t / 3000 + i)))));
@@ -274,6 +281,7 @@ function demoUpdate(): MeterUpdate {
     id: i === 4 ? 16546 : i + 1, name: p.name, job: p.job, damage: demo.dmg[i], dps: demo.dmg[i] / Math.max(1, t / 1000),
     share: demo.dmg[i] / total * 100, hps: i === 3 ? 5_200 : 0, heal: i === 3 ? 5.2 * t : 0, combatPower: i < 4 ? [265_800, 231_400, 198_000, 176_500][i] : 0, gearScore: 0, // the game sends CP for you and your party only
     isYou: i === 0, inParty: i < 4, isOthers: false, damageTaken: Math.round([3, 0.5, 0.8, 0.6, 1][i] * t), hitsTaken: Math.round(t / 2000),
+    q: demoQ(Math.round(t / 350), i),
     deaths: i === 2 && t > 40_000 ? 1 : 0, deathTimes: i === 2 && t > 40_000 ? [38_500] : [], reviveTimes: i === 2 && t > 40_000 ? [47_200] : [], hits: Math.round(t / 350), critRate: [0.42, 0.31, 0.55, 0.12, 0.38][i], activeMs: Math.round(t * [0.92, 0.81, 0.74, 0.55, 0.88][i]),
     buffs: [
       { id: 22101071, name: "Critical Hit Scroll", upMs: t, own: true, kind: "scroll" as const, icon: null },
@@ -285,7 +293,7 @@ function demoUpdate(): MeterUpdate {
       { name: "Demo regen", damage: Math.round(1.6 * t), hits: Math.round(t / 1000), critRate: 0, share: 0.3, dot: true, icon: null }] : [],
     skills: DEMO_SPLIT.map((share, k) => ({
       name: `Demo skill ${k + 1}`, damage: Math.round(demo.dmg[i] * share), hits: Math.round(t / 900 / (k + 1)), casts: k === 3 ? 0 : Math.round(t / 2700 / (k + 1)),
-      critRate: 0.3 - k * 0.05, share, dot: k === 3, icon: null,
+      critRate: 0.3 - k * 0.05, share, dot: k === 3, icon: null, ...(k === 3 ? {} : { q: demoQ(Math.round(t / 900 / (k + 1)), i + k) }),
     })),
   })).sort((a, b) => b.damage - a.damage);
   return {
