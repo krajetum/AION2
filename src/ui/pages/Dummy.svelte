@@ -21,9 +21,9 @@
   import { hm } from "../format.ts";
   import { ui } from "../state.svelte.ts";
   import { deleteGroup, deleteRun, renameRun, setNotes } from "../../app/dummy.ts";
-  import { groupsOf, nextName, parseAmount, parseClock, runFrom, startGroup, summary, TIME_LIMITS, type DummyRun, type Goal, type SummaryRow } from "../../domain/dummy.ts";
+  import { goalChange, groupsOf, nextName, parseAmount, parseClock, runFrom, startGroup, summary, TIME_LIMITS, type DummyRun, type Goal, type SummaryRow } from "../../domain/dummy.ts";
   import { clock, short } from "../../domain/meter.ts";
-  import { dummyArm, dummyCancel, dummyStop } from "../../infra/meter.ts";
+  import { dummyArm, dummyCancel, dummySetGoal, dummyStop } from "../../infra/meter.ts";
   import { saveRuns } from "../../infra/dummy.ts";
 
   // ---- setup (page state; the limit and goal are remembered on this PC) ----
@@ -68,6 +68,14 @@
     ui.dummyPlan = { id: now, group: grp, goal, name: name.trim() || nextName(ui.dummyRuns, grp) };
     name = "";
     dummyArm(now, goal.kind, goal.kind === "time" ? goal.limitMs : null, goal.kind === "damage" ? goal.damage : null).catch((e) => console.warn("Run not armed", e));
+  }
+  // A goal changed on the setup while a run is armed: the meter takes it (no re-arm: that would reset a run that just
+  // started); on each control's change, never per keystroke. main.ts re-arms the next run with the plan's goal.
+  function applyGoal() {
+    const p = goalChange(ui.dummyPlan, goal, live?.state);
+    if (!p) return;
+    ui.dummyPlan = p;
+    dummySetGoal(p.id, p.goal.kind, p.goal.kind === "time" ? p.goal.limitMs : null, p.goal.kind === "damage" ? p.goal.damage : null).catch((e) => console.warn("Goal not sent", e));
   }
   function cancel() { ui.dummyPlan = null; dummyCancel().catch(() => {}); }
   function setAuto(on: boolean) {
@@ -158,18 +166,18 @@
         <label class="flex flex-col gap-1 text-xs text-muted-foreground">Name
           <Input class="h-9 w-56" placeholder={groupNow ? nextName(ui.dummyRuns, groupNow) : "Run 1"} bind:value={name} /></label>
         <div class="flex flex-col gap-1 text-xs text-muted-foreground">Goal
-          <ToggleGroup.Root type="single" variant="outline" size="sm" value={kind} onValueChange={(v) => { if (v) kind = v as typeof kind; }}>
+          <ToggleGroup.Root type="single" variant="outline" size="sm" value={kind} onValueChange={(v) => { if (v) { kind = v as typeof kind; applyGoal(); } }}>
             <ToggleGroup.Item value="time">Time</ToggleGroup.Item><ToggleGroup.Item value="damage">Damage</ToggleGroup.Item></ToggleGroup.Root></div>
         {#if kind === "time"}
           <div class="flex flex-col gap-1 text-xs text-muted-foreground">Time limit
-            <ToggleGroup.Root type="single" variant="outline" size="sm" value={limit} onValueChange={(v) => { if (v) limit = v; }}>
+            <ToggleGroup.Root type="single" variant="outline" size="sm" value={limit} onValueChange={(v) => { if (v) { limit = v; applyGoal(); } }}>
               {#each TIME_LIMITS as l}<ToggleGroup.Item value={l == null ? "none" : String(l)}>{l == null ? "None" : clock(l)}</ToggleGroup.Item>{/each}
               <ToggleGroup.Item value="custom">Custom</ToggleGroup.Item></ToggleGroup.Root></div>
           {#if limit === "custom"}<label class="flex flex-col gap-1 text-xs text-muted-foreground">m:ss
-            <Input class="h-9 w-24" bind:value={custom} aria-invalid={!parseClock(custom)} /></label>{/if}
+            <Input class="h-9 w-24" bind:value={custom} onchange={applyGoal} aria-invalid={!parseClock(custom)} /></label>{/if}
         {:else}
           <label class="flex flex-col gap-1 text-xs text-muted-foreground">Damage goal
-            <Input class="h-9 w-32" bind:value={damageText} placeholder="10M" aria-invalid={!parseAmount(damageText)} /></label>
+            <Input class="h-9 w-32" bind:value={damageText} onchange={applyGoal} placeholder="10M" aria-invalid={!parseAmount(damageText)} /></label>
         {/if}
         <Button disabled={!goal || !connected} onclick={() => arm()}>{armed ? "Arm again" : "Start run"}</Button>
         <Button variant="outline" onclick={() => setGroup(startGroup(Date.now()))}>New group</Button>
