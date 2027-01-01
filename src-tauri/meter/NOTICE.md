@@ -67,6 +67,7 @@ and sends nothing to the game or anywhere else.
     sum it into `DetailSkillEntry::casts` (serde default 0). Nothing else changes.
 16. `combat/data_storage.rs` (2026-12-17): `append_damage` hands every damage packet to the companion's `combat_activity::hit` (your hits and hits on you, for the skill squares' "in combat only"); nothing else changes.
 17. `combat/data_storage.rs` (2027-01-01): while a Training Dummy run is armed or going (`dummy_run::is_active`), `append_damage` hands each hostile damage packet to the companion's `dummy_run::hit` (actor resolved to a summon's owner, its own time, crit and hit kinds), before the dummy DoT hold; and `dummy_ids` (new, read-only) lists the entities known as training dummies. Nothing else changes.
+18. `entity/damage_packet.rs`, `capture/stream_processor.rs` (2027-01-01): the `04 38` record's whole switch value is kept on the packet (`set_switch_value`, `shard()` = bit 0x10: a Power Shard was used, the player's recording of 2027-01-01); `data_storage.rs`'s Training Dummy hook passes it on (`dummy_run::Hit.shard`). Nothing else reads it; parsing is unchanged.
 
 ## Written for the companion
 

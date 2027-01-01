@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { OTHER, goalAfter, goalChange, sameGoal, parseAmount, groupsOf, nextArm, nextName, packRuns, parseClock, runFrom, startGroup, summary, takeRun, unpackRuns, type DummyRun, type RunMeta } from "./dummy.ts";
+import { OTHER, shardText, goalAfter, goalChange, sameGoal, parseAmount, groupsOf, nextArm, nextName, packRuns, parseClock, runFrom, startGroup, summary, takeRun, unpackRuns, type DummyRun, type RunMeta } from "./dummy.ts";
 import type { DummyRunLive } from "./meter.ts";
 
 const Q = { direct: 10, back: 1, front: 9, perfect: 3, double: 2, multi: 4, multiHits: 8 };
@@ -144,4 +144,18 @@ test("runFrom without skillSeries keeps the total line", () => {
 test("goalAfter: a change refused while running goes to the next run", () => {
   assert.deepEqual(goalAfter(PLAN), PLAN.goal);
   assert.deepEqual(goalAfter({ ...PLAN, nextGoal: { kind: "time", limitMs: 60_000 } }), { kind: "time", limitMs: 60_000 });
+});
+
+test("runFrom keeps the Power Shards and the hits with one; shardText", () => {
+  const r = runFrom(live({ shards: [{ name: "Superior Power Shard", used: 10 }], shardHits: 12, q: { ...Q, direct: 15 } }), META);
+  assert.deepEqual([r.shards, r.shardHits], [[{ name: "Superior Power Shard", used: 10 }], 12]);
+  assert.equal(shardText(r), "Superior Power Shard ×10 · 12 of 15 hits");
+  assert.equal(shardText(runFrom(live({ shards: [], shardHits: 0 }), META)), "No shard used");
+  assert.equal(shardText(runFrom(live({ shards: [{ name: "Power Shard", used: 3 }, { name: "Abyssal Power Shard", used: 2 }], shardHits: 5 }), META)),
+    "Power Shard ×3, Abyssal Power Shard ×2 · 5 of 10 hits");
+  assert.equal(shardText(runFrom(live(), META)), null, "older meters / runs: nothing known");
+  const back = unpackRuns(JSON.parse(JSON.stringify(packRuns([r]))))[0];
+  assert.deepEqual([back.shards, back.shardHits], [r.shards, 12]);
+  const s = Object.fromEntries(summary(r, runFrom(live({ shards: [], shardHits: 0 }), META)).map((x) => [x.key, x]));
+  assert.deepEqual([s.shardHits.a, s.shardHits.b, s.shardHits.better], [0.8, 0, null], "a share of hits, no side better");
 });

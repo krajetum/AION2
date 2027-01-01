@@ -16,6 +16,7 @@ pub fn install() {
             crate::pets::observe(frame, crate::clock::now_ms());
             crate::genus::observe(frame, crate::clock::now_ms());
             crate::currencies::observe(frame, crate::clock::now_ms());
+            crate::currencies::observe_shards(frame, crate::clock::now_ms());
             crate::missions::observe(frame, crate::clock::now_ms());
             crate::roster::observe(frame, crate::clock::now_ms());
             crate::cooldowns::observe(frame, crate::position::me(), crate::clock::now_ms());

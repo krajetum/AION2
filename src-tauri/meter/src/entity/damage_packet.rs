@@ -26,6 +26,8 @@ pub struct ParsedDamagePacket {
     heal_amount: i32,
     hex_payload: String,
     spec_flags: [bool; 5],
+    /// Companion: the record's whole switch value (the parser reads only its low bits; 0x10 = a Power Shard was used).
+    switch_value: i32,
 }
 
 impl ParsedDamagePacket {
@@ -45,6 +47,7 @@ impl ParsedDamagePacket {
             heal_amount: 0,
             hex_payload: String::new(),
             spec_flags: [false; 5],
+            switch_value: 0,
         }
     }
 
@@ -56,6 +59,9 @@ impl ParsedDamagePacket {
     pub fn set_type(&mut self, t: i32) { self.damage_type = t; }
     pub fn set_specials(&mut self, s: Vec<SpecialDamage>) { self.specials = s; }
     pub fn set_dot(&mut self, d: bool) { self.dot = d; }
+    pub fn set_switch_value(&mut self, v: i32) { self.switch_value = v; }
+    /// Companion: the game flagged this hit with a Power Shard (switch bit 0x10; recording of 2027-01-01).
+    pub fn shard(&self) -> bool { self.switch_value & 0x10 != 0 }
     pub fn set_multi_hit_count(&mut self, c: i32) { self.multi_hit_count = c; }
     pub fn set_multi_hit_damage(&mut self, d: i32) { self.multi_hit_damage = d; }
     pub fn set_heal_amount(&mut self, h: i32) { self.heal_amount = h; }

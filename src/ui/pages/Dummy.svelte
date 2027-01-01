@@ -23,7 +23,7 @@
   import { hm } from "../format.ts";
   import { ui } from "../state.svelte.ts";
   import { deleteGroup, deleteRun, renameRun, setNotes } from "../../app/dummy.ts";
-  import { goalChange, groupsOf, nextName, parseAmount, parseClock, runFrom, startGroup, summary, TIME_LIMITS, type DummyRun, type Goal, type SummaryRow } from "../../domain/dummy.ts";
+  import { goalChange, groupsOf, nextName, shardList, shardText, parseAmount, parseClock, runFrom, startGroup, summary, TIME_LIMITS, type DummyRun, type Goal, type SummaryRow } from "../../domain/dummy.ts";
   import { clock, short } from "../../domain/meter.ts";
   import { dummyArm, dummyCancel, dummySetGoal, dummyStop } from "../../infra/meter.ts";
   import { saveRuns } from "../../infra/dummy.ts";
@@ -144,6 +144,7 @@
       <Button variant="ghost" size="sm" class="text-destructive" onclick={() => removeRun(f.id)}>Delete</Button>
     {/snippet}
     {#snippet notes()}
+      {@const shards = shardText(f)}{#if shards}<p class="m-0 mb-2 text-sm"><span class="text-muted-foreground">Power Shards:</span> {shards}</p>{/if}
       <Textarea class="mb-3" rows={2} placeholder="Notes, like what you changed for this run" value={f.notes}
         onchange={(e) => keep(setNotes(ui.dummyRuns, f.id, e.currentTarget.value))} />
     {/snippet}
@@ -157,9 +158,12 @@
           <Table.Head class="text-right">{b.name}</Table.Head><Table.Head class="w-24 text-right">Δ</Table.Head></Table.Row></Table.Header>
         <Table.Body>{#each summary(a, b) as r (r.key)}<Table.Row><Table.Cell class="text-muted-foreground">{r.label}</Table.Cell>
           <Table.Cell class="text-right tabular-nums">{val(r, r.a)}</Table.Cell><Table.Cell class="text-right tabular-nums">{val(r, r.b)}</Table.Cell>
-          <Table.Cell class="text-right tabular-nums {tone(r)}">{diffText(r)}</Table.Cell></Table.Row>{/each}</Table.Body>
+          <Table.Cell class="text-right tabular-nums {tone(r)}">{diffText(r)}</Table.Cell></Table.Row>{/each}
+          <Table.Row><Table.Cell class="text-muted-foreground">Power Shards</Table.Cell><Table.Cell class="text-right">{shardText(a) ?? "—"}</Table.Cell>
+            <Table.Cell class="text-right">{shardText(b) ?? "—"}</Table.Cell><Table.Cell></Table.Cell></Table.Row></Table.Body>
       </Table.Root></div>
-      <p class="hint m-0 px-4">Δ = {a.name} minus {b.name}: green where {a.name} is better.</p>
+      <p class="hint m-0 px-4">Δ = {a.name} minus {b.name}: green where {a.name} is better. The game doesn't send how much a Power Shard adds:
+        to see it, compare a run with a shard against one without.</p>
     </Card.Root>
     <Card.Root class="mb-3 gap-2 pb-3">
       <Card.Header><Card.Title>Your DPS over the run</Card.Title></Card.Header>
@@ -183,7 +187,7 @@
         <span class={["size-2.5 rounded-full", live?.state === "running" ? "animate-pulse bg-[var(--negative)]" : "bg-muted-foreground"]}></span>
         <b>{ui.dummyPlan.name}</b>
         <span class="text-2xl font-semibold tabular-nums">{ms3(elapsed)}</span>
-        <span class="tabular-nums text-muted-foreground">{short(live.damage / Math.max(1, live.elapsedMs / 1000))} DPS · {short(live.damage)} damage</span>
+        <span class="tabular-nums text-muted-foreground">{short(live.damage / Math.max(1, live.elapsedMs / 1000))} DPS · {short(live.damage)} damage{#if live.shards?.length}{" · "}{shardList(live.shards)}{/if}</span>
         <span class="grow"></span>
         <Button size="sm" onclick={() => dummyStop().catch(() => {})}>Stop and save</Button>
         <Button size="sm" variant="outline" onclick={cancel}>Cancel</Button>
