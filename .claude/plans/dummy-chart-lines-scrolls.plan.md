@@ -1,6 +1,6 @@
 # Training Dummy: chart as the DPS meter's, scrolls and food in a run
 
-Status: ready for implementation · Type: bug · Planned: 2027-01-01
+Status: built · Type: bug · Planned: 2027-01-01
 
 ## Problem
 1. The Training Dummy's stacked skill chart doesn't look like the DPS meter's: the player wants one line per skill and the
@@ -35,7 +35,7 @@ Status: ready for implementation · Type: bug · Planned: 2027-01-01
   - Tests: `timeline.test.ts` "skill colours start with the chart tokens"; browser demo: lines + Total DPS area, DPS page unchanged.
   - Depends on: none
 
-- [ ] **F2. Scrolls and food of a run from your active buffs** (M) — while a run runs, the meter adds up how long each of your
+- [x] **F2. Scrolls and food of a run from your active buffs** (M) — while a run runs, the meter adds up how long each of your
   timed scrolls, food and potions is on; the run's buffs = the fight's other buffs + these.
   - Acceptance (EARS):
     - WHILE a run is running THE meter SHALL add, each update, the time each of your timed buffs of kind scroll / food / potion is on (`buff_timers` snapshot), by name, within the run (from its start, up to its end or the limit).
