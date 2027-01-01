@@ -42,7 +42,8 @@ export const meterWho = (who: MeterWho) => call("meter_who", { who });
 /** Training Dummy runs (the meter's dummy_run.rs; the browser demo scripts one). */
 export const dummyArm = (id: number, goal: "time" | "damage", limitMs: number | null, damage: number | null) => call("dummy_arm", { id, goal, limitMs, damage });
 /** The armed run's new goal (the meter ignores it once the run started). */
-export const dummySetGoal = (id: number, goal: "time" | "damage", limitMs: number | null, damage: number | null) => call("dummy_set_goal", { id, goal, limitMs, damage });
+export const dummySetGoal = (id: number, goal: "time" | "damage", limitMs: number | null, damage: number | null): Promise<boolean> =>
+  isTauri() ? invoke<boolean>("dummy_set_goal", { id, goal, limitMs, damage }) : Promise.resolve(demoSetGoal(id, goal, limitMs, damage));
 export const dummyStop = () => call("dummy_stop");
 export const dummyCancel = () => call("dummy_cancel");
 /** What the rows are ranked by: damage, healing or damage taken. */
@@ -375,16 +376,20 @@ function startDemo() {
   setInterval(() => emit(demoUpdate()), 500);
 }
 
+/** The demo's `dummy_set_goal`: armed only (before its first hit, 1 s after arming), as the meter. */
+function demoSetGoal(id: number, goal: "time" | "damage", limitMs: number | null, damage: number | null): boolean {
+  if (!demoRun || demoRun.id !== id || Date.now() >= demoRun.armedAt + 1_000) return false;
+  demoRun.limitMs = goal === "damage" ? null : limitMs;
+  demoRun.damage = goal === "damage" ? damage : null;
+  return true;
+}
+
 async function demoCall(cmd: string, args?: Record<string, unknown>) {
   if (cmd === "meter_reset") demo = { ...demo, start: Date.now(), dmg: [0, 0, 0, 0, 0] };
   if (cmd === "meter_who") { const w = String(args?.who); demo.who = w === "party" || w === "me" ? w : "all"; }
   if (cmd === "meter_view") demo.view = args?.view as MeterView;
   if (cmd === "dummy_arm") demoRun = { id: Number(args?.id), armedAt: Date.now(), limitMs: args?.goal === "damage" ? null : (args?.limitMs as number | null) ?? null,
     damage: args?.goal === "damage" ? Number(args?.damage) : null, end: null, stopped: false };
-  if (cmd === "dummy_set_goal" && demoRun && demoRun.id === Number(args?.id) && Date.now() < demoRun.armedAt + 1_000) { // armed only, as the meter
-    demoRun.limitMs = args?.goal === "damage" ? null : (args?.limitMs as number | null) ?? null;
-    demoRun.damage = args?.goal === "damage" ? (args?.damage as number) : null;
-  }
   if (cmd === "dummy_stop" && demoRun) { if (Date.now() < demoRun.armedAt + 1_000) demoRun = null; else if (demoRun.end == null) { demoRun.end = Date.now(); demoRun.stopped = true; } }
   if (cmd === "dummy_cancel") demoRun = null;
   if (cmd === "meter_pause") demo.paused = !!args?.paused;

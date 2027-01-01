@@ -26,7 +26,7 @@ export interface RunMeta {
 }
 
 /** A run armed by the page (`ui.dummyPlan`): the app's id (its clock when it armed), name, group, goal. */
-export interface DummyPlan { id: number; name: string; group: string; goal: Goal }
+export interface DummyPlan { id: number; name: string; group: string; goal: Goal; nextGoal?: Goal } // nextGoal = set after this run started: the next arm's
 
 /** Two goals equal (numbers the app computed: an exact match is fine). */
 export function sameGoal(a: Goal, b: Goal): boolean {
@@ -94,6 +94,9 @@ export function nextName(runs: DummyRun[], group: string): string {
   const top = Math.max(mine.length, ...mine.map((r) => Number(/^Run (\d+)$/.exec(r.name)?.[1] ?? 0)));
   return `Run ${top + 1}`;
 }
+
+/** The goal the run after `plan` is armed with: a change the meter refused (this run had started), else the same. */
+export const goalAfter = (plan: DummyPlan): Goal => plan.nextGoal ?? plan.goal;
 
 /** After a run is taken: with auto-start on, the next run's id, group (kept, else a new one) and name; off, null. */
 export function nextArm(s: { auto: boolean; group: string | null; now: number; runs: DummyRun[] }): { id: number; group: string; name: string } | null {

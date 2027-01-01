@@ -421,10 +421,10 @@ fn dummy_goal(goal: &str, limit_ms: Option<i64>, damage: Option<i64>) -> aion2_m
     }
 }
 
-/// The armed run `id`'s goal changed on the page (ignored once it runs).
+/// The armed run `id`'s goal changed on the page: true when taken (false once it runs: the page keeps the run's goal).
 #[tauri::command]
-pub fn dummy_set_goal(id: i64, goal: String, limit_ms: Option<i64>, damage: Option<i64>) {
-    aion2_meter::dummy_run::set_goal(id, dummy_goal(&goal, limit_ms, damage));
+pub fn dummy_set_goal(id: i64, goal: String, limit_ms: Option<i64>, damage: Option<i64>) -> bool {
+    aion2_meter::dummy_run::set_goal(id, dummy_goal(&goal, limit_ms, damage))
 }
 
 /// Ends the running Training Dummy run now (kept).

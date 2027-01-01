@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { OTHER, goalChange, sameGoal, parseAmount, groupsOf, nextArm, nextName, packRuns, parseClock, runFrom, startGroup, summary, takeRun, unpackRuns, type DummyRun, type RunMeta } from "./dummy.ts";
+import { OTHER, goalAfter, goalChange, sameGoal, parseAmount, groupsOf, nextArm, nextName, packRuns, parseClock, runFrom, startGroup, summary, takeRun, unpackRuns, type DummyRun, type RunMeta } from "./dummy.ts";
 import type { DummyRunLive } from "./meter.ts";
 
 const Q = { direct: 10, back: 1, front: 9, perfect: 3, double: 2, multi: 4, multiHits: 8 };
@@ -139,4 +139,9 @@ test("runFrom without skillSeries keeps the total line", () => {
     assert.deepEqual(r.series, { Kiizune: [10, 20, 30] });
     assert.equal(r.seriesKind, undefined);
   }
+});
+
+test("goalAfter: a change refused while running goes to the next run", () => {
+  assert.deepEqual(goalAfter(PLAN), PLAN.goal);
+  assert.deepEqual(goalAfter({ ...PLAN, nextGoal: { kind: "time", limitMs: 60_000 } }), { kind: "time", limitMs: 60_000 });
 });

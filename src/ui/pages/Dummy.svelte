@@ -76,8 +76,11 @@
   function applyGoal() {
     const p = goalChange(ui.dummyPlan, goal, live?.state);
     if (!p) return;
-    ui.dummyPlan = p;
-    dummySetGoal(p.id, p.goal.kind, p.goal.kind === "time" ? p.goal.limitMs : null, p.goal.kind === "damage" ? p.goal.damage : null).catch((e) => console.warn("Goal not sent", e));
+    // The plan takes the goal only once the meter did: a run that started in the last update keeps its own (its
+    // timer, save and toast), and the setup, still showing the new goal, applies to the next arm.
+    dummySetGoal(p.id, p.goal.kind, p.goal.kind === "time" ? p.goal.limitMs : null, p.goal.kind === "damage" ? p.goal.damage : null)
+      .then((ok) => { if (ui.dummyPlan?.id === p.id) ui.dummyPlan = ok ? { ...p, nextGoal: undefined } : { ...ui.dummyPlan, nextGoal: p.goal }; })
+      .catch((e) => console.warn("Goal not sent", e));
   }
   function cancel() { ui.dummyPlan = null; dummyCancel().catch(() => {}); }
   function setAuto(on: boolean) {

@@ -141,11 +141,13 @@ impl DummyRun {
     }
 
     /// The goal of the armed run `id` changed on the page: nothing else moves (a re-arm would reset the pause guard).
-    /// Once running, or for another id, ignored: the page's next arm carries the new goal.
-    pub fn set_goal(&mut self, id: i64, goal: Goal) {
-        if self.state == State::Armed && self.id == id {
+    /// Once running, or for another id, ignored (false): the page keeps this run's goal and its next arm carries the new one.
+    pub fn set_goal(&mut self, id: i64, goal: Goal) -> bool {
+        let ok = self.state == State::Armed && self.id == id;
+        if ok {
             self.goal = goal;
         }
+        ok
     }
 
     /// Ends a running run at `now` (the time the player pressed Stop; at least 1 ms); past a time limit it is simply done.
@@ -335,7 +337,7 @@ fn with<T>(f: impl FnOnce(&mut DummyRun) -> T) -> T {
 
 pub fn arm(a: Arm) { with(|r| r.arm(a)) }
 pub fn stop(now: i64) { with(|r| r.stop(now)) }
-pub fn set_goal(id: i64, goal: Goal) { with(|r| r.set_goal(id, goal)) }
+pub fn set_goal(id: i64, goal: Goal) -> bool { with(|r| r.set_goal(id, goal)) }
 pub fn cancel() { with(|r| r.cancel()) }
 /// A run armed or running (one atomic load: `append_damage` asks before building a `Hit`).
 pub fn is_active() -> bool {
@@ -524,8 +526,8 @@ mod tests {
     #[test]
     fn set_goal_on_an_armed_run_the_run_ends_at_the_new_limit() {
         let mut r = armed(Goal::Time(Some(120_000)));
-        r.set_goal(42, Goal::Time(Some(60_000)));
-        r.set_goal(41, Goal::Time(Some(5_000))); // another run's id: ignored
+        assert!(r.set_goal(42, Goal::Time(Some(60_000))));
+        assert!(!r.set_goal(41, Goal::Time(Some(5_000))), "another run's id: ignored");
         r.hit(h(1_000, 100), ME);
         r.hit(h(61_500, 100), ME); // past 60 s: done at 60 s
         let s = r.live(61_600).unwrap();
@@ -547,7 +549,7 @@ mod tests {
     fn set_goal_while_running_is_ignored() {
         let mut r = armed(Goal::Time(Some(2_000)));
         r.hit(h(1_000, 100), ME);
-        r.set_goal(42, Goal::Time(Some(60_000)));
+        assert!(!r.set_goal(42, Goal::Time(Some(60_000))), "running: the page must keep the old goal for this run");
         r.hit(h(3_500, 100), ME);
         assert_eq!(r.live(3_600).unwrap().state, "done");
     }
