@@ -661,14 +661,14 @@ impl Engine {
         ids.extend(dummy_target);
         crate::dummy_run::set_dummies(&ids, crate::position::map_id());
         let now = crate::clock::now_ms();
-        if crate::dummy_run::is_active() { // armed: note_buffs only moves on; done: the last ≤ 200 ms before the end aren't counted
+        if crate::dummy_run::counting() { // running, or ended since the last update: its last stretch still to count
             // Your scrolls, food and potions on now (the skill squares' timers): counted by the run itself.
             let on: Vec<crate::dummy_run::OnBuff> = crate::buff_timers::snapshot(now).into_iter()
+                .filter(|b| matches!(crate::buffs::timer_kind(b.abnormal), "scroll" | "food" | "potion"))
                 .map(|b| crate::dummy_run::OnBuff {
                     id: b.abnormal, name: crate::buffs::buff_name(b.abnormal, b.skill), kind: crate::buffs::timer_kind(b.abnormal),
                     icon: crate::buffs::buff_icon(b.abnormal, b.skill), end_ms: b.end_ms,
                 })
-                .filter(|b| matches!(b.kind, "scroll" | "food" | "potion"))
                 .collect();
             crate::dummy_run::note_buffs(now, &on);
         }
@@ -676,7 +676,7 @@ impl Engine {
         let on_dummy = fight.target.as_ref().filter(|t| t.is_dummy);
         let target = on_dummy.map(|t| t.name.clone()).unwrap_or_default();
         let buffs = if on_dummy.is_some() { fight.rows.iter().find(|r| r.is_you).map(|r| r.buffs.clone()).unwrap_or_default() } else { Vec::new() };
-        let buffs = crate::snapshot::run_buffs(buffs, &run.consumables);
+        let buffs = crate::snapshot::run_buffs(buffs, &run.consumables, run.elapsed_ms);
         Some(crate::snapshot::DummyRunLive::from_run(run, |c| cooldown_name(&self.skills, c as u32), target, buffs))
     }
 

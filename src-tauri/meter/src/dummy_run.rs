@@ -294,6 +294,15 @@ impl DummyRun {
         self.noted = to;
     }
 
+    /// A run whose consumables still need a `note_buffs`: running, or done / stopped with its last stretch not counted yet.
+    pub fn counting(&self) -> bool {
+        match self.state {
+            State::Running => true,
+            State::Done | State::Stopped => self.noted < self.start + self.elapsed,
+            _ => false,
+        }
+    }
+
     /// Armed or running: hits matter.
     pub fn active(&self) -> bool {
         matches!(self.state, State::Armed | State::Running)
@@ -416,6 +425,7 @@ pub fn hit(h: Hit) {
 pub fn set_dummies(ids: &[i32], map: Option<i32>) { with(|r| r.set_dummies(ids, map)) }
 pub fn live(now: i64) -> Option<RunState> { with(|r| r.live(now)) }
 pub fn note_buffs(now: i64, on: &[OnBuff]) { with(|r| r.note_buffs(now, on)) }
+pub fn counting() -> bool { with(|r| r.counting()) }
 
 #[cfg(test)]
 mod tests {
@@ -613,6 +623,19 @@ mod tests {
         r.note_buffs(3_000, &[scroll(2_500)]); // still listed a moment after its end
         r.note_buffs(4_000, &[]);
         assert_eq!(r.live(4_100).unwrap().consumables[0].up_ms, 1_500);
+    }
+
+    #[test]
+    fn the_tail_after_a_damage_goal_counts_once_done() {
+        let mut r = armed(Goal::Damage(200));
+        r.hit(h(1_000, 100), ME);
+        r.note_buffs(1_200, &[scroll(900_000)]);
+        r.hit(h(1_350, 100), ME); // reaches the goal between two updates: done at 350 ms
+        assert!(r.counting(), "the engine must still hand over the buffs once");
+        r.note_buffs(1_400, &[scroll(900_000)]);
+        assert!(!r.counting());
+        let s = r.live(1_500).unwrap();
+        assert_eq!((s.state, s.consumables[0].up_ms), ("done", 350));
     }
 
     #[test]
