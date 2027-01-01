@@ -4,8 +4,8 @@
 </script>
 
 <script lang="ts">
-  // A Training Dummy run's skills second by second (`training-dummy-fixes.design.md`): solid stacked bands, the top 8
-  // skills + "Other" as the meter sends them, Smooth (5 s) or Average (damage so far over seconds so far), remembered.
+  // A Training Dummy run's skills second by second, as the DPS meter's chart: a line per skill (the top 8 + "Other" as
+  // the meter sends them) and their sum, the total DPS, as the dashed line over the see-through area (2027-01-01, the player's wish), Smooth (5 s) or Average (damage so far over seconds so far), remembered.
   // An older run (one total line) draws as one band.
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
   import FightChart from "$lib/components/charts/FightChart.svelte";
@@ -33,6 +33,6 @@
   <ToggleGroup.Root type="single" variant="outline" size="sm" value={mode} onValueChange={setMode}>
     <ToggleGroup.Item value="smooth">Smooth</ToggleGroup.Item><ToggleGroup.Item value="average">Average</ToggleGroup.Item></ToggleGroup.Root>
 </div>
-{#if lines.length}<FightChart stacked {mode} {lines} {height} label="Damage per second by skill" />{/if}
+{#if lines.length}<FightChart party partyLabel="Total DPS" {mode} {lines} {height} label="Damage per second by skill" />{/if}
 <p class="hint mt-1">{mode === "average" ? "Average: each skill's damage so far over the seconds so far." : "Smooth: each second over the last 5 s."}
-  A skill's direct hits and DoT ticks are one band.</p>
+  A skill's direct hits and DoT ticks are one line; the grey area is your total.</p>
