@@ -14,9 +14,9 @@ export interface DummyRun extends FightRecord {
   limitMs: number | null; // a Time run's limit (null = none)
   damageGoal: number | null; // a Damage run's goal
   notes: string;
-  seriesKind?: "skills";
+  seriesKind?: "skills"; // `series` = skill name → seconds (the skill chart's lines); absent = older runs: one line, your total
   shards?: { name: string; used: number }[]; // Power Shards used by type (the meter, from the bag); absent = not known (older runs)
-  shardHits?: number; // your direct hits the game flagged with a shard // `series` = skill name → seconds (the skill chart's lines); absent = older runs: one line, your total
+  shardHits?: number; // your direct hits the game flagged with a shard
 }
 
 export { OTHER } from "./timeline.ts";
@@ -126,9 +126,10 @@ const castsPerMin = (r: DummyRun) => {
   return me ? me.skills.reduce((a, s) => a + (s.dot ? 0 : (s.casts ?? 0)), 0) / Math.max(1 / 60, r.battleTimeMs / 60_000) : null;
 };
 
-/** Two runs' key numbers side by side (the Compare table); the duration is better lower only on damage goals. */
 /** The share of your direct hits flagged with a Power Shard; null = not known. */
 const shardShare = (r: DummyRun) => (r.shards && yourRow(r)?.q?.direct ? (r.shardHits ?? 0) / yourRow(r)!.q!.direct : null);
+
+/** Two runs' key numbers side by side (the Compare table); the duration is better lower only on damage goals. */
 
 export function summary(a: DummyRun, b: DummyRun): SummaryRow[] {
   const ra = hitRates(yourRow(a)?.q), rb = hitRates(yourRow(b)?.q);
@@ -155,13 +156,16 @@ export function summary(a: DummyRun, b: DummyRun): SummaryRow[] {
   ];
 }
 
+/** "Power Shard ×3, Abyssal Power Shard ×2" (also the live run's line). */
+export const shardList = (shards: { name: string; used: number }[]) => shards.map((s) => `${s.name} ×${s.used}`).join(", ");
+
 /** A run's Power Shards in a line: "Superior Power Shard ×10 · 12 of 15 hits", "No shard used", null = not known (the
  *  meter sent none: older runs). The hits are the ones the game flagged; no damage share: the game sends none. */
 export function shardText(r: DummyRun): string | null {
   if (!r.shards) return null;
   if (!r.shards.length) return "No shard used";
   const direct = yourRow(r)?.q?.direct;
-  return `${r.shards.map((s) => `${s.name} ×${s.used}`).join(", ")}${direct ? ` · ${r.shardHits ?? 0} of ${direct} hits` : ""}`;
+  return `${shardList(r.shards)}${direct ? ` · ${r.shardHits ?? 0} of ${direct} hits` : ""}`;
 }
 
 /** dummy-runs.json's format. */

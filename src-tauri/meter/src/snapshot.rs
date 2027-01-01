@@ -739,10 +739,10 @@ mod tests {
         let mut r = DummyRun::default();
         r.set_dummies(&[500], None);
         r.arm(Arm { goal: Goal::Time(None), id: 1 });
-        r.shard_stack(3, 533_460_006, 50, 900);
+        r.shard_stack(3, 533_460_006, 50, 900, false);
         r.hit(Hit { actor: 7, target: 500, skill: 1, dmg: 10, shard: true, ts: 1_000, ..Default::default() }, 7);
-        r.shard_stack(3, 533_460_006, 49, 1_100);
-        r.shard_stack(4, 533_460_099, 10, 1_150); // not a shard code we know: only ever handed known ones
+        r.shard_stack(3, 533_460_006, 49, 1_100, true);
+        r.shard_stack(4, 533_460_099, 10, 1_150, false); // a login amount: counts nothing
         let json = serde_json::to_value(DummyRunLive::from_run(r.live(1_200).unwrap(), |_| "A".into(), String::new(), Vec::new())).unwrap();
         assert_eq!(json["shards"], serde_json::json!([{ "name": "Abyssal Power Shard", "used": 1 }]));
         assert_eq!(json["shardHits"].as_i64(), Some(1));
