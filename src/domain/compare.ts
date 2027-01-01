@@ -79,7 +79,7 @@ export interface LinePair {
 }
 
 type Line = { key: string; name: string; value: string; n: number; added?: boolean };
-const mainText = (m: ItemDetail["main"][number]) => { const v = amount(m.value) + amount(m.extra); return /%/.test(m.value) ? `${v}%` : String(v); };
+const mainText = (m: ItemDetail["main"][number]) => { const v = Math.round((amount(m.value) + amount(m.extra)) * 100) / 100; return /%/.test(m.value) ? `${v}%` : String(v); };
 function linesOf(d: ItemDetail | null, kind: LineKind): Line[] {
   if (!d) return [];
   if (kind === "main") return d.main.map((m) => ({ key: m.id, name: m.name, value: mainText(m), n: amount(m.value) + amount(m.extra) }));

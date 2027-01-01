@@ -59,6 +59,8 @@ test("startGroup / continue", () => {
 test("nextName counts the group", () => {
   const runs = [runFrom(live(), META), runFrom(live({ id: 2 }), META), runFrom(live({ id: 3 }), { ...META, group: "x" })];
   assert.equal(nextName(runs, "900"), "Run 3");
+  const renamed = [runFrom(live(), { ...META, name: "Run 5" })];
+  assert.equal(nextName(renamed, "900"), "Run 6", "after a deletion or a rename: never a name already used");
 });
 
 test("groupsOf newest first", () => {

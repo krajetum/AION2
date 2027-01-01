@@ -1,6 +1,6 @@
 # Training dummy runs, hit-quality stats, Compare gear lines, drag priorities: design
 
-Status: building · Plan: training-dummy-and-meter-stats.plan.md · Designed: 2027-01-01
+Status: built · Plan: training-dummy-and-meter-stats.plan.md · Designed: 2027-01-01
 
 ## Overview
 Four independent features, built smallest first:
@@ -287,6 +287,8 @@ export function packRuns(runs: DummyRun[]): unknown; export function unpackRuns(
 ## Build changes
 - 2027-01-01, T4.9: `parseAmount` added to `domain/dummy.ts` (the damage goal typed as "10M" / "500k"); auto-start arms once per page visit when the meter connects, so Cancel stays cancelled.
 - 2027-01-01, T4.4: `groupsOf` returns each group's `startMs` instead of a label (the date text is the UI's, the domain stays locale-free).
+
+- 2027-01-01, review: the meter no longer filters rows: `domain/meter.ts` `keepWho` in the DPS page and the overlay (ADR-4 changed: a saved "Just me" emptied the DPS Log's records and the static's uploads). `dummy_run`: a re-arm waits `QUIET_MS` 2 s without your hits; Stop = the time pressed; dummy ids per map; the commands use the global without the engine. `ui.dummyGroup` for New group / Continue with auto-start; the finished run cancelled in the meter when no re-arm follows.
 
 ## Risks
 - `append_damage` is a hot path (every hit). → The hook returns at once unless a run is armed or running (one atomic load), and the buffer is capped at 3 s of your hits.

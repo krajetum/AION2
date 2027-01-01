@@ -1,6 +1,6 @@
 # Training dummy runs, hit-quality stats, Compare gear lines, drag priorities
 
-Status: designed · Design: training-dummy-and-meter-stats.design.md · Type: feature · Planned: 2027-01-01
+Status: built · Design: training-dummy-and-meter-stats.design.md · Type: feature · Planned: 2027-01-01
 
 ## Problem
 The player sent four requests plus screenshots of another meter's "Training Dummy" page as the reference (2027-01-01):

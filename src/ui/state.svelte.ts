@@ -49,6 +49,8 @@ export const ui = $state({
   set dummyRuns(list: DummyRun[]) { log.dummyRuns = list; },
   // The run the page armed (or auto-start re-armed): what the meter's run with this id is saved as (memory only).
   dummyPlan: null as { id: number; name: string; group: string; goal: Goal } | null,
+  // The group the next runs join ("New group" / a group's "Continue"); null = the newest (memory only).
+  dummyGroup: null as string | null,
   // Auto-start: a run starts with your first hit on a dummy, and the next is armed when one ends (this PC, localStorage).
   dummyAuto: (() => { try { return localStorage.getItem("aion2-dummy-auto") !== "0"; } catch { return true; } })(),
   mapPin: null as { spot: import("../domain/bosses.ts").BossSpot; name: string } | null, // Field bosses' "Map": a skull on the Map page until another page opens

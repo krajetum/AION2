@@ -37,23 +37,34 @@
   $effect(() => { try { localStorage.setItem(SETUP_KEY, JSON.stringify({ kind, limit, custom, damage: damageText })); } catch { /* not remembered */ } });
 
   const groups = $derived(groupsOf(ui.dummyRuns));
-  // The group the next run joins: the newest, until "New group" or a group's "Continue".
-  let group = $state<string | null>(null);
-  const groupNow = $derived(group ?? groups[0]?.id ?? null);
+  // The group the next run joins: the newest, until "New group" or a group's "Continue" (ui.dummyGroup, which main.ts's
+  // auto re-arm uses too); an armed run not started yet moves with it.
+  const groupNow = $derived(ui.dummyGroup ?? groups[0]?.id ?? null);
+  function setGroup(g: string) {
+    ui.dummyGroup = g;
+    const plan = ui.dummyPlan;
+    if (plan && (!live || live.state === "armed")) ui.dummyPlan = { ...plan, group: g, name: nextName(ui.dummyRuns, g) };
+  }
   const goal = $derived.by((): Goal | null => {
     if (kind === "damage") { const d = parseAmount(damageText); return d ? { kind: "damage", damage: d } : null; }
     if (limit === "custom") { const ms = parseClock(custom); return ms ? { kind: "time", limitMs: ms } : null; }
     return { kind: "time", limitMs: limit === "none" ? null : Number(limit) };
   });
   const live = $derived(ui.meter?.dummyRun && ui.dummyPlan && ui.meter.dummyRun.id === ui.dummyPlan.id ? ui.meter.dummyRun : undefined);
-  const busy = $derived(!!ui.dummyPlan && (!live || live.state === "armed" || live.state === "running"));
+  const running = $derived(!!ui.dummyPlan && live?.state === "running");
+  const armed = $derived(!!ui.dummyPlan && !running && (!live || live.state === "armed"));
   const connected = $derived(ui.meter?.status === "connected");
   const target = $derived(ui.meter?.fight.target?.isDummy ? ui.meter.fight.target.name : "");
+
+  const status = $derived(!connected ? "The meter isn't connected to the game: runs need it."
+    : !ui.meter?.profile ? "Waiting for your character: the meter learns who you are on the next loading screen (teleport, zone change)."
+    : armed ? (ui.dummyAuto && ui.dummyRuns.length ? `${ui.dummyPlan?.name} armed: stop hitting for 2 s, then your next hit on a dummy starts it.` : `${ui.dummyPlan?.name} armed: your first hit on a training dummy starts it.`)
+    : target ? `${target} targeted, ready for a run.` : "Target a training dummy to start.");
 
   function arm(g: string | null = groupNow) {
     if (!goal) return;
     const now = Date.now(), grp = g ?? startGroup(now);
-    group = grp;
+    ui.dummyGroup = grp;
     ui.dummyPlan = { id: now, group: grp, goal, name: name.trim() || nextName(ui.dummyRuns, grp) };
     name = "";
     dummyArm(now, goal.kind, goal.kind === "time" ? goal.limitMs : null, goal.kind === "damage" ? goal.damage : null).catch((e) => console.warn("Run not armed", e));
@@ -62,7 +73,7 @@
   function setAuto(on: boolean) {
     ui.dummyAuto = on;
     try { localStorage.setItem("aion2-dummy-auto", on ? "1" : "0"); } catch { /* not remembered */ }
-    if (on && !ui.dummyPlan) arm();
+    if (on && !ui.dummyPlan && connected) arm();
   }
   // Auto-start on: a run is armed once the page is open and the meter connected (main.ts arms the next one when one
   // ends); once per visit, so Cancel stays cancelled.
@@ -84,6 +95,7 @@
     return lim != null ? Math.min(e, lim) : e;
   });
   const ms3 = (t: number) => `${clock(t)}.${String(Math.floor(t % 1000)).padStart(3, "0")}`;
+  // The skills table follows the meter's updates (5 a second), not the timer's frames.
   const liveRow = $derived(live && ui.dummyPlan ? runFrom(live, { ...ui.dummyPlan, char: ui.meter?.profile?.name ?? "", job: ui.meter?.profile?.job ?? "", gearScore: null, combatPower: null, mapId: null }).rows[0] : undefined);
 
   // ---- runs ----
@@ -97,7 +109,7 @@
     if (!confirmGroup || confirmGroup !== id) { confirmGroup = id; return; }
     const gone = new Set(ui.dummyRuns.filter((r) => r.group === id).map((r) => r.id));
     keep(deleteGroup(ui.dummyRuns, id)); picked = picked.filter((x) => !gone.has(x)); confirmGroup = null;
-    if (group === id) group = null;
+    if (ui.dummyGroup === id) ui.dummyGroup = null;
   }
   let confirmGroup = $state<string | null>(null);
   const when = (t: number) => `${new Date(t).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}, ${hm(t)}`;
@@ -124,24 +136,24 @@
   <Intro><p>A run starts with your first hit on a training dummy and stops exactly at the time limit (hits after it don't count),
     or at the hit that reaches your damage goal. Only your own damage counts, on any dummy. Tick two runs to compare them.</p></Intro>
 
-  {#if busy && ui.dummyPlan}
+  {#if running && ui.dummyPlan && live}
     <Card.Root class="mb-3 gap-3 py-4">
       <div class="flex flex-wrap items-center gap-4 px-4">
         <span class={["size-2.5 rounded-full", live?.state === "running" ? "animate-pulse bg-[var(--negative)]" : "bg-muted-foreground"]}></span>
         <b>{ui.dummyPlan.name}</b>
-        {#if live?.state === "running"}<span class="text-2xl font-semibold tabular-nums">{ms3(elapsed)}</span>
-          <span class="tabular-nums text-muted-foreground">{short(live.damage / Math.max(1, elapsed / 1000))} DPS · {short(live.damage)} damage</span>
-        {:else}<span class="text-muted-foreground">{connected ? "Waiting for your first hit on a training dummy…" : "The meter isn't connected to the game yet."}</span>{/if}
+        <span class="text-2xl font-semibold tabular-nums">{ms3(elapsed)}</span>
+        <span class="tabular-nums text-muted-foreground">{short(live.damage / Math.max(1, live.elapsedMs / 1000))} DPS · {short(live.damage)} damage</span>
         <span class="grow"></span>
-        {#if live?.state === "running"}<Button size="sm" onclick={() => dummyStop().catch(() => {})}>Stop and save</Button>{/if}
+        <Button size="sm" onclick={() => dummyStop().catch(() => {})}>Stop and save</Button>
         <Button size="sm" variant="outline" onclick={cancel}>Cancel</Button>
       </div>
-      {#if liveRow && live?.state === "running"}<div class="px-4"><PlayerDetail row={liveRow} ms={Math.max(1, elapsed)} noSkills="No hits yet." /></div>{/if}
+      {#if liveRow}<div class="px-4"><PlayerDetail row={liveRow} ms={Math.max(1, live.elapsedMs)} noSkills="No hits yet." /></div>{/if}
     </Card.Root>
   {:else}
     <Card.Root class="mb-3 gap-3 py-4">
-      <div class="flex items-center gap-2 px-4 text-sm {target ? 'text-primary' : 'text-muted-foreground'}"><Crosshair class="size-4" />
-        {!connected ? "The meter isn't connected to the game: runs need it." : target ? `${target} targeted, ready for a run.` : "Target a training dummy to start."}</div>
+      <div class="flex items-center gap-2 px-4 text-sm {target || armed ? 'text-primary' : 'text-muted-foreground'}"><Crosshair class="size-4" />
+        {status}
+        {#if armed}<span class="grow"></span><Button size="sm" variant="outline" onclick={cancel}>Cancel</Button>{/if}</div>
       <div class="flex flex-wrap items-end gap-3 px-4">
         <label class="flex flex-col gap-1 text-xs text-muted-foreground">Name
           <Input class="h-9 w-56" placeholder={groupNow ? nextName(ui.dummyRuns, groupNow) : "Run 1"} bind:value={name} /></label>
@@ -159,8 +171,8 @@
           <label class="flex flex-col gap-1 text-xs text-muted-foreground">Damage goal
             <Input class="h-9 w-32" bind:value={damageText} placeholder="10M" aria-invalid={!parseAmount(damageText)} /></label>
         {/if}
-        <Button disabled={!goal} onclick={() => arm()}>Start run</Button>
-        <Button variant="outline" onclick={() => { group = startGroup(Date.now()); }}>New group</Button>
+        <Button disabled={!goal || !connected} onclick={() => arm()}>{armed ? "Arm again" : "Start run"}</Button>
+        <Button variant="outline" onclick={() => setGroup(startGroup(Date.now()))}>New group</Button>
       </div>
       <label class="flex items-center gap-2 px-4 text-sm"><Switch checked={ui.dummyAuto} onCheckedChange={setAuto} />Start a run with your first hit on a dummy</label>
       <p class="hint m-0 px-4">{groupNow && ui.dummyRuns.some((r) => r.group === groupNow) ? `The next run joins the group from ${when(Number(groupNow))}.` : "The next run starts a new group."}</p>
@@ -188,14 +200,14 @@
   {:else}
     {#each groups as g (g.id)}
       <div class="mt-3 mb-1 flex items-center gap-2 text-sm"><b>Group from {when(g.startMs)}</b><span class="text-xs text-muted-foreground">{g.runs.length} runs</span><span class="grow"></span>
-        <Button variant="ghost" size="sm" onclick={() => { group = g.id; }} disabled={groupNow === g.id}>{groupNow === g.id ? "Next runs go here" : "Continue"}</Button>
+        <Button variant="ghost" size="sm" onclick={() => setGroup(g.id)} disabled={groupNow === g.id}>{groupNow === g.id ? "Next runs go here" : "Continue"}</Button>
         <Button variant="ghost" size="sm" class="text-destructive" onclick={() => removeGroup(g.id)}>{confirmGroup === g.id ? "Delete the group?" : "Delete group"}</Button></div>
       <Card.Root class="gap-0 py-1"><div class="px-2"><Table.Root>
         <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head class="w-8"></Table.Head><Table.Head class="w-10"></Table.Head><Table.Head>Name</Table.Head>
           <Table.Head>Character</Table.Head><Table.Head class="text-right">Goal</Table.Head><Table.Head class="text-right">Duration</Table.Head><Table.Head class="text-right">DPS</Table.Head></Table.Row></Table.Header>
         <Table.Body>{#each g.runs as r, i (r.id)}{@const me = r.rows[0]}
           <Table.Row class="cursor-pointer" tabindex={0} onclick={() => { open = r.id; }} onkeydown={(e) => { if (e.key === "Enter") open = r.id; }}>
-            <Table.Cell><Checkbox aria-label="Compare {r.name}" checked={picked.includes(r.id)} onclick={(e) => { e.stopPropagation(); pick(r.id); }} /></Table.Cell>
+            <Table.Cell><span role="presentation" onclick={(e) => e.stopPropagation()}><Checkbox aria-label="Compare {r.name}" checked={picked.includes(r.id)} onCheckedChange={() => pick(r.id)} /></span></Table.Cell>
             <Table.Cell class="text-muted-foreground tabular-nums">#{i + 1}</Table.Cell>
             <Table.Cell class="font-medium">{r.name}{#if r.notes}<span class="ml-2 text-xs font-normal text-muted-foreground">{r.notes.slice(0, 60)}</span>{/if}</Table.Cell>
             <Table.Cell><span class="inline-flex items-center gap-1.5">{#if me && classIcon(me.job)}<img class="size-4 object-contain" src={classIcon(me.job)} alt={me.job}>{/if}{r.char || "—"}</span></Table.Cell>

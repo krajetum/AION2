@@ -17,7 +17,7 @@
 {#if row.skills.length}<Table.Root>
   <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head>Skill</Table.Head><Table.Head class="text-right">Damage</Table.Head><Table.Head class="text-right">DPS</Table.Head><Table.Head class="text-right">Share</Table.Head><Table.Head class="text-right">Hits</Table.Head>
     <Table.Head class="text-right" title="Times used: a hit more than 400 ms after the last one of that skill">Used</Table.Head><Table.Head class="text-right">Crit</Table.Head><Table.Head class="text-right">Avg hit</Table.Head>{#if sq}<HitQuality head />{/if}</Table.Row></Table.Header>
-  <Table.Body>{#each row.skills as s (s.name)}<Table.Row>
+  <Table.Body>{#each row.skills as s, i (i)}<Table.Row>
     <Table.Cell><span class="flex items-center gap-2">{#if s.icon}<img class="size-5 rounded" src={skillIconUrl(s.icon)} alt="" loading="lazy">{:else}<span class="size-5 rounded bg-secondary" aria-hidden="true"></span>{/if}{s.name}{#if s.dot}<span class="text-xs text-muted-foreground">DoT</span>{/if}</span></Table.Cell>
     <Table.Cell class="text-right">{short(s.damage)}</Table.Cell><Table.Cell class="text-right">{short(s.damage / sec)}/s</Table.Cell><Table.Cell class="text-right">{(s.share * 100).toFixed(1)}%</Table.Cell><Table.Cell class="text-right">{s.hits}</Table.Cell>
     <Table.Cell class="text-right">{s.dot || s.casts == null ? "–" : s.casts}</Table.Cell><Table.Cell class="text-right">{s.dot ? "–" : Math.round(s.critRate * 100) + "%"}</Table.Cell>

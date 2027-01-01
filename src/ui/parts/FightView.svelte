@@ -154,7 +154,7 @@
     <Table.Header><Table.Row class="hover:bg-transparent"><Table.Head class="text-muted-foreground">Skill</Table.Head><Table.Head class="text-right text-muted-foreground">Damage</Table.Head>
       <Table.Head class="text-right text-muted-foreground">Share</Table.Head><Table.Head class="text-right text-muted-foreground">Hits</Table.Head>
       <Table.Head class="text-right text-muted-foreground">Used</Table.Head><Table.Head class="text-right text-muted-foreground">Crit</Table.Head></Table.Row></Table.Header>
-    <Table.Body>{#each me.skills as s (s.name)}<Table.Row class="bar-row border-0" style="--p: {s.share}; {classColor(me.job) ? `--cls: ${classColor(me.job)}` : ''}">
+    <Table.Body>{#each me.skills as s, i (i)}<Table.Row class="bar-row border-0" style="--p: {s.share}; {classColor(me.job) ? `--cls: ${classColor(me.job)}` : ''}">
       <Table.Cell><span class="flex items-center gap-2">{#if s.icon}<img class="size-5 rounded" src={skillIconUrl(s.icon)} alt="" loading="lazy">{:else}<span class="size-5 rounded bg-secondary"></span>{/if}{s.name}{#if s.dot}<span class="text-xs text-muted-foreground">DoT</span>{/if}</span></Table.Cell>
       <Table.Cell class="text-right tabular-nums">{short(s.damage)}</Table.Cell><Table.Cell class="text-right tabular-nums">{(s.share * 100).toFixed(1)}%</Table.Cell>
       <Table.Cell class="text-right tabular-nums">{s.hits}</Table.Cell><Table.Cell class="text-right tabular-nums">{s.dot || s.casts == null ? "–" : s.casts}</Table.Cell>

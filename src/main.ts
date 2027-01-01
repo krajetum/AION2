@@ -48,7 +48,7 @@ import { crashReports } from "./infra/sentry.ts";
 import { soulsPopup } from "./infra/meter.ts";
 import { freshGains, popGains, popRows, popShowMs, progressText, soulPopupMs, type SoulPop } from "./domain/soul-pop.ts";
 import { overlayBosses, tilesChanged, type BossTile } from "./domain/bosses.ts";
-import { bossOverlay, onBossOverlay, sendBossTiles, cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, meterWho, dummyArm, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, onSkillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
+import { bossOverlay, onBossOverlay, sendBossTiles, cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, meterWho, dummyArm, dummyCancel, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, onSkillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
 import { showStatus } from "./ui/overlays.ts";
 import { live, ui } from "./ui/state.svelte.ts";
 
@@ -75,9 +75,10 @@ function takeDummyRun(u: MeterUpdate) {
   saveRuns(next).catch((e) => console.warn("Training Dummy runs not saved", e));
   if (run.state === "done") alert(ui.data.settings, plan.goal.kind === "damage" ? "Damage goal reached" : "Time's up",
     `${plan.name}: ${short(run.damage / Math.max(1, run.elapsedMs / 1000))}/s`, ["dummy", "event"]);
-  const arm = nextArm({ auto: ui.dummyAuto, group: plan.group, now: Date.now(), runs: next });
+  const arm = nextArm({ auto: ui.dummyAuto, group: ui.dummyGroup ?? plan.group, now: Date.now(), runs: next });
   ui.dummyPlan = arm && { ...arm, goal: plan.goal };
-  if (arm) dummyArm(arm.id, plan.goal.kind, plan.goal.kind === "time" ? plan.goal.limitMs : null, plan.goal.kind === "damage" ? plan.goal.damage : null).catch(() => {});
+  if (!arm) dummyCancel().catch(() => {}); // the meter stops sending the finished run
+  else dummyArm(arm.id, plan.goal.kind, plan.goal.kind === "time" ? plan.goal.limitMs : null, plan.goal.kind === "damage" ? plan.goal.damage : null).catch(() => {});
 }
 
 /** Before the app closes (Quit, an update): what still waits, and a fight being written. */

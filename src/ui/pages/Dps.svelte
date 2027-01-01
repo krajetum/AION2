@@ -181,7 +181,7 @@
               <Table.Cell class="text-right tabular-nums">{short(s.damage)}</Table.Cell><Table.Cell class="text-right tabular-nums">{(s.share * 100).toFixed(1)}%</Table.Cell>
               <Table.Cell class="text-right tabular-nums">{s.hits}</Table.Cell><Table.Cell class="text-right tabular-nums">{s.dot || view === "healing" || s.casts == null ? "–" : s.casts}</Table.Cell>
               <Table.Cell class="text-right tabular-nums">{s.dot || view === "healing" ? "–" : Math.round(s.critRate * 100) + "%"}</Table.Cell>{#if sq}<HitQuality q={s.q} />{/if}</Table.Row>
-            {:else}<Table.Row><Table.Cell colspan={6} class="text-muted-foreground">{past ? "Skills kept only for you and the players open during the fight." : "No skill data yet."}</Table.Cell></Table.Row>{/each}</Table.Body></Table.Root>
+            {:else}<Table.Row><Table.Cell colspan={sq ? 11 : 6} class="text-muted-foreground">{past ? "Skills kept only for you and the players open during the fight." : "No skill data yet."}</Table.Cell></Table.Row>{/each}</Table.Body></Table.Root>
           {#if detailed && view === "damage"}<BuffList row={r} ms={f.battleTimeMs} />{/if}
         </Table.Cell></Table.Row>{/if}
       {/each}</Table.Body></Table.Root></div>

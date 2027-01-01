@@ -69,8 +69,12 @@ export function takeRun(runs: DummyRun[], live: DummyRunLive, meta: RunMeta): Du
 /** "New group": a group's id is its start on the app's clock. */
 export const startGroup = (now: number) => String(now);
 
-/** "Run N": the runs already in the group + 1. */
-export const nextName = (runs: DummyRun[], group: string) => `Run ${runs.filter((r) => r.group === group).length + 1}`;
+/** "Run N": past the group's run count and any "Run N" it already has (after a deletion), so names don't repeat. */
+export function nextName(runs: DummyRun[], group: string): string {
+  const mine = runs.filter((r) => r.group === group);
+  const top = Math.max(mine.length, ...mine.map((r) => Number(/^Run (\d+)$/.exec(r.name)?.[1] ?? 0)));
+  return `Run ${top + 1}`;
+}
 
 /** After a run is taken: with auto-start on, the next run's id, group (kept, else a new one) and name; off, null. */
 export function nextArm(s: { auto: boolean; group: string | null; now: number; runs: DummyRun[] }): { id: number; group: string; name: string } | null {
