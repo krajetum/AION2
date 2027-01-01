@@ -22,6 +22,20 @@ export interface RunMeta {
   char: string; job: string; gearScore: number | null; combatPower: number | null; mapId: number | null;
 }
 
+/** A run armed by the page (`ui.dummyPlan`): the app's id (its clock when it armed), name, group, goal. */
+export interface DummyPlan { id: number; name: string; group: string; goal: Goal }
+
+/** Two goals equal (numbers the app computed: an exact match is fine). */
+export function sameGoal(a: Goal, b: Goal): boolean {
+  return a.kind === "time" ? b.kind === "time" && a.limitMs === b.limitMs : b.kind === "damage" && a.damage === b.damage;
+}
+
+/** The armed plan with the goal the setup now shows, when it differs and the run hasn't started; else null (nothing to send). */
+export function goalChange(plan: DummyPlan | null, goal: Goal | null, liveState: DummyRunLive["state"] | undefined): DummyPlan | null {
+  if (!plan || !goal || (liveState && liveState !== "armed") || sameGoal(plan.goal, goal)) return null;
+  return { ...plan, goal };
+}
+
 /** The time limits offered (None … 5:00); Custom = `parseClock`. */
 export const TIME_LIMITS = [null, 30_000, 60_000, 120_000, 180_000, 300_000] as const;
 

@@ -1,7 +1,7 @@
 // UI state. `ui.data` is a deep $state proxy of the save file: app/ use cases mutate it and the page updates.
 import { newTrack, type Track } from "../domain/timeline.ts";
 import { SvelteSet } from "svelte/reactivity";
-import type { DummyRun, Goal } from "../domain/dummy.ts";
+import type { DummyPlan, DummyRun } from "../domain/dummy.ts";
 import type { FightRecord, RecentFight } from "../domain/fights.ts";
 import type { GuildView } from "../domain/guild.ts";
 import type { MeterUpdate } from "../domain/meter.ts";
@@ -48,7 +48,7 @@ export const ui = $state({
   get dummyRuns() { return log.dummyRuns; },
   set dummyRuns(list: DummyRun[]) { log.dummyRuns = list; },
   // The run the page armed (or auto-start re-armed): what the meter's run with this id is saved as (memory only).
-  dummyPlan: null as { id: number; name: string; group: string; goal: Goal } | null,
+  dummyPlan: null as DummyPlan | null,
   // The group the next runs join ("New group" / a group's "Continue"); null = the newest (memory only).
   dummyGroup: null as string | null,
   // Auto-start: a run starts with your first hit on a dummy, and the next is armed when one ends (this PC, localStorage).
