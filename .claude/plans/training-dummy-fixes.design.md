@@ -145,7 +145,7 @@ skillChart?: boolean  // Damage tab: SkillChart from f.series; no party tile, no
 - live chart grows during the run, opened run shows bands, no Party DPS, switch works, DPS Log unchanged → browser demo (`web-ui`).
 
 **Tasks**
-- [ ] **T3.1** `stackSeries`, `runningAverage`, `skillColor`, `skillLines` + tests — files: `src/domain/timeline.ts`, `timeline.test.ts`
+- [x] **T3.1** `stackSeries`, `runningAverage`, `skillColor`, `skillLines` + tests — files: `src/domain/timeline.ts`, `timeline.test.ts`
 - [ ] **T3.2** `FightChart` `stacked` + `mode` (restack on hidden, raw values in the tooltip, Total row, hidden by name) — files: `src/lib/components/charts/FightChart.svelte` — proves: browser demo, DPS Log chart unchanged
 - [ ] **T3.3** `SkillChart.svelte`; `FightView` `skillChart`; the live card's chart; opened runs pass `skillChart` — files: `src/ui/parts/SkillChart.svelte`, `FightView.svelte`, `Dummy.svelte` — proves: browser demo
 

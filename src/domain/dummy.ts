@@ -17,8 +17,7 @@ export interface DummyRun extends FightRecord {
   seriesKind?: "skills"; // `series` = skill name → seconds (the stacked chart); absent = older runs: one line, your total
 }
 
-/** The chart's band for the skills past the top 8 (the meter's `snapshot.rs` OTHER). */
-export const OTHER = "Other";
+export { OTHER } from "./timeline.ts";
 
 /** What the app knows about a run besides the meter's numbers. */
 export interface RunMeta {

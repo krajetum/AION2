@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Fight, PlayerRow } from "./meter.ts";
-import { burst, downtime, MAX_SECONDS, newTrack, opener, perSecond, sample, sampleTrack, phases, smooth, trackSeries, windowTotals } from "./timeline.ts";
+import { OTHER, runningAverage, skillColor, skillLines, stackSeries, burst, downtime, MAX_SECONDS, newTrack, opener, perSecond, sample, sampleTrack, phases, smooth, trackSeries, windowTotals } from "./timeline.ts";
 
 const fight = (ms: number, damage: number, isBoss = true): Fight =>
   ({ target: { name: "Boss", isBoss, maxHp: 1, currentHp: -1, damageDealt: 0 }, targetMode: "", battleTimeMs: ms, rows: [{ isYou: true, damage } as PlayerRow] });
@@ -61,4 +61,29 @@ test("HP phases cut at the first second under each mark, the last one to the end
   assert.deepEqual(p.map((x) => [x.party, x.you]), [[4, 2], [4, 4], [6, 6]]);
   // past two marks in one second: one phase across both, no empty one
   assert.deepEqual(phases([100, 40, 10], {}, undefined).map((x) => [x.from, x.to, x.hpFrom, x.hpTo]), [[0, 1, 100, 75], [1, 2, 75, 25], [2, 3, 25, 10]]);
+});
+
+test("stackSeries", () => {
+  assert.deepEqual(stackSeries([[1, 2], [10, 20], [100]]), [[1, 2], [11, 22], [111, 22]]);
+  assert.deepEqual(stackSeries([]), []);
+});
+
+test("runningAverage", () => {
+  assert.deepEqual(runningAverage([10, 20, 0, 30]), [10, 15, 10, 15]);
+  assert.deepEqual(runningAverage([]), []);
+});
+
+test("skillLines puts Other last", () => {
+  const l = skillLines({ [OTHER]: [1], Slash: [5], Judgment: [3] });
+  assert.deepEqual(l.map((x) => x.name), ["Slash", "Judgment", OTHER]);
+  assert.deepEqual(l[0].values, [5]);
+  const eight = skillLines(Object.fromEntries(["Slash", "Judgment", "Condemnation", "Noble Aura", "Shield Bash", "Taunt", "Punishment", "Divine Fury", OTHER].map((n) => [n, [1]])));
+  assert.equal(new Set(eight.map((x) => x.color)).size, 9, "no two bands share a colour");
+});
+
+test("skillColor is stable and Other is muted", () => {
+  assert.equal(skillColor("Slash"), skillColor("Slash"));
+  assert.equal(skillColor(OTHER), "--muted-foreground");
+  const names = ["Slash", "Judgment", "Condemnation", "Noble Aura", "Shield Bash", "Taunt", "Punishment", "Divine Fury"];
+  assert.ok(new Set(names.map(skillColor)).size >= 4, "names spread over the palette");
 });
