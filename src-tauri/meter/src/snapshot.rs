@@ -281,6 +281,14 @@ impl Fight {
         }
     }
 
+    /// Keeps only your row, at 100% (none while the meter doesn't know you yet).
+    pub fn keep_me(&mut self) {
+        self.rows.retain(|r| r.is_you && !r.is_others);
+        for r in &mut self.rows {
+            r.share = 100.0;
+        }
+    }
+
     /// Fills the skill breakdown of the rows named in `entries` (the calculator's per-skill details,
     /// one list per target): summed per skill over the targets, biggest first, top `TOP_SKILLS`.
     pub fn attach_skills(&mut self, entries: &[DetailSkillEntry]) {
@@ -543,6 +551,17 @@ mod tests {
         f.keep_party();
         let rows: Vec<_> = f.rows.iter().map(|r| (r.id, r.share)).collect();
         assert_eq!(rows, [(8, 62.5), (7, 37.5)]);
+    }
+
+    #[test]
+    fn keep_me_keeps_only_your_row_at_100() {
+        let mut f = Fight::from_dps(&dps());
+        f.keep_me();
+        let rows: Vec<_> = f.rows.iter().map(|r| (r.id, r.share)).collect();
+        assert_eq!(rows, [(7, 100.0)]);
+        let mut none = Fight::from_dps(&{ let mut d = dps(); d.local_player_id = None; d });
+        none.keep_me();
+        assert!(none.rows.is_empty(), "you not known yet: no rows");
     }
 
     #[test]

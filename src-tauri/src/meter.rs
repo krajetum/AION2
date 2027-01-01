@@ -94,6 +94,8 @@ struct Auto {
     opacity: u8,
     /// 0 = never reset or hide.
     idle: Duration,
+    /// The DPS page's filter ("all" | "party" | "me", `meter_who`): kept here so a choice sent before the engine exists applies at start.
+    who: String,
     last_active: Instant,
     /// Sum of damage, healing and damage taken at the last update: it grows while the fight goes on.
     last_total: f64,
@@ -173,6 +175,7 @@ impl Default for MeterState {
                 front: true,
                 opacity: 90,
                 idle: Duration::from_secs(DEFAULT_IDLE_SECS as u64),
+                who: "all".into(),
                 last_active: Instant::now(),
                 last_total: 0.0,
                 edit: false,
@@ -295,6 +298,8 @@ fn start(app: AppHandle) -> Update {
             return e.update();
         }
         let e = Engine::start();
+        let who = state.auto.lock().map(|a| a.who.clone()).unwrap_or_default();
+        e.set_who(&who);
         *state.engine.lock().expect("meter state poisoned") = Some(e.clone());
         e
     };
@@ -398,10 +403,14 @@ pub fn meter_target_mode(app: AppHandle, mode: String) {
     }
 }
 
+/// Whose rows the meter sends: "all" | "party" | "me". Works before the engine starts: kept and applied at launch.
 #[tauri::command]
-pub fn meter_party_only(app: AppHandle, on: bool) {
+pub fn meter_who(app: AppHandle, who: String) {
+    if let Ok(mut a) = app.state::<MeterState>().auto.lock() {
+        a.who = who.clone();
+    }
     if let Some(e) = engine(&app) {
-        e.set_party_only(on);
+        e.set_who(&who);
     }
 }
 
@@ -1075,6 +1084,7 @@ mod tests {
             front: true,
             opacity: 90,
             idle: Duration::from_secs(idle),
+            who: "all".into(),
             last_active: Instant::now(),
             last_total: 0.0,
             edit: false,

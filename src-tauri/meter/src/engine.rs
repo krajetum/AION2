@@ -64,8 +64,10 @@ pub struct Update {
     /// Segments resent on the game connection over the last minute, % (`netstats.rs`): the loss, at most.
     pub loss_pct: Option<f64>,
     pub paused: bool,
-    /// Only you and your party (else everyone who hit the target).
+    /// Only you and your party (else everyone who hit the target): `who == "party"`, for older code paths.
     pub party_only: bool,
+    /// Whose rows: "all" | "party" | "me" (the DPS page's filter; the overlay follows it).
+    pub who: &'static str,
     /// "damage" | "healing" | "taken": what the rows are ranked by (the overlay follows it too).
     pub view: String,
     pub fight: Fight,
@@ -206,7 +208,8 @@ pub struct Engine {
     ports: Arc<CombatPortDetector>,
     ping: Arc<PingTracker>,
     paused: Arc<AtomicBool>,
-    party_only: AtomicBool,
+    /// Whose rows: 0 everyone, 1 you and your party, 2 only you (`set_who`).
+    who: std::sync::atomic::AtomicU8,
     view: Mutex<String>,
     /// Rows whose skill breakdown is open in the UI: only these get per-skill details.
     watched: Mutex<Vec<i32>>,
@@ -268,7 +271,7 @@ impl Engine {
             ports,
             ping,
             paused,
-            party_only: AtomicBool::new(false),
+            who: std::sync::atomic::AtomicU8::new(0),
             view: Mutex::new("damage".into()),
             watched: Mutex::new(Vec::new()),
             capturer, capture_error, game: Mutex::new((i64::MIN, false)) })
@@ -296,7 +299,7 @@ impl Engine {
             ports: Arc::new(CombatPortDetector::new()),
             ping,
             paused: Arc::new(AtomicBool::new(false)),
-            party_only: AtomicBool::new(false),
+            who: std::sync::atomic::AtomicU8::new(0),
             view: Mutex::new("damage".into()),
             watched: Mutex::new(Vec::new()),
             capturer: None,
@@ -376,7 +379,7 @@ impl Engine {
     pub fn update(&self) -> Update {
         let kills = self.kills();
         let pvp_deaths = self.pvp_deaths();
-        let party_only = self.party_only.load(Ordering::Relaxed);
+        let who = self.who.load(Ordering::Relaxed);
         let view = self.view.lock().clone();
         let fight = {
             let mut calc = self.calc.lock();
@@ -387,8 +390,10 @@ impl Engine {
                     && (self.npcs.is_training_dummy(dps.target_mob_code) || self.storage.is_hp_reset_dummy(dps.target_id));
             }
             fight.mark_party(self.storage.get_party_members().keys());
-            if party_only {
-                fight.keep_party();
+            match who {
+                1 => fight.keep_party(),
+                2 => fight.keep_me(),
+                _ => {}
             }
             let mut targets = dps.detail_target_ids.clone();
             if targets.is_empty() && dps.target_id != 0 {
@@ -472,7 +477,8 @@ impl Engine {
             ping_ms: port.and(self.ping.current_ping_ms()),
             loss_pct: port.and(crate::netstats::loss_pct(crate::clock::now_ms())),
             paused: self.paused.load(Ordering::Relaxed),
-            party_only,
+            party_only: who == 1,
+            who: ["all", "party", "me"][who.min(2) as usize],
             view,
             fight,
             bosses: self.boss_timers(),
@@ -646,9 +652,9 @@ impl Engine {
         self.paused.store(on, Ordering::Relaxed);
     }
 
-    /// Show only you and your party, or everyone who hit the target.
-    pub fn set_party_only(&self, on: bool) {
-        self.party_only.store(on, Ordering::Relaxed);
+    /// Whose rows to show: "party" (you and your party), "me" (only you), else everyone who hit the target.
+    pub fn set_who(&self, who: &str) {
+        self.who.store(match who { "party" => 1, "me" => 2, _ => 0 }, Ordering::Relaxed);
     }
 
     /// "damage" | "healing" | "taken"
