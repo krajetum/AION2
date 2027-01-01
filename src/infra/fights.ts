@@ -2,7 +2,7 @@
 // which is also the export format and would grow by hundreds of KB. Outside Tauri it falls back to localStorage, like storage.ts.
 // Saved like data.json (src-tauri/src/savefile.rs through storage.ts: a temp file renamed into place, a .bak kept).
 import { isTauri } from "@tauri-apps/api/core";
-import { FIGHTS_FORMAT, packFight, unpackFight, type FightRecord } from "../domain/fights.ts";
+import { FIGHTS_FORMAT, savedText, unpackFight, type FightRecord } from "../domain/fights.ts";
 import { loadFile, saveFile } from "./storage.ts";
 
 const LS_KEY = "aion2-companion-fights";
@@ -19,11 +19,13 @@ export async function loadFights(): Promise<FightRecord[]> {
     [raw, format] = Array.isArray(v) ? [v, undefined] : [v?.fights, v?.format];
   }
   if (!Array.isArray(raw)) return [];
-  return format === FIGHTS_FORMAT ? raw.map(unpackFight) : raw;
+  const fights: FightRecord[] = format === FIGHTS_FORMAT ? raw.map(unpackFight) : raw;
+  fights.forEach(savedText); // ~0.1 s now, before the page shows, instead of after the first boss
+  return fights;
 }
 
 export async function saveFights(fights: FightRecord[]) {
-  const packed = fights.map(packFight);
-  if (!isTauri()) return localStorage.setItem(LS_KEY, JSON.stringify({ format: FIGHTS_FORMAT, fights: packed }));
-  await saveFile("fights.json", JSON.stringify({ fights: packed, format: FIGHTS_FORMAT })); // compact, as before
+  const text = `{"fights":[${fights.map(savedText).join(",")}],"format":${FIGHTS_FORMAT}}`;
+  if (!isTauri()) return localStorage.setItem(LS_KEY, text);
+  await saveFile("fights.json", text);
 }

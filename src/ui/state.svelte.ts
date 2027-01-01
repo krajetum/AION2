@@ -7,6 +7,7 @@ import type { MeterUpdate } from "../domain/meter.ts";
 import type { MeterEvent, Trigger } from "../domain/triggers.ts";
 import type { Cue } from "../domain/mascot.ts";
 import { CADENCES, type AppData, type Cadence } from "../domain/types.ts";
+import { textOf } from "./save-text.svelte.ts";
 
 export type Tab = "home" | Cadence | "plan" | "daevanion" | "gearopt" | "season" | "crafting" | "enhance" | "bosses" | "map" | "pets" | "dps" | "fights" | "arena" | "players" | "guild" | "wiki" | "trophies" | "news" | "settings" | "credits";
 export const TABS: Tab[] = ["home", ...CADENCES, "plan", "daevanion", "gearopt", "season", "crafting", "enhance", "bosses", "map", "pets", "dps", "fights", "arena", "players", "guild", "wiki", "trophies", "news", "settings", "credits"];
@@ -19,6 +20,11 @@ export const tabFromHash = (): Tab => {
   const h = location.hash.slice(1) as Tab;
   return TABS.includes(h) ? h : OLD_WIKI.includes(h) ? "wiki" : "home";
 };
+
+/** The Fight Log as plain objects: fights are added and removed, never changed, and a proxy over their ~2 million
+ *  numbers cost hundreds of MB and 1.5 s at each save. */
+class Log { fights = $state.raw<FightRecord[]>([]); }
+const log = new Log();
 
 export const ui = $state({
   data: undefined as unknown as AppData, // set by main.ts before mounting
@@ -34,7 +40,9 @@ export const ui = $state({
   suggest: null as { taskId: string; triggers: Trigger[] } | null, // after a manual tick: tick it by itself next time?
   chaotic: null as { name: string; since: number } | null, // in Chaotic Outer Reshanta since (main.ts): its time left counts down (memory only)
   recentFights: [] as RecentFight[], // the DPS page's last targets, newest first (memory only: src/domain/fights.ts addRecent)
-  fights: [] as FightRecord[], // the Fight Log, newest first (its own file: src/infra/fights.ts)
+  // The Fight Log, newest first (its own file: src/infra/fights.ts): replace the list, a change inside it is not seen.
+  get fights() { return log.fights; },
+  set fights(list: FightRecord[]) { log.fights = list; },
   mapPin: null as { spot: import("../domain/bosses.ts").BossSpot; name: string } | null, // Field bosses' "Map": a skull on the Map page until another page opens
   lookup: null as { name: string; serverId: number } | null, // a player card's "Full profile": the Players page searches it
   mascotCues: [] as Cue[], // what the mascot reacts to (main.ts alerts, actions.ts `cue`), latest last
@@ -54,10 +62,8 @@ export const doneHere = new SvelteSet<string>();
 /** Expanded news gids, kept when leaving the News page. */
 export const openNews = new SvelteSet<string>();
 
-/** Plain copy of the save file for storage (the store plugin can't take a proxy). */
-export const snapshot = () => $state.snapshot(ui.data) as AppData;
-/** Plain copy of the Fight Log for storage. */
-export const fightsSnapshot = () => $state.snapshot(ui.fights) as FightRecord[];
+/** The save file's JSON. The map's and gathering's lists (80% of it) are parts of their own: most change only at a download. */
+export const dataText = textOf(() => ui.data, ["map", "gathering"]);
 
 /** The running boss fight second by second (main.ts samples it each meter update) for the DPS page's chart.
  *  Raw state, replaced (not mutated) on each update: no deep proxy over a few thousand numbers 5 times a second. */

@@ -21,6 +21,16 @@ export async function setAutostart(on: boolean) {
 export const findUpdate = async (beta: boolean) =>
   beta ? invoke<ConstructorParameters<typeof Update>[0] | null>("update_check_beta").then((m) => m && new Update(m)) : check();
 
+/** Installs an update, which closes the app: `before` (the last save) runs once it is downloaded. */
+export async function installUpdate(update: Update, before: () => Promise<void>) {
+  await update.download();
+  await before();
+  await update.install();
+}
+
+/** The tray's Quit: the app closes once `before` is done (lib.rs: after 3 s anyway). */
+export const onTrayQuit = (before: () => Promise<void>) => listen("tray-quit", () => before().finally(() => invoke("quit")));
+
 export const onTrayMute = (handler: () => void) => listen("tray-mute", handler);
 
 /**

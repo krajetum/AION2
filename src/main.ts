@@ -24,8 +24,8 @@ import petDropsUrl from "./assets/pet-drops.json?url";
 import { toast } from "./infra/notifier.ts";
 import { loadData } from "./infra/storage.ts";
 import { loadFights, saveFights } from "./infra/fights.ts";
-import { findUpdate, getAutostart, isDesktop, mcpServer, onTrayMute, openLinksInBrowser } from "./infra/system.ts";
-import { act, celebrate, cue, refreshCodes, refreshDrops, refreshGathers, refreshGuild, refreshNews, refreshSouls, remindCodes, save } from "./ui/actions.ts";
+import { findUpdate, getAutostart, installUpdate, isDesktop, mcpServer, onTrayMute, onTrayQuit, openLinksInBrowser } from "./infra/system.ts";
+import { act, celebrate, cue, refreshCodes, refreshDrops, refreshGathers, refreshGuild, refreshNews, refreshSouls, remindCodes, save, saveSoon } from "./ui/actions.ts";
 import App from "./ui/App.svelte";
 import Overlay from "./ui/Overlay.svelte";
 import EventsOverlay from "./ui/EventsOverlay.svelte";
@@ -48,7 +48,7 @@ import { freshGains, popGains, popRows, popShowMs, progressText, soulPopupMs, ty
 import { overlayBosses, tilesChanged, type BossTile } from "./domain/bosses.ts";
 import { bossOverlay, onBossOverlay, sendBossTiles, cubePopup, eventsOverlay, meterCubeCodes, meterIdle, meterItemCodes, radarOverlay, meterOverlay, netOverlay, onEventsOverlay, onNetOverlay, onMeter, onSkillOverlay, sendSkillPicks, skillOverlay, skillOverlayMode, skillSquareSize, onSkillSquareSize, onOpacity, onOverlay, overlayStyle } from "./infra/meter.ts";
 import { showStatus } from "./ui/overlays.ts";
-import { fightsSnapshot, live, ui } from "./ui/state.svelte.ts";
+import { live, ui } from "./ui/state.svelte.ts";
 
 const app = document.getElementById("app")!;
 
@@ -131,7 +131,7 @@ async function main() {
         const beat = latest.demo ? [] : newBests(ui.fights, rec);
         if (beat.length) celebrate(`Personal best on ${rec.boss}: ${beat.map((b) => (b === "dps" ? `${short(yourDps(rec))}/s` : `killed in ${clock(rec.battleTimeMs)}`)).join(" · ")}`);
         ui.fights = addFight(ui.fights, rec);
-        saveFights(fightsSnapshot()).catch((e) => console.warn("DPS Log not saved", e));
+        saveFights(ui.fights).catch((e) => console.warn("DPS Log not saved", e));
         if (!latest.demo) uploadFight(ui.data, rec, latest.profile?.serverId);
       }
       // Your damage second by second, for the fight's timeline: a new one for each target.
@@ -144,7 +144,7 @@ async function main() {
       if (!latest.demo) {
         const casts = takeSkillCasts(ui.data, latest.profile?.name, latest.cooldowns);
         const buffs = takeSkillBuffs(ui.data, latest.profile?.name, latest.buffTimers);
-        if (casts || buffs) save();
+        if (casts || buffs) saveSoon();
       }
       // Another character in game: the overlay shows its picks (also sent by the Settings picker on each tick).
       if (!latest.demo && (latest.profile?.name ?? "") !== picksFor) {
@@ -166,7 +166,7 @@ async function main() {
       if (fresh) soulsSeen = fresh.lastMs;
       last = latest;
       const shared = shareFromMeter(ui.data, latest); // before takeMeterData: it compares with the saved data
-      if (takeMeterData(ui.data, latest) || shared) save();
+      if (takeMeterData(ui.data, latest) || shared) saveSoon();
       const got = Date.now(), next = fresh && popGains(soulPop, fresh, ui.data.map, got);
       if (next) {
         // Each listed pet's progress after its points (a chest gives several at once), and a longer popup for many.
@@ -179,6 +179,7 @@ async function main() {
     });
   });
   if (isDesktop()) await onTrayMute(() => act(() => muteForAnHour(ui.data, Date.now())));
+  if (isDesktop()) await onTrayQuit(save);
 
   crashReports(data.settings.crashReports).catch((e) => console.warn("Crash reports not started", e));
   mcpServer(data.settings.mcpServer).catch((e) => console.warn("MCP server not started", e));
@@ -244,12 +245,12 @@ function gameMissions(u: MeterUpdate) {
   if (u.demo || !u.missions) return;
   const char = charFor(ui.data.characters, u.profile?.name);
   // Season mission counters (app/season.ts): kept per character name, saved when the game changed one.
-  if (char && takeSeasonMissions(ui.data, u.missions.season, char.name, Date.now())) save();
+  if (char && takeSeasonMissions(ui.data, u.missions.season, char.name, Date.now())) saveSoon();
   let cap = false;
   const ticked = char ? tickedByGame(char, () => {
     const got = takeMissions(ui.data, u.missions, char.id, char.name, Date.now()); // saved under the app's name (any case)
     cap = got.capReached;
-    if (got.changed && !got.ticked.length) save();
+    if (got.changed && !got.ticked.length) saveSoon();
     return got.ticked;
   }) : [];
   const s = ui.data.settings;
@@ -266,7 +267,7 @@ function chaoticClock(u: MeterUpdate) {
   const inside = !!char && u.status === "connected" && u.position?.mapId === CHAOTIC_MAP;
   const now = Date.now(), c = ui.chaotic;
   if (c && (!inside || c.name !== char!.name)) {
-    if (settleChaotic(ui.data, c.name, c.since, now)) save();
+    if (settleChaotic(ui.data, c.name, c.since, now)) saveSoon();
     ui.chaotic = null;
   }
   if (inside && !ui.chaotic) ui.chaotic = { name: char!.name, since: now };
@@ -306,10 +307,10 @@ async function checkUpdate(atStart = false) {
   try {
     const update = await findUpdate(ui.data.settings.betaUpdates);
     if (!update || update.version === ui.update?.version) return;
-    ui.update = { version: update.version, install: () => update.downloadAndInstall() };
+    ui.update = { version: update.version, install: () => installUpdate(update, save) };
     if (atStart && ui.data.settings.autoUpdate) {
       ui.updating = `Updating to ${update.version}…`;
-      await update.downloadAndInstall().catch((e) => { ui.updating = `Update failed: ${e}`; });
+      await installUpdate(update, save).catch((e) => { ui.updating = `Update failed: ${e}`; });
     }
   } catch (e) { console.warn("Update check failed", e); }
 }
